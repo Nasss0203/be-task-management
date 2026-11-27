@@ -5,16 +5,22 @@ export const REQUESTABLE_LIMIT_FEATURES = [
   BillingFeatureCode.MAX_MEMBERS,
   BillingFeatureCode.MAX_TEAMSPACES,
   BillingFeatureCode.MAX_STORAGE_MB,
-  BillingFeatureCode.MAX_FILE_SIZE_MB,
 ] as const;
 
 export type RequestableLimitFeature =
   (typeof REQUESTABLE_LIMIT_FEATURES)[number];
 
+export function isRequestableLimitFeature(
+  code: string,
+): code is RequestableLimitFeature {
+  return (REQUESTABLE_LIMIT_FEATURES as readonly string[]).includes(code);
+}
+
 export const WORKSPACE_LIMIT_REQUEST_STATUSES = [
   'PENDING',
   'APPROVED',
   'REJECTED',
+  'REVOKED',
 ] as const;
 
 export type WorkspaceLimitRequestStatus =

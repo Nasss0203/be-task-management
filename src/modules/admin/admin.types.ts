@@ -28,6 +28,9 @@ export const ADMIN_TYPES = {
     RejectAdminLimitRequestHandler: Symbol(
       'AdminRejectAdminLimitRequestHandler',
     ),
+    RevokeAdminLimitRequestHandler: Symbol(
+      'AdminRevokeAdminLimitRequestHandler',
+    ),
     GetAdminAccessHandler: Symbol('AdminGetAdminAccessHandler'),
     ListAdminAccessRolesHandler: Symbol('AdminListAdminAccessRolesHandler'),
     GetAdminDashboardOverviewHandler: Symbol(

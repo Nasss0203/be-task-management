@@ -35,6 +35,18 @@ function messageFor(request: AdminLimitRequestItem): string {
   return `Request for ${requested} in ${workspaceName} was rejected. Reason: ${request.rejectionReason ?? '-'}`;
 }
 
+function revokedMessageFor(
+  request: AdminLimitRequestItem,
+  currentLimit: number | null,
+): string {
+  const workspaceName = request.workspace.name ?? 'Your workspace';
+  const limit =
+    currentLimit === null
+      ? 'its plan limit'
+      : describeAmount(request.featureCode, currentLimit);
+  return `${workspaceName} is back to ${limit}. Reason: ${request.revocationReason ?? '-'}`;
+}
+
 @Injectable()
 export class LimitRequestNotifier {
   private readonly logger = new Logger(LimitRequestNotifier.name);
@@ -45,7 +57,10 @@ export class LimitRequestNotifier {
   ) {}
 
   async notifyReviewed(request: AdminLimitRequestItem): Promise<void> {
-    if (!request.requester || request.status === 'PENDING') {
+    if (
+      !request.requester ||
+      (request.status !== 'APPROVED' && request.status !== 'REJECTED')
+    ) {
       return;
     }
 
@@ -72,6 +87,38 @@ export class LimitRequestNotifier {
     } catch (error) {
       this.logger.error(
         `Failed to notify the result of limit request ${request.id}`,
+        error instanceof Error ? error.stack : undefined,
+      );
+    }
+  }
+
+  async notifyRevoked(
+    request: AdminLimitRequestItem,
+    currentLimit: number | null,
+  ): Promise<void> {
+    if (!request.requester || request.status !== 'REVOKED') {
+      return;
+    }
+
+    try {
+      await this.createNotificationService.createNotification({
+        receiverId: request.requester.id,
+        senderType: NotificationSenderType.SYSTEM,
+        sourceType: NotificationSourceType.WORKSPACE,
+        sourceId: request.workspace.id,
+        workspaceId: request.workspace.id,
+        type: NotificationType.WORKSPACE_LIMIT_GRANT_REVOKED,
+        title: 'Higher limit revoked',
+        message: revokedMessageFor(request, currentLimit),
+        metadata: {
+          limitRequestId: request.id,
+          featureCode: request.featureCode,
+          currentLimit,
+        },
+      });
+    } catch (error) {
+      this.logger.error(
+        `Failed to notify the revocation of limit request ${request.id}`,
         error instanceof Error ? error.stack : undefined,
       );
     }

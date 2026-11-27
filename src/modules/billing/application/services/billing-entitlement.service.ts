@@ -16,7 +16,10 @@ import type { WorkspaceSubscription } from '../../domain/entities/workspace-subs
 import type { BillingFeatureRepository } from '../../domain/repositories/billing-feature.repository';
 import type { BillingPlanFeatureRepository } from '../../domain/repositories/billing-plan-feature.repository';
 import type { BillingPlanRepository } from '../../domain/repositories/billing-plan.repository';
-import type { WorkspaceLimitRequestRepository } from '../../domain/repositories/workspace-limit-request.repository';
+import {
+  isRequestableLimitFeature,
+  type WorkspaceLimitRequestRepository,
+} from '../../domain/repositories/workspace-limit-request.repository';
 import type { WorkspaceSubscriptionRepository } from '../../domain/repositories/workspace-subscription.repository';
 import type {
   WorkspaceEntitlementFeatureDto,
@@ -97,7 +100,9 @@ export class BillingEntitlementService implements WorkspaceEntitlementPort {
           return [];
         }
 
-        const granted = grantedLimits.get(feature.getCode());
+        const granted = isRequestableLimitFeature(feature.getCode())
+          ? grantedLimits.get(feature.getCode())
+          : undefined;
         const limit =
           typeof planLimit === 'number' && granted !== undefined
             ? Math.max(planLimit, granted)

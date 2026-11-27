@@ -34,6 +34,7 @@ const featureDefinitions: Array<[BillingFeatureCode, BillingFeatureValueType]> =
     [BillingFeatureCode.MAX_MEMBERS, BillingFeatureValueType.NUMBER],
     [BillingFeatureCode.MAX_TEAMSPACES, BillingFeatureValueType.NUMBER],
     [BillingFeatureCode.MAX_STORAGE_MB, BillingFeatureValueType.NUMBER],
+    [BillingFeatureCode.MAX_FILE_SIZE_MB, BillingFeatureValueType.NUMBER],
     [BillingFeatureCode.PUBLIC_PAGE, BillingFeatureValueType.BOOLEAN],
     [BillingFeatureCode.AI_REQUESTS_MONTHLY, BillingFeatureValueType.NUMBER],
   ];
@@ -47,6 +48,7 @@ const planValues: Record<string, Record<string, number | boolean>> = {
     MAX_MEMBERS: 5,
     MAX_TEAMSPACES: 1,
     MAX_STORAGE_MB: 500,
+    MAX_FILE_SIZE_MB: 200,
     PUBLIC_PAGE: false,
     AI_REQUESTS_MONTHLY: 30,
   },
@@ -54,6 +56,7 @@ const planValues: Record<string, Record<string, number | boolean>> = {
     MAX_MEMBERS: 25,
     MAX_TEAMSPACES: 10,
     MAX_STORAGE_MB: 10000,
+    MAX_FILE_SIZE_MB: 1024,
     PUBLIC_PAGE: true,
     AI_REQUESTS_MONTHLY: 500,
   },
@@ -354,6 +357,22 @@ describe('BillingEntitlementService', () => {
     expect(limitOf('MAX_MEMBERS')).toBe(50);
     expect(limitOf('MAX_TEAMSPACES')).toBe(10);
     expect(limitOf('PUBLIC_PAGE')).toBe(true);
+  });
+
+  it('ignores a grant for a limit that can no longer be requested', async () => {
+    subscriptionRepository.findByWorkspaceId.mockResolvedValue(
+      plusSubscription(),
+    );
+    limitRequestRepository.findGrantedLimits.mockResolvedValueOnce(
+      new Map([['MAX_FILE_SIZE_MB', 3000]]),
+    );
+
+    const result = await service.getEntitlements('workspace-1');
+
+    expect(
+      result.features.find((feature) => feature.code === 'MAX_FILE_SIZE_MB')
+        ?.limit,
+    ).toBe(1024);
   });
 
   it('blocks only past the granted limit', async () => {

@@ -14,6 +14,7 @@ export const ADMIN_ACTIONS = [
   'USER_SESSIONS_REVOKED',
   'LIMIT_REQUEST_APPROVED',
   'LIMIT_REQUEST_REJECTED',
+  'LIMIT_REQUEST_REVOKED',
 ] as const;
 
 export type AdminAction = (typeof ADMIN_ACTIONS)[number];

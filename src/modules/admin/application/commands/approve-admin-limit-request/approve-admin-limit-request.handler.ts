@@ -8,6 +8,7 @@ import {
 
 import type { WorkspaceEntitlementPort } from 'src/modules/billing/application/ports/workspace-entitlement.port';
 import { BILLING_TYPES } from 'src/modules/billing/billing.types';
+import { isRequestableLimitFeature } from 'src/modules/billing/domain/repositories/workspace-limit-request.repository';
 import { ADMIN_TYPES } from '../../../admin.types';
 import type {
   AdminLimitRequestItem,
@@ -39,6 +40,12 @@ export class ApproveAdminLimitRequestHandler {
 
     if (request.status !== 'PENDING') {
       throw new ConflictException('Limit request has already been reviewed');
+    }
+
+    if (!isRequestableLimitFeature(request.featureCode)) {
+      throw new BadRequestException(
+        'This limit can no longer be raised by request',
+      );
     }
 
     const entitlements = await this.entitlements.getEntitlements(

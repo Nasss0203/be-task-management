@@ -17,7 +17,7 @@ import { BillingPlanOrmEntity } from './billing-plan.orm-entity';
 @Entity('workspace_limit_requests')
 @Check(
   'CHK_workspace_limit_requests_status',
-  `"status" IN ('PENDING', 'APPROVED', 'REJECTED')`,
+  `"status" IN ('PENDING', 'APPROVED', 'REJECTED', 'REVOKED')`,
 )
 @Check(
   'CHK_workspace_limit_requests_requested_amount',
@@ -26,6 +26,10 @@ import { BillingPlanOrmEntity } from './billing-plan.orm-entity';
 @Check(
   'CHK_workspace_limit_requests_approved',
   `"status" <> 'APPROVED' OR ("granted_amount" > 0 AND "plan_id" IS NOT NULL)`,
+)
+@Check(
+  'CHK_workspace_limit_requests_revoked',
+  `"status" <> 'REVOKED' OR ("revoked_at" IS NOT NULL AND "revocation_reason" IS NOT NULL)`,
 )
 @Index('UQ_workspace_limit_requests_pending', ['workspaceId', 'featureCode'], {
   unique: true,
@@ -89,6 +93,24 @@ export class WorkspaceLimitRequestOrmEntity {
 
   @Column({ name: 'reviewed_at', type: 'timestamptz', nullable: true })
   reviewedAt: Date | null;
+
+  @Column({ name: 'revoked_by', type: 'uuid', nullable: true })
+  revokedBy: string | null;
+
+  @ManyToOne(() => User, { onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'revoked_by' })
+  revoker: User | null;
+
+  @Column({ name: 'revoked_at', type: 'timestamptz', nullable: true })
+  revokedAt: Date | null;
+
+  @Column({
+    name: 'revocation_reason',
+    type: 'varchar',
+    length: 1000,
+    nullable: true,
+  })
+  revocationReason: string | null;
 
   @Column({ name: 'plan_id', type: 'uuid', nullable: true })
   planId: string | null;

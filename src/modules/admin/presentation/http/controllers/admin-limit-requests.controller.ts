@@ -26,9 +26,12 @@ import { ApproveAdminLimitRequestCommand } from '../../../application/commands/a
 import { ApproveAdminLimitRequestHandler } from '../../../application/commands/approve-admin-limit-request/approve-admin-limit-request.handler';
 import { RejectAdminLimitRequestCommand } from '../../../application/commands/reject-admin-limit-request/reject-admin-limit-request.command';
 import { RejectAdminLimitRequestHandler } from '../../../application/commands/reject-admin-limit-request/reject-admin-limit-request.handler';
+import { RevokeAdminLimitRequestCommand } from '../../../application/commands/revoke-admin-limit-request/revoke-admin-limit-request.command';
+import { RevokeAdminLimitRequestHandler } from '../../../application/commands/revoke-admin-limit-request/revoke-admin-limit-request.handler';
 import { ApproveAdminLimitRequestRequestDto } from '../../../application/dto/request/approve-admin-limit-request.request.dto';
 import { ListAdminLimitRequestsRequestDto } from '../../../application/dto/request/list-admin-limit-requests.request.dto';
 import { RejectAdminLimitRequestRequestDto } from '../../../application/dto/request/reject-admin-limit-request.request.dto';
+import { RevokeAdminLimitRequestRequestDto } from '../../../application/dto/request/revoke-admin-limit-request.request.dto';
 import type { AdminLimitRequestItem } from '../../../application/ports/admin-limit-request-store.port';
 import { ListAdminLimitRequestsHandler } from '../../../application/queries/list-admin-limit-requests/list-admin-limit-requests.handler';
 import { ListAdminLimitRequestsQuery } from '../../../application/queries/list-admin-limit-requests/list-admin-limit-requests.query';
@@ -49,6 +52,9 @@ export class AdminLimitRequestsController {
 
     @Inject(ADMIN_TYPES.applications.RejectAdminLimitRequestHandler)
     private readonly rejectHandler: RejectAdminLimitRequestHandler,
+
+    @Inject(ADMIN_TYPES.applications.RevokeAdminLimitRequestHandler)
+    private readonly revokeHandler: RevokeAdminLimitRequestHandler,
   ) {}
 
   @Get()
@@ -100,6 +106,28 @@ export class AdminLimitRequestsController {
   ): Promise<AdminLimitRequestItem> {
     return this.rejectHandler.execute(
       new RejectAdminLimitRequestCommand(
+        actor.id,
+        requestId,
+        dto.reason,
+        adminRequestClientOf(req),
+      ),
+    );
+  }
+
+  @Post(':requestId/revoke')
+  @HttpCode(200)
+  @StrictWriteRateLimit()
+  @RequireSystemRoles(SystemRole.SUPER_ADMIN)
+  @RequireAdminPermissions(ADMIN_PERMISSIONS.BILLING_UPDATE)
+  @ResponseMessage('Revoke limit grant successfully')
+  revoke(
+    @Auth() actor: IUserJwtPayload,
+    @Param('requestId', ParseUUIDPipe) requestId: string,
+    @Body() dto: RevokeAdminLimitRequestRequestDto,
+    @Req() req: Request,
+  ): Promise<AdminLimitRequestItem> {
+    return this.revokeHandler.execute(
+      new RevokeAdminLimitRequestCommand(
         actor.id,
         requestId,
         dto.reason,

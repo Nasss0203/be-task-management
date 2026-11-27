@@ -6,6 +6,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { ADMIN_TYPES } from './admin.types';
 import { ApproveAdminLimitRequestHandler } from './application/commands/approve-admin-limit-request/approve-admin-limit-request.handler';
 import { RejectAdminLimitRequestHandler } from './application/commands/reject-admin-limit-request/reject-admin-limit-request.handler';
+import { RevokeAdminLimitRequestHandler } from './application/commands/revoke-admin-limit-request/revoke-admin-limit-request.handler';
 import { ListAdminLimitRequestsHandler } from './application/queries/list-admin-limit-requests/list-admin-limit-requests.handler';
 import { LimitRequestNotifier } from './application/services/limit-request-notifier.service';
 import { TypeOrmAdminLimitRequestStore } from './infrastructure/persistence/typeorm/writers/typeorm-admin-limit-request.store';
@@ -129,6 +130,10 @@ import { ContentModule } from 'src/modules/content/content.module';
     {
       provide: ADMIN_TYPES.applications.RejectAdminLimitRequestHandler,
       useClass: RejectAdminLimitRequestHandler,
+    },
+    {
+      provide: ADMIN_TYPES.applications.RevokeAdminLimitRequestHandler,
+      useClass: RevokeAdminLimitRequestHandler,
     },
     {
       provide: ADMIN_TYPES.ports.UserReader,

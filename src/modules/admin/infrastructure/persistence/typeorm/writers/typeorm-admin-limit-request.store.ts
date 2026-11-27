@@ -7,6 +7,7 @@ import type {
   AdminLimitRequestStore,
   ApproveAdminLimitRequestInput,
   RejectAdminLimitRequestInput,
+  RevokeAdminLimitRequestInput,
 } from '../../../../application/ports/admin-limit-request-store.port';
 import { insertAdminAction } from './typeorm-admin-action.recorder';
 
@@ -30,6 +31,9 @@ interface LimitRequestRow {
   rejectionReason: string | null;
   reviewedBy: string | null;
   reviewedAt: Date | string | null;
+  revokedBy: string | null;
+  revokedAt: Date | string | null;
+  revocationReason: string | null;
   createdAt: Date | string;
 }
 
@@ -48,6 +52,9 @@ const SELECT_REQUESTS = `
     r.rejection_reason AS "rejectionReason",
     r.reviewed_by AS "reviewedBy",
     r.reviewed_at AS "reviewedAt",
+    r.revoked_by AS "revokedBy",
+    r.revoked_at AS "revokedAt",
+    r.revocation_reason AS "revocationReason",
     r.created_at AS "createdAt"
   FROM workspace_limit_requests r
   LEFT JOIN workspaces w ON w.id = r.workspace_id
@@ -69,6 +76,9 @@ function toItem(row: LimitRequestRow): AdminLimitRequestItem {
     rejectionReason: row.rejectionReason,
     reviewedBy: row.reviewedBy,
     reviewedAt: row.reviewedAt === null ? null : new Date(row.reviewedAt),
+    revokedBy: row.revokedBy,
+    revokedAt: row.revokedAt === null ? null : new Date(row.revokedAt),
+    revocationReason: row.revocationReason,
     createdAt: new Date(row.createdAt),
   };
 }
@@ -189,6 +199,56 @@ export class TypeOrmAdminLimitRequestStore implements AdminLimitRequestStore {
           status: { from: 'PENDING', to: 'REJECTED' },
           workspaceId: { to: request?.workspace.id },
           featureCode: { to: request?.featureCode },
+          reason: { to: input.reason },
+        },
+      });
+
+      return request;
+    });
+  }
+
+  revoke(
+    input: RevokeAdminLimitRequestInput,
+  ): Promise<AdminLimitRequestItem | null> {
+    return this.dataSource.transaction(async (manager) => {
+      const [revokedRows] = await manager.query<
+        [{ id: string; grantedAmount: number | null }[], number]
+      >(
+        `
+          UPDATE workspace_limit_requests grant_row
+          SET
+            status = 'REVOKED',
+            revocation_reason = $2,
+            revoked_by = $3,
+            revoked_at = CURRENT_TIMESTAMP,
+            updated_at = CURRENT_TIMESTAMP
+          FROM workspace_limit_requests target
+          WHERE target.id = $1
+            AND target.status = 'APPROVED'
+            AND grant_row.workspace_id = target.workspace_id
+            AND grant_row.feature_code = target.feature_code
+            AND grant_row.status = 'APPROVED'
+          RETURNING grant_row.id, grant_row.granted_amount AS "grantedAmount"
+        `,
+        [input.requestId, input.reason, input.actor.userId],
+      );
+
+      if (!revokedRows.some((row) => row.id === input.requestId)) {
+        return null;
+      }
+
+      const request = await selectById(manager, input.requestId);
+
+      await insertAdminAction(manager, {
+        actor: input.actor,
+        action: 'LIMIT_REQUEST_REVOKED',
+        targetType: 'LIMIT_REQUEST',
+        targetId: input.requestId,
+        changes: {
+          status: { from: 'APPROVED', to: 'REVOKED' },
+          workspaceId: { to: request?.workspace.id },
+          featureCode: { to: request?.featureCode },
+          revokedRequests: { from: revokedRows },
           reason: { to: input.reason },
         },
       });

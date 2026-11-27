@@ -4,6 +4,7 @@ export const ADMIN_LIMIT_REQUEST_STATUSES = [
   'PENDING',
   'APPROVED',
   'REJECTED',
+  'REVOKED',
 ] as const;
 
 export type AdminLimitRequestStatus =
@@ -21,6 +22,9 @@ export interface AdminLimitRequestItem {
   rejectionReason: string | null;
   reviewedBy: string | null;
   reviewedAt: Date | null;
+  revokedBy: string | null;
+  revokedAt: Date | null;
+  revocationReason: string | null;
   createdAt: Date;
 }
 
@@ -37,6 +41,12 @@ export interface RejectAdminLimitRequestInput {
   actor: AdminActionActor;
 }
 
+export interface RevokeAdminLimitRequestInput {
+  requestId: string;
+  reason: string;
+  actor: AdminActionActor;
+}
+
 export interface AdminLimitRequestStore {
   list(status?: AdminLimitRequestStatus): Promise<AdminLimitRequestItem[]>;
 
@@ -48,5 +58,9 @@ export interface AdminLimitRequestStore {
 
   reject(
     input: RejectAdminLimitRequestInput,
+  ): Promise<AdminLimitRequestItem | null>;
+
+  revoke(
+    input: RevokeAdminLimitRequestInput,
   ): Promise<AdminLimitRequestItem | null>;
 }

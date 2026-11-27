@@ -11,6 +11,8 @@ import type {
 import { LimitRequestNotifier } from '../../services/limit-request-notifier.service';
 import { RejectAdminLimitRequestCommand } from '../reject-admin-limit-request/reject-admin-limit-request.command';
 import { RejectAdminLimitRequestHandler } from '../reject-admin-limit-request/reject-admin-limit-request.handler';
+import { RevokeAdminLimitRequestCommand } from '../revoke-admin-limit-request/revoke-admin-limit-request.command';
+import { RevokeAdminLimitRequestHandler } from '../revoke-admin-limit-request/revoke-admin-limit-request.handler';
 import { ApproveAdminLimitRequestCommand } from './approve-admin-limit-request.command';
 import { ApproveAdminLimitRequestHandler } from './approve-admin-limit-request.handler';
 
@@ -31,6 +33,9 @@ function requestItem(
     rejectionReason: null,
     reviewedBy: null,
     reviewedAt: null,
+    revokedBy: null,
+    revokedAt: null,
+    revocationReason: null,
     createdAt: new Date('2026-11-26T00:00:00.000Z'),
     ...overrides,
   };
@@ -42,6 +47,7 @@ function createStore(): jest.Mocked<AdminLimitRequestStore> {
     findById: jest.fn(),
     approve: jest.fn(),
     reject: jest.fn(),
+    revoke: jest.fn(),
   };
 }
 
@@ -114,6 +120,24 @@ describe('admin limit request review handlers', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(store.approve.mock.calls).toHaveLength(0);
     expect(createNotification).not.toHaveBeenCalled();
+  });
+
+  it('refuses a pending request for a limit that can no longer be requested', async () => {
+    const store = createStore();
+    store.findById.mockResolvedValue(
+      requestItem({ featureCode: 'MAX_FILE_SIZE_MB' }),
+    );
+
+    await expect(
+      new ApproveAdminLimitRequestHandler(
+        store,
+        entitlements,
+        notifier,
+      ).execute(
+        new ApproveAdminLimitRequestCommand('admin-1', 'request-1', 3000),
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(store.approve.mock.calls).toHaveLength(0);
   });
 
   it('maps a missing request to 404 and a reviewed or raced request to 409', async () => {
@@ -213,5 +237,95 @@ describe('admin limit request review handlers', () => {
         new RejectAdminLimitRequestCommand('admin-1', 'request-1', 'No'),
       ),
     ).resolves.toBe(rejected);
+  });
+
+  it('revokes an approved limit, then tells the requester the limit it is back to', async () => {
+    const store = createStore();
+    const revoked = requestItem({
+      status: 'REVOKED',
+      grantedAmount: 50,
+      revocationReason: 'Violates our terms of service',
+    });
+    store.revoke.mockResolvedValue(revoked);
+
+    await expect(
+      new RevokeAdminLimitRequestHandler(store, entitlements, notifier).execute(
+        new RevokeAdminLimitRequestCommand(
+          'admin-1',
+          'request-1',
+          'Violates our terms of service',
+          client,
+        ),
+      ),
+    ).resolves.toBe(revoked);
+
+    expect(store.revoke.mock.calls[0][0]).toEqual({
+      requestId: 'request-1',
+      reason: 'Violates our terms of service',
+      actor: { userId: 'admin-1', ...client },
+    });
+    expect(store.revoke.mock.invocationCallOrder[0]).toBeLessThan(
+      createNotification.mock.invocationCallOrder[0],
+    );
+    expect(createNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        receiverId: 'owner-1',
+        type: 'workspace.limit_grant_revoked',
+        message:
+          'Acme is back to 25 members. Reason: Violates our terms of service',
+      }),
+    );
+  });
+
+  it('maps a revoke that changed nothing to 404 or 409', async () => {
+    const store = createStore();
+    const handler = new RevokeAdminLimitRequestHandler(
+      store,
+      entitlements,
+      notifier,
+    );
+    const command = new RevokeAdminLimitRequestCommand(
+      'admin-1',
+      'request-1',
+      'Granted by mistake',
+    );
+    store.revoke.mockResolvedValue(null);
+
+    store.findById.mockResolvedValueOnce(null);
+    await expect(handler.execute(command)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+
+    store.findById.mockResolvedValueOnce(requestItem({ status: 'REJECTED' }));
+    await expect(handler.execute(command)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(createNotification).not.toHaveBeenCalled();
+  });
+
+  it('keeps the revocation when reading the limit or notifying fails', async () => {
+    const store = createStore();
+    const revoked = requestItem({
+      status: 'REVOKED',
+      revocationReason: 'Granted by mistake',
+    });
+    store.revoke.mockResolvedValue(revoked);
+    entitlements.getEntitlements.mockRejectedValueOnce(new Error('db down'));
+    createNotification.mockRejectedValueOnce(new Error('inbox down'));
+
+    await expect(
+      new RevokeAdminLimitRequestHandler(store, entitlements, notifier).execute(
+        new RevokeAdminLimitRequestCommand(
+          'admin-1',
+          'request-1',
+          'Granted by mistake',
+        ),
+      ),
+    ).resolves.toBe(revoked);
+    expect(createNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'Acme is back to its plan limit. Reason: Granted by mistake',
+      }),
+    );
   });
 });

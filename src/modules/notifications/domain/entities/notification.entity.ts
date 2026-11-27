@@ -30,6 +30,7 @@ export const NotificationType = {
   WORKSPACE_MEMBER_REMOVED: 'workspace.member_removed',
   WORKSPACE_LIMIT_REQUEST_APPROVED: 'workspace.limit_request_approved',
   WORKSPACE_LIMIT_REQUEST_REJECTED: 'workspace.limit_request_rejected',
+  WORKSPACE_LIMIT_GRANT_REVOKED: 'workspace.limit_grant_revoked',
   TEAMSPACE_INVITATION_RECEIVED: 'teamspace.invitation_received',
   TEAMSPACE_OWNERSHIP_TRANSFERRED: 'teamspace.ownership_transferred',
 

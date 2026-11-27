@@ -324,6 +324,10 @@
     {
       "file": "1795560000000-create-workspace-limit-requests.ts",
       "sha256": "90f00d8d48da0e8e5d6ef307d977edb7f53d6f4612da9a968ff6bb9599850b9b"
+    },
+    {
+      "file": "1795570000000-add-workspace-limit-request-revocation.ts",
+      "sha256": "e7702de57c8ebb1f41e471bb18797bfafdd46c14278b3ad689b16759f68cf08e"
     }
   ]
 }
