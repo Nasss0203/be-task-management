@@ -39,6 +39,7 @@ export const PERMISSIONS = {
   PAGE_SHARE_READ: 'page.share.read',
   PAGE_SHARE_ADD: 'page.share.add',
   PAGE_SHARE_UPDATE: 'page.share.update',
+  PAGE_LOCK: 'page.lock',
   PAGE_SHARE_REMOVE: 'page.share.remove',
 
   DATABASE_CREATE: 'database.create',

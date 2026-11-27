@@ -35,6 +35,7 @@ const FULL_ACCESS_PERMISSIONS: readonly PermissionCode[] = [
   PERMISSIONS.PAGE_DELETE,
 
   PERMISSIONS.PAGE_SHARE_UPDATE,
+  PERMISSIONS.PAGE_LOCK,
   PERMISSIONS.PAGE_SHARE_REMOVE,
 ];
 
@@ -50,6 +51,26 @@ const PAGE_ACCESS_PERMISSIONS: Record<
 
   [ResourceAccessLevel.FULL_ACCESS]: FULL_ACCESS_PERMISSIONS,
 };
+
+const BLOCKED_WHILE_LOCKED: readonly PermissionCode[] = [
+  PERMISSIONS.PAGE_UPDATE,
+  PERMISSIONS.PAGE_BLOCK_CREATE,
+  PERMISSIONS.PAGE_BLOCK_UPDATE,
+  PERMISSIONS.PAGE_BLOCK_DELETE,
+  PERMISSIONS.DATABASE_CREATE,
+  PERMISSIONS.DATABASE_UPDATE,
+  PERMISSIONS.DATABASE_DELETE,
+  PERMISSIONS.ATTACHMENT_UPLOAD,
+  PERMISSIONS.ATTACHMENT_DELETE,
+];
+
+export class PageLockPolicy {
+  static blocks(permissions: readonly PermissionCode[]): boolean {
+    return permissions.some((permission) =>
+      BLOCKED_WHILE_LOCKED.includes(permission),
+    );
+  }
+}
 
 export class PageAccessPermissionPolicy {
   static hasPermission(

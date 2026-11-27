@@ -32,6 +32,7 @@ export class TypeOrmResourceAuthorizationReader implements ResourceAuthorization
         id: true,
         workspace_id: true,
         teamspace_id: true,
+        lockedAt: true,
       },
     });
 
@@ -43,6 +44,7 @@ export class TypeOrmResourceAuthorizationReader implements ResourceAuthorization
       pageId: page.id,
       workspaceId: page.workspace_id,
       teamspaceId: page.teamspace_id,
+      isLocked: page.lockedAt !== null,
     };
   }
 

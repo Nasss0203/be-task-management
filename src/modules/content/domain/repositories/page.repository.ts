@@ -41,6 +41,11 @@ export interface PageRepository {
   save(page: Page, context?: PersistenceContext): Promise<Page>;
   /** Marks the Page edited now, e.g. after its content (blocks) changed. */
   touch(id: string, context?: PersistenceContext): Promise<void>;
+  setLocked(
+    id: string,
+    lockedBy: string | null,
+    context?: PersistenceContext,
+  ): Promise<void>;
   delete(id: string, context?: PersistenceContext): Promise<void>;
   deletePermanently(id: string, context?: PersistenceContext): Promise<void>;
   softDeleteHierarchy(

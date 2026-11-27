@@ -41,6 +41,9 @@ import { RestorePageCommand } from 'src/modules/content/application/commands/pag
 import { RestorePageHandler } from 'src/modules/content/application/commands/page/restore-page/restore-page.handler';
 import { UpdatePageCommand } from 'src/modules/content/application/commands/page/update-page/update-page.command';
 import { UpdatePageHandler } from 'src/modules/content/application/commands/page/update-page/update-page.handler';
+import { SetPageLockCommand } from 'src/modules/content/application/commands/page/set-page-lock/set-page-lock.command';
+import { SetPageLockHandler } from 'src/modules/content/application/commands/page/set-page-lock/set-page-lock.handler';
+import { SetPageLockDto } from 'src/modules/content/application/dto/page/set-page-lock.dto';
 import { ApplyPagePresetCommand } from 'src/modules/content/application/commands/page/apply-page-preset/apply-page-preset.command';
 import { ApplyPagePresetHandler } from 'src/modules/content/application/commands/page/apply-page-preset/apply-page-preset.handler';
 import { ApplyPagePresetDto } from 'src/modules/content/application/dto/page/apply-page-preset.dto';
@@ -133,6 +136,9 @@ export class PageController {
 
     @Inject(CONTENT_TYPES.applications.UpdatePageHandler)
     private readonly updatePageHandler: UpdatePageHandler,
+
+    @Inject(CONTENT_TYPES.applications.SetPageLockHandler)
+    private readonly setPageLockHandler: SetPageLockHandler,
 
     @Inject(CONTENT_TYPES.applications.ApplyPagePresetHandler)
     private readonly applyPagePresetHandler: ApplyPagePresetHandler,
@@ -377,6 +383,21 @@ export class PageController {
   ) {
     return this.updatePageHandler.execute(
       new UpdatePageCommand(pageId, dto, auth.id),
+    );
+  }
+
+  @Patch(':pageId/lock')
+  @WriteRateLimit()
+  @WorkspaceContext({ source: 'resource', type: 'page', key: 'pageId' })
+  @RequirePermissions(PERMISSIONS.PAGE_LOCK)
+  @ResponseMessage('Set page lock')
+  setPageLock(
+    @Param('pageId', ParseUUIDPipe) pageId: string,
+    @Body() dto: SetPageLockDto,
+    @Auth() auth: IAuth,
+  ) {
+    return this.setPageLockHandler.execute(
+      new SetPageLockCommand(pageId, dto.locked, auth.id),
     );
   }
 

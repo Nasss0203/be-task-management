@@ -16,6 +16,8 @@ export class Page {
     private updatedAt: Date,
     private deletedAt: Date | null = null,
     private deletedBy: string | null = null,
+    private readonly lockedAt: Date | null = null,
+    private readonly lockedBy: string | null = null,
   ) {}
 
   static create(params: {
@@ -65,6 +67,8 @@ export class Page {
     updatedAt: Date;
     deletedAt: Date | null;
     deletedBy: string | null;
+    lockedAt?: Date | null;
+    lockedBy?: string | null;
   }): Page {
     return new Page(
       params.id,
@@ -83,6 +87,8 @@ export class Page {
       params.updatedAt,
       params.deletedAt,
       params.deletedBy,
+      params.lockedAt ?? null,
+      params.lockedBy ?? null,
     );
   }
 
@@ -145,6 +151,18 @@ export class Page {
 
   getDeletedBy(): string | null {
     return this.deletedBy;
+  }
+
+  isLocked(): boolean {
+    return this.lockedAt !== null;
+  }
+
+  getLockedAt(): Date | null {
+    return this.lockedAt;
+  }
+
+  getLockedBy(): string | null {
+    return this.lockedBy;
   }
 
   update(params: {

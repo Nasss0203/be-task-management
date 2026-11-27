@@ -20,6 +20,10 @@ import { PageBlockOrmEntity } from './page-block.orm-entity';
 @Index('IDX_PAGES_DELETED_AT', ['deletedAt'])
 @Index('uq_pages_public_subdomain', ['public_subdomain'], { unique: true })
 @Check(
+  'CHK_pages_locked_by_requires_locked_at',
+  `"locked_by" IS NULL OR "locked_at" IS NOT NULL`,
+)
+@Check(
   'ck_pages_public_subdomain_root',
   `(parent_page_id IS NULL) = (public_subdomain IS NOT NULL)`,
 )
@@ -134,4 +138,25 @@ export class PageOrmEntity {
     nullable: true,
   })
   deletedBy: string | null;
+
+  @Column({
+    name: 'locked_at',
+    type: 'timestamp',
+    nullable: true,
+  })
+  lockedAt: Date | null;
+
+  @Column({
+    name: 'locked_by',
+    type: 'uuid',
+    nullable: true,
+  })
+  lockedBy: string | null;
+
+  @ManyToOne(() => User, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'locked_by' })
+  locker: User | null;
 }

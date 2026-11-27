@@ -2,6 +2,7 @@ export interface ResourceAuthorizationContext {
   pageId: string;
   workspaceId: string;
   teamspaceId: string | null;
+  isLocked: boolean;
 }
 
 export interface ResourceAuthorizationReader {

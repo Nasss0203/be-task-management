@@ -108,6 +108,30 @@ export class TypeOrmPageRepository implements PageRepository {
     await this.resolveRepo(context).update(id, { updatedAt: new Date() });
   }
 
+  async setLocked(
+    id: string,
+    lockedBy: string | null,
+    context?: PersistenceContext,
+  ): Promise<void> {
+    const query = this.resolveRepo(context)
+      .createQueryBuilder()
+      .update(PageOrmEntity)
+      .where('id = :id', { id });
+
+    if (lockedBy) {
+      await query
+        .set({ lockedAt: () => 'now()', lockedBy })
+        .andWhere('locked_at IS NULL')
+        .execute();
+      return;
+    }
+
+    await query
+      .set({ lockedAt: null, lockedBy: null })
+      .andWhere('locked_at IS NOT NULL')
+      .execute();
+  }
+
   async delete(id: string, context?: PersistenceContext): Promise<void> {
     await this.resolveRepo(context).softDelete(id);
   }

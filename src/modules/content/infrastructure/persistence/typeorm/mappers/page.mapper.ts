@@ -21,6 +21,8 @@ export class PageMapper {
       updatedAt: orm.updatedAt,
       deletedAt: orm.deletedAt,
       deletedBy: orm.deletedBy,
+      lockedAt: orm.lockedAt ?? null,
+      lockedBy: orm.lockedBy ?? null,
     });
   }
 

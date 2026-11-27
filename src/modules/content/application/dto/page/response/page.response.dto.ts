@@ -22,6 +22,14 @@ export class PageResponseDto {
 
   canEdit: boolean;
 
+  canLock: boolean;
+
+  isLocked: boolean;
+
+  lockedAt: Date | null;
+
+  lockedBy: string | null;
+
   created_by: string;
 
   blocks?: PageBlock[];
@@ -38,6 +46,7 @@ export class PageResponseDto {
     page: Page,
     options?: {
       canEdit?: boolean;
+      canLock?: boolean;
     },
   ): PageResponseDto {
     const dto = new PageResponseDto();
@@ -60,6 +69,14 @@ export class PageResponseDto {
     dto.cover_url = page.getCoverUrl();
 
     dto.canEdit = options?.canEdit ?? false;
+
+    dto.canLock = options?.canLock ?? false;
+
+    dto.isLocked = page.isLocked();
+
+    dto.lockedAt = page.getLockedAt();
+
+    dto.lockedBy = page.getLockedBy();
 
     dto.created_by = page.getCreatedBy();
 

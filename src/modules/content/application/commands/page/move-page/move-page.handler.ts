@@ -68,6 +68,8 @@ export class MovePageHandler {
         },
 
         permissions: [PERMISSIONS.PAGE_UPDATE],
+
+        ignorePageLock: true,
       });
 
       if (!canUpdateSource) {

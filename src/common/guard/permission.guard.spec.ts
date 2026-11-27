@@ -94,3 +94,58 @@ describe('PermissionGuard — database resources', () => {
     );
   });
 });
+
+describe('PermissionGuard — locked page', () => {
+  const setup = (results: boolean[]) => {
+    const reflector = {
+      getAllAndOverride: jest.fn((key: string) =>
+        key === PERMISSIONS_KEY
+          ? ['page_block.update']
+          : key === WORKSPACE_CONTEXT_KEY
+            ? { source: 'resource', type: 'page', key: 'pageId' }
+            : undefined,
+      ),
+    } as unknown as Reflector;
+    const authorize = jest.fn();
+    results.forEach((result) => authorize.mockResolvedValueOnce(result));
+    const guard = new PermissionGuard(
+      reflector,
+      { resolve: jest.fn().mockResolvedValue(WORKSPACE_ID) } as never,
+      { authorize } as never,
+    );
+    const req = {
+      user: { id: 'user-1' },
+      params: { pageId: PAGE_ID },
+      headers: {},
+    };
+    const context = {
+      getHandler: () => undefined,
+      getClass: () => undefined,
+      switchToHttp: () => ({ getRequest: () => req }),
+    } as unknown as ExecutionContext;
+    return { guard, context, authorize };
+  };
+
+  it('says the page is locked when only the lock stops an editor', async () => {
+    const { guard, context, authorize } = setup([false, true]);
+
+    await expect(guard.canActivate(context)).rejects.toThrow(
+      'This page is locked',
+    );
+    expect(authorize).toHaveBeenLastCalledWith({
+      userId: 'user-1',
+      permissions: ['page_block.update'],
+      target: { type: 'page', id: PAGE_ID },
+      shareToken: undefined,
+      ignorePageLock: true,
+    });
+  });
+
+  it('keeps the generic message for someone without edit access', async () => {
+    const { guard, context } = setup([false, false]);
+
+    await expect(guard.canActivate(context)).rejects.toThrow(
+      'You do not have required permissions',
+    );
+  });
+});

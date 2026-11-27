@@ -6,7 +6,10 @@ import {
   PERMISSIONS,
   type PermissionCode,
 } from '../../domain/permissions/permission-code';
-import { PageAccessPermissionPolicy } from '../../domain/policies/page-access-permission.policy';
+import {
+  PageAccessPermissionPolicy,
+  PageLockPolicy,
+} from '../../domain/policies/page-access-permission.policy';
 import { TeamspacePermissionPolicy } from '../../domain/policies/teamspace-permission.policy';
 import { WorkspacePermissionPolicy } from '../../domain/policies/workspace-permission.policy';
 import { PERMISSION_TYPES } from '../../permission.types';
@@ -37,6 +40,8 @@ export interface AuthorizeParams {
    * - Anyone with the link mới cần token.
    */
   shareToken?: string;
+
+  ignorePageLock?: boolean;
 }
 
 @Injectable()
@@ -66,7 +71,11 @@ export class AuthorizationService {
     permissions,
     target,
     shareToken,
+    ignorePageLock = false,
   }: AuthorizeParams): Promise<boolean> {
+    const checksPageLock =
+      !ignorePageLock && PageLockPolicy.blocks(permissions);
+
     switch (target.type) {
       case 'workspace':
         return this.authorizeWorkspace(userId, target.id, permissions);
@@ -80,7 +89,13 @@ export class AuthorizationService {
         );
 
       case 'page':
-        return this.authorizePage(userId, target.id, permissions, shareToken);
+        return this.authorizePage(
+          userId,
+          target.id,
+          permissions,
+          shareToken,
+          checksPageLock,
+        );
 
       case 'pageBlock':
         return this.authorizePageBlock(
@@ -88,6 +103,7 @@ export class AuthorizationService {
           target.id,
           permissions,
           shareToken,
+          checksPageLock,
         );
 
       default: {
@@ -120,12 +136,13 @@ export class AuthorizationService {
     userId: string,
     pageId: string,
     permissions: readonly PermissionCode[],
-    shareToken?: string,
+    shareToken: string | undefined,
+    checksPageLock: boolean,
   ): Promise<boolean> {
     const context =
       await this.resourceAuthorizationReader.findPageContext(pageId);
 
-    if (!context) {
+    if (!context || (checksPageLock && context.isLocked)) {
       return false;
     }
 
@@ -180,12 +197,13 @@ export class AuthorizationService {
     userId: string,
     pageBlockId: string,
     permissions: readonly PermissionCode[],
-    shareToken?: string,
+    shareToken: string | undefined,
+    checksPageLock: boolean,
   ): Promise<boolean> {
     const context =
       await this.resourceAuthorizationReader.findPageBlockContext(pageBlockId);
 
-    if (!context) {
+    if (!context || (checksPageLock && context.isLocked)) {
       return false;
     }
 

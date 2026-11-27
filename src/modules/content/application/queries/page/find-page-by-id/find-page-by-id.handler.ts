@@ -78,8 +78,19 @@ export class FindPageByIdHandler {
       shareToken: query.shareToken,
     });
 
+    const canLock = await this.authorizationService.authorize({
+      userId: query.userId,
+      permissions: [PERMISSIONS.PAGE_LOCK],
+      target: {
+        type: 'page',
+        id: page.getId(),
+      },
+      shareToken: query.shareToken,
+    });
+
     return PageResponseDto.fromDomain(page, {
       canEdit,
+      canLock,
     });
   }
 }

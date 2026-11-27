@@ -21,6 +21,7 @@ import { DeletePageHandler } from './application/commands/page/delete-page/delet
 import { PermanentlyDeletePageHandler } from './application/commands/page/permanently-delete-page/permanently-delete-page.handler';
 import { RestorePageHandler } from './application/commands/page/restore-page/restore-page.handler';
 import { UpdatePageHandler } from './application/commands/page/update-page/update-page.handler';
+import { SetPageLockHandler } from './application/commands/page/set-page-lock/set-page-lock.handler';
 import { ApplyPagePresetHandler } from './application/commands/page/apply-page-preset/apply-page-preset.handler';
 import { ImportMarkdownPageHandler } from './application/commands/page/import-markdown-page/import-markdown-page.handler';
 import { ImportCsvPageHandler } from './application/commands/page/import-csv-page/import-csv-page.handler';
@@ -222,6 +223,10 @@ const pageHandlers = [
   {
     provide: CONTENT_TYPES.applications.UpdatePageHandler,
     useClass: UpdatePageHandler,
+  },
+  {
+    provide: CONTENT_TYPES.applications.SetPageLockHandler,
+    useClass: SetPageLockHandler,
   },
   {
     provide: CONTENT_TYPES.applications.ApplyPagePresetHandler,

@@ -25,6 +25,7 @@ export const CONTENT_TYPES = {
     FindDeletedPagesHandler: Symbol.for('FindDeletedPagesHandler'),
     FindPageByIdHandler: Symbol.for('FindPageByIdHandler'),
     UpdatePageHandler: Symbol.for('UpdatePageHandler'),
+    SetPageLockHandler: Symbol.for('SetPageLockHandler'),
     DeletePageHandler: Symbol.for('DeletePageHandler'),
     RestorePageHandler: Symbol.for('RestorePageHandler'),
     PermanentlyDeletePageHandler: Symbol.for('PermanentlyDeletePageHandler'),

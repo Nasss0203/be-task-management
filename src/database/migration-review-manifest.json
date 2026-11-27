@@ -328,6 +328,10 @@
     {
       "file": "1795570000000-add-workspace-limit-request-revocation.ts",
       "sha256": "e7702de57c8ebb1f41e471bb18797bfafdd46c14278b3ad689b16759f68cf08e"
+    },
+    {
+      "file": "1795580000000-add-page-lock.ts",
+      "sha256": "206d63cc060a6626f00dcce4ed1b2efed4dceaf87f3213dc19f965191df896a7"
     }
   ]
 }

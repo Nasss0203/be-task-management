@@ -15,6 +15,8 @@ import type { AuthorizationTarget } from 'src/modules/permission/application/typ
 
 import type { PermissionCode } from 'src/modules/permission/domain/permissions/permission-code';
 
+import { PageLockPolicy } from 'src/modules/permission/domain/policies/page-access-permission.policy';
+
 import { PERMISSIONS_KEY } from '../decorator/require-permissions.decorator';
 
 import {
@@ -124,7 +126,22 @@ export class PermissionGuard implements CanActivate {
     });
 
     if (!allowed) {
-      throw new ForbiddenException('You do not have required permissions');
+      const blockedByPageLock =
+        (target.type === 'page' || target.type === 'pageBlock') &&
+        PageLockPolicy.blocks(requiredPermissions) &&
+        (await this.authorizationService.authorize({
+          userId,
+          permissions: requiredPermissions,
+          target,
+          shareToken,
+          ignorePageLock: true,
+        }));
+
+      throw new ForbiddenException(
+        blockedByPageLock
+          ? 'This page is locked'
+          : 'You do not have required permissions',
+      );
     }
 
     return true;
