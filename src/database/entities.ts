@@ -18,6 +18,7 @@ import { BillingUsageOrmEntity } from 'src/modules/billing/infrastructure/persis
 import { BillingWebhookEventOrmEntity } from 'src/modules/billing/infrastructure/persistence/typeorm/entities/billing-webhook-event.orm-entity';
 import { PaymentOrderOrmEntity } from 'src/modules/billing/infrastructure/persistence/typeorm/entities/payment-order.orm-entity';
 import { PaymentTransactionOrmEntity } from 'src/modules/billing/infrastructure/persistence/typeorm/entities/payment-transaction.orm-entity';
+import { WorkspaceLimitRequestOrmEntity } from 'src/modules/billing/infrastructure/persistence/typeorm/entities/workspace-limit-request.orm-entity';
 import { WorkspaceSubscriptionOrmEntity } from 'src/modules/billing/infrastructure/persistence/typeorm/entities/workspace-subscription.orm-entity';
 import { GoogleCalendarConnectionOrmEntity } from 'src/modules/calendar-sync/infrastructure/persistence/typeorm/entities/google-calendar-connection.orm-entity';
 import { GoogleCalendarSyncOrmEntity } from 'src/modules/calendar-sync/infrastructure/persistence/typeorm/entities/google-calendar-sync.orm-entity';
@@ -126,6 +127,7 @@ export const DATABASE_ENTITIES = [
   PaymentOrderOrmEntity,
   PaymentTransactionOrmEntity,
   WorkspaceSubscriptionOrmEntity,
+  WorkspaceLimitRequestOrmEntity,
   // Page
   PageShareOrmEntity,
   PageShareLinkOrmEntity,

@@ -320,6 +320,10 @@
     {
       "file": "1795550000000-create-slack-deliveries.ts",
       "sha256": "1e8deebd6dfd8f0d9ec181482a8773d15ce08abd7c840811e3820fd82383a903"
+    },
+    {
+      "file": "1795560000000-create-workspace-limit-requests.ts",
+      "sha256": "90f00d8d48da0e8e5d6ef307d977edb7f53d6f4612da9a968ff6bb9599850b9b"
     }
   ]
 }

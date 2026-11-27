@@ -7,6 +7,7 @@ export const BILLING_TYPES = {
     PaymentOrderRepository: Symbol('PaymentOrderRepository'),
     WorkspaceSubscriptionRepository: Symbol('WorkspaceSubscriptionRepository'),
     BillingWebhookEventRepository: Symbol('BillingWebhookEventRepository'),
+    WorkspaceLimitRequestRepository: Symbol('WorkspaceLimitRequestRepository'),
   },
 
   applications: {
@@ -26,6 +27,12 @@ export const BILLING_TYPES = {
     ResumeSubscriptionHandler: Symbol('BillingResumeSubscriptionHandler'),
     ProcessSubscriptionExpiryHandler: Symbol(
       'BillingProcessSubscriptionExpiryHandler',
+    ),
+    CreateWorkspaceLimitRequestHandler: Symbol(
+      'BillingCreateWorkspaceLimitRequestHandler',
+    ),
+    ListWorkspaceLimitRequestsHandler: Symbol(
+      'BillingListWorkspaceLimitRequestsHandler',
     ),
   },
 

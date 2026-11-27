@@ -16,6 +16,7 @@ import type { WorkspaceSubscription } from '../../domain/entities/workspace-subs
 import type { BillingFeatureRepository } from '../../domain/repositories/billing-feature.repository';
 import type { BillingPlanFeatureRepository } from '../../domain/repositories/billing-plan-feature.repository';
 import type { BillingPlanRepository } from '../../domain/repositories/billing-plan.repository';
+import type { WorkspaceLimitRequestRepository } from '../../domain/repositories/workspace-limit-request.repository';
 import type { WorkspaceSubscriptionRepository } from '../../domain/repositories/workspace-subscription.repository';
 import type {
   WorkspaceEntitlementFeatureDto,
@@ -50,6 +51,9 @@ export class BillingEntitlementService implements WorkspaceEntitlementPort {
 
     @Inject(BILLING_TYPES.services.WorkspaceUsageReader)
     private readonly usageReader: WorkspaceUsageReader,
+
+    @Inject(BILLING_TYPES.repositories.WorkspaceLimitRequestRepository)
+    private readonly limitRequestRepository: WorkspaceLimitRequestRepository,
   ) {}
 
   async getEntitlements(
@@ -63,10 +67,15 @@ export class BillingEntitlementService implements WorkspaceEntitlementPort {
     const plan = await this.resolvePlan(subscription, paidPeriod);
     const usagePeriod = paidPeriod ?? this.calendarMonth(now);
 
-    const [features, planFeatures, usage] = await Promise.all([
+    const [features, planFeatures, usage, grantedLimits] = await Promise.all([
       this.featureRepository.findAll(),
       this.planFeatureRepository.findByPlanId(plan.getId()),
       this.usageReader.getUsage(workspaceId, usagePeriod, now, context),
+      this.limitRequestRepository.findGrantedLimits(
+        workspaceId,
+        plan.getId(),
+        context,
+      ),
     ]);
     const valuesByFeatureId = new Map(
       planFeatures.map((planFeature) => [
@@ -82,11 +91,17 @@ export class BillingEntitlementService implements WorkspaceEntitlementPort {
       periodEnd: paidPeriod?.end ?? null,
       usagePeriod,
       features: features.flatMap((feature) => {
-        const limit = valuesByFeatureId.get(feature.getId());
+        const planLimit = valuesByFeatureId.get(feature.getId());
 
-        if (limit === undefined) {
+        if (planLimit === undefined) {
           return [];
         }
+
+        const granted = grantedLimits.get(feature.getCode());
+        const limit =
+          typeof planLimit === 'number' && granted !== undefined
+            ? Math.max(planLimit, granted)
+            : planLimit;
 
         return [
           {

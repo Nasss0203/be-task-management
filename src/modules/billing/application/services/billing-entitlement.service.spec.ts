@@ -118,11 +118,17 @@ describe('BillingEntitlementService', () => {
     ),
   };
   const usageReader = { getUsage: jest.fn(() => Promise.resolve(usage)) };
+  const limitRequestRepository = {
+    findGrantedLimits: jest.fn(() =>
+      Promise.resolve(new Map<string, number>()),
+    ),
+  };
 
   beforeEach(async () => {
     jest.clearAllMocks();
     jest.useFakeTimers({ now: NOW });
     usage = { members: 2, teamspaces: 1, storageBytes: 0, aiRequests: 0 };
+    limitRequestRepository.findGrantedLimits.mockResolvedValue(new Map());
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -146,6 +152,10 @@ describe('BillingEntitlementService', () => {
         {
           provide: BILLING_TYPES.services.WorkspaceUsageReader,
           useValue: usageReader,
+        },
+        {
+          provide: BILLING_TYPES.repositories.WorkspaceLimitRequestRepository,
+          useValue: limitRequestRepository,
         },
       ],
     }).compile();
@@ -318,5 +328,64 @@ describe('BillingEntitlementService', () => {
         BillingFeatureCode.AI_REQUESTS_MONTHLY,
       ),
     ).resolves.toBeUndefined();
+  });
+
+  it('raises a numeric limit to the amount granted for the current plan', async () => {
+    subscriptionRepository.findByWorkspaceId.mockResolvedValue(
+      plusSubscription(),
+    );
+    limitRequestRepository.findGrantedLimits.mockResolvedValueOnce(
+      new Map([
+        ['MAX_MEMBERS', 50],
+        ['MAX_TEAMSPACES', 3],
+        ['PUBLIC_PAGE', 99],
+      ]),
+    );
+
+    const result = await service.getEntitlements('workspace-1');
+    const limitOf = (code: string) =>
+      result.features.find((feature) => feature.code === code)?.limit;
+
+    expect(limitRequestRepository.findGrantedLimits).toHaveBeenCalledWith(
+      'workspace-1',
+      'plan-plus',
+      undefined,
+    );
+    expect(limitOf('MAX_MEMBERS')).toBe(50);
+    expect(limitOf('MAX_TEAMSPACES')).toBe(10);
+    expect(limitOf('PUBLIC_PAGE')).toBe(true);
+  });
+
+  it('blocks only past the granted limit', async () => {
+    subscriptionRepository.findByWorkspaceId.mockResolvedValue(
+      plusSubscription(),
+    );
+    usage = { members: 30, teamspaces: 1, storageBytes: 0, aiRequests: 0 };
+    limitRequestRepository.findGrantedLimits.mockResolvedValue(
+      new Map([['MAX_MEMBERS', 31]]),
+    );
+
+    await expect(
+      service.assertWithinLimit('workspace-1', BillingFeatureCode.MAX_MEMBERS),
+    ).resolves.toBeUndefined();
+    await expect(
+      service.assertWithinLimit(
+        'workspace-1',
+        BillingFeatureCode.MAX_MEMBERS,
+        2,
+      ),
+    ).rejects.toBeInstanceOf(HttpException);
+  });
+
+  it('looks up grants for the plan the workspace falls back to', async () => {
+    subscriptionRepository.findByWorkspaceId.mockResolvedValue(null);
+
+    await service.getEntitlements('workspace-1');
+
+    expect(limitRequestRepository.findGrantedLimits).toHaveBeenCalledWith(
+      'workspace-1',
+      'plan-free',
+      undefined,
+    );
   });
 });

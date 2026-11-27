@@ -40,6 +40,10 @@ import { TypeOrmBillingPlanRepository } from './infrastructure/persistence/typeo
 import { TypeOrmBillingWebhookEventRepository } from './infrastructure/persistence/typeorm/repositories/typeorm-billing-webhook-event.repository';
 import { TypeOrmPaymentOrderRepository } from './infrastructure/persistence/typeorm/repositories/typeorm-payment-order.repository';
 import { TypeOrmWorkspaceSubscriptionRepository } from './infrastructure/persistence/typeorm/repositories/typeorm-workspace-subscription.repository';
+import { TypeOrmWorkspaceLimitRequestRepository } from './infrastructure/persistence/typeorm/repositories/typeorm-workspace-limit-request.repository';
+import { WorkspaceLimitRequestOrmEntity } from './infrastructure/persistence/typeorm/entities/workspace-limit-request.orm-entity';
+import { CreateWorkspaceLimitRequestHandler } from './application/commands/limit-request/create-workspace-limit-request/create-workspace-limit-request.handler';
+import { ListWorkspaceLimitRequestsHandler } from './application/queries/limit-request/list-workspace-limit-requests/list-workspace-limit-requests.handler';
 import { BillingController } from './presentation/controllers/billing.controller';
 import { SepayWebhookController } from './presentation/controllers/sepay-webhook.controller';
 
@@ -56,6 +60,7 @@ import { SepayWebhookController } from './presentation/controllers/sepay-webhook
       PaymentOrderOrmEntity,
       WorkspaceSubscriptionOrmEntity,
       BillingWebhookEventOrmEntity,
+      WorkspaceLimitRequestOrmEntity,
     ]),
   ],
 
@@ -89,6 +94,18 @@ import { SepayWebhookController } from './presentation/controllers/sepay-webhook
     {
       provide: BILLING_TYPES.repositories.BillingWebhookEventRepository,
       useClass: TypeOrmBillingWebhookEventRepository,
+    },
+    {
+      provide: BILLING_TYPES.repositories.WorkspaceLimitRequestRepository,
+      useClass: TypeOrmWorkspaceLimitRequestRepository,
+    },
+    {
+      provide: BILLING_TYPES.applications.CreateWorkspaceLimitRequestHandler,
+      useClass: CreateWorkspaceLimitRequestHandler,
+    },
+    {
+      provide: BILLING_TYPES.applications.ListWorkspaceLimitRequestsHandler,
+      useClass: ListWorkspaceLimitRequestsHandler,
     },
     {
       provide: BILLING_TYPES.applications.ListBillingPlansHandler,

@@ -28,6 +28,8 @@ export const NotificationType = {
   WORKSPACE_INVITE_ACCEPTED: 'workspace.invite_accepted',
   WORKSPACE_MEMBER_JOINED: 'workspace.member_joined',
   WORKSPACE_MEMBER_REMOVED: 'workspace.member_removed',
+  WORKSPACE_LIMIT_REQUEST_APPROVED: 'workspace.limit_request_approved',
+  WORKSPACE_LIMIT_REQUEST_REJECTED: 'workspace.limit_request_rejected',
   TEAMSPACE_INVITATION_RECEIVED: 'teamspace.invitation_received',
   TEAMSPACE_OWNERSHIP_TRANSFERRED: 'teamspace.ownership_transferred',
 

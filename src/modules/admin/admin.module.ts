@@ -2,7 +2,14 @@ import { Module } from '@nestjs/common';
 
 import { BillingModule } from '../billing/billing.module';
 import { MarketplaceModule } from '../marketplace/marketplace.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { ADMIN_TYPES } from './admin.types';
+import { ApproveAdminLimitRequestHandler } from './application/commands/approve-admin-limit-request/approve-admin-limit-request.handler';
+import { RejectAdminLimitRequestHandler } from './application/commands/reject-admin-limit-request/reject-admin-limit-request.handler';
+import { ListAdminLimitRequestsHandler } from './application/queries/list-admin-limit-requests/list-admin-limit-requests.handler';
+import { LimitRequestNotifier } from './application/services/limit-request-notifier.service';
+import { TypeOrmAdminLimitRequestStore } from './infrastructure/persistence/typeorm/writers/typeorm-admin-limit-request.store';
+import { AdminLimitRequestsController } from './presentation/http/controllers/admin-limit-requests.controller';
 import { CreateAdminBillingPlanPriceVersionHandler } from './application/commands/create-admin-billing-plan-price-version/create-admin-billing-plan-price-version.handler';
 import { UpdateAdminBillingPlanHandler } from './application/commands/update-admin-billing-plan/update-admin-billing-plan.handler';
 import { UpdateAdminUserRoleHandler } from './application/commands/update-admin-user-role/update-admin-user-role.handler';
@@ -81,7 +88,12 @@ import { TypeOrmAdminActionRecorder } from './infrastructure/persistence/typeorm
 import { ListAdminActionsHandler } from './application/queries/list-admin-actions/list-admin-actions.handler';
 import { ContentModule } from 'src/modules/content/content.module';
 @Module({
-  imports: [MarketplaceModule, BillingModule, ContentModule],
+  imports: [
+    MarketplaceModule,
+    BillingModule,
+    ContentModule,
+    NotificationsModule,
+  ],
   controllers: [
     AdminAccessController,
     AdminUsersController,
@@ -98,8 +110,26 @@ import { ContentModule } from 'src/modules/content/content.module';
     AdminSessionsController,
     AdminLoginAttemptsController,
     AdminActionsController,
+    AdminLimitRequestsController,
   ],
   providers: [
+    LimitRequestNotifier,
+    {
+      provide: ADMIN_TYPES.ports.LimitRequestStore,
+      useClass: TypeOrmAdminLimitRequestStore,
+    },
+    {
+      provide: ADMIN_TYPES.applications.ListAdminLimitRequestsHandler,
+      useClass: ListAdminLimitRequestsHandler,
+    },
+    {
+      provide: ADMIN_TYPES.applications.ApproveAdminLimitRequestHandler,
+      useClass: ApproveAdminLimitRequestHandler,
+    },
+    {
+      provide: ADMIN_TYPES.applications.RejectAdminLimitRequestHandler,
+      useClass: RejectAdminLimitRequestHandler,
+    },
     {
       provide: ADMIN_TYPES.ports.UserReader,
       useClass: TypeOrmAdminUserReader,

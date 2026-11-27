@@ -85,6 +85,7 @@ describePostgres('Workspace member limit PostgreSQL concurrency', () => {
           ]),
       } as never,
       new SqlWorkspaceUsageReader(db),
+      { findGrantedLimits: () => Promise.resolve(new Map()) } as never,
     );
   });
 

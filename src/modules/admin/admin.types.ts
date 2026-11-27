@@ -18,8 +18,16 @@ export const ADMIN_TYPES = {
     SessionWriter: Symbol('AdminSessionWriter'),
     ActionRecorder: Symbol('AdminActionRecorder'),
     ActionReader: Symbol('AdminActionReader'),
+    LimitRequestStore: Symbol('AdminLimitRequestStore'),
   },
   applications: {
+    ListAdminLimitRequestsHandler: Symbol('AdminListAdminLimitRequestsHandler'),
+    ApproveAdminLimitRequestHandler: Symbol(
+      'AdminApproveAdminLimitRequestHandler',
+    ),
+    RejectAdminLimitRequestHandler: Symbol(
+      'AdminRejectAdminLimitRequestHandler',
+    ),
     GetAdminAccessHandler: Symbol('AdminGetAdminAccessHandler'),
     ListAdminAccessRolesHandler: Symbol('AdminListAdminAccessRolesHandler'),
     GetAdminDashboardOverviewHandler: Symbol(

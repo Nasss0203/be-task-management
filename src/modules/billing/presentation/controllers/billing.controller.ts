@@ -51,7 +51,13 @@ import { GetWorkspaceSubscriptionHandler } from '../../application/queries/subsc
 import { GetWorkspaceSubscriptionQuery } from '../../application/queries/subscription/get-workspace-subscription/get-workspace-subscription.query';
 import { ListWorkspacePaymentOrdersHandler } from '../../application/queries/payment/list-workspace-payment-orders/list-workspace-payment-orders.handler';
 import { ListWorkspacePaymentOrdersQuery } from '../../application/queries/payment/list-workspace-payment-orders/list-workspace-payment-orders.query';
+import { CreateWorkspaceLimitRequestCommand } from '../../application/commands/limit-request/create-workspace-limit-request/create-workspace-limit-request.command';
+import { CreateWorkspaceLimitRequestHandler } from '../../application/commands/limit-request/create-workspace-limit-request/create-workspace-limit-request.handler';
+import { CreateWorkspaceLimitRequestRequestDto } from '../../application/dto/request/create-workspace-limit-request.request.dto';
+import { ListWorkspaceLimitRequestsHandler } from '../../application/queries/limit-request/list-workspace-limit-requests/list-workspace-limit-requests.handler';
+import { ListWorkspaceLimitRequestsQuery } from '../../application/queries/limit-request/list-workspace-limit-requests/list-workspace-limit-requests.query';
 import { BILLING_TYPES } from '../../billing.types';
+import type { WorkspaceLimitRequest } from '../../domain/repositories/workspace-limit-request.repository';
 import type { PaymentOrderHistoryItem } from '../../domain/repositories/payment-order.repository';
 
 @Controller('billing')
@@ -83,6 +89,12 @@ export class BillingController {
 
     @Inject(BILLING_TYPES.applications.GetCheckoutQuoteHandler)
     private readonly getCheckoutQuoteHandler: GetCheckoutQuoteHandler,
+
+    @Inject(BILLING_TYPES.applications.CreateWorkspaceLimitRequestHandler)
+    private readonly createWorkspaceLimitRequestHandler: CreateWorkspaceLimitRequestHandler,
+
+    @Inject(BILLING_TYPES.applications.ListWorkspaceLimitRequestsHandler)
+    private readonly listWorkspaceLimitRequestsHandler: ListWorkspaceLimitRequestsHandler,
 
     private readonly configService: ConfigService,
   ) {}
@@ -165,6 +177,46 @@ export class BillingController {
   ): Promise<WorkspaceEntitlementsResponseDto> {
     return this.getWorkspaceEntitlementsHandler.execute(
       new GetWorkspaceEntitlementsQuery(workspaceId),
+    );
+  }
+
+  @Get('workspaces/:workspaceId/limit-requests')
+  @ReadRateLimit()
+  @WorkspaceContext({
+    source: 'param',
+    key: 'workspaceId',
+  })
+  @RequirePermissions(PERMISSIONS.WORKSPACE_UPDATE)
+  @ResponseMessage('Get workspace limit requests successfully')
+  listWorkspaceLimitRequests(
+    @Param('workspaceId') workspaceId: string,
+  ): Promise<WorkspaceLimitRequest[]> {
+    return this.listWorkspaceLimitRequestsHandler.execute(
+      new ListWorkspaceLimitRequestsQuery(workspaceId),
+    );
+  }
+
+  @Post('workspaces/:workspaceId/limit-requests')
+  @BillingRateLimit()
+  @WorkspaceContext({
+    source: 'param',
+    key: 'workspaceId',
+  })
+  @RequirePermissions(PERMISSIONS.WORKSPACE_UPDATE)
+  @ResponseMessage('Limit request sent successfully')
+  createWorkspaceLimitRequest(
+    @Param('workspaceId') workspaceId: string,
+    @Body() body: CreateWorkspaceLimitRequestRequestDto,
+    @Auth() auth: IAuth,
+  ): Promise<WorkspaceLimitRequest> {
+    return this.createWorkspaceLimitRequestHandler.execute(
+      new CreateWorkspaceLimitRequestCommand(
+        workspaceId,
+        auth.id,
+        body.featureCode,
+        body.requestedAmount,
+        body.reason,
+      ),
     );
   }
 

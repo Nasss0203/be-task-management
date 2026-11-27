@@ -12,6 +12,8 @@ export const ADMIN_ACTIONS = [
   'PUBLISHED_SITE_RESTORED',
   'SESSION_REVOKED',
   'USER_SESSIONS_REVOKED',
+  'LIMIT_REQUEST_APPROVED',
+  'LIMIT_REQUEST_REJECTED',
 ] as const;
 
 export type AdminAction = (typeof ADMIN_ACTIONS)[number];
@@ -23,6 +25,7 @@ export const ADMIN_ACTION_TARGET_TYPES = [
   'MARKETPLACE_COMMISSION',
   'TEMPLATE_PURCHASE',
   'PUBLISHED_SITE',
+  'LIMIT_REQUEST',
 ] as const;
 
 export type AdminActionTargetType = (typeof ADMIN_ACTION_TARGET_TYPES)[number];
