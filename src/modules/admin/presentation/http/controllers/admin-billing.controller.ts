@@ -25,6 +25,7 @@ import { CreateAdminBillingPlanPriceVersionCommand } from '../../../application/
 import { CreateAdminBillingPlanPriceVersionHandler } from '../../../application/commands/create-admin-billing-plan-price-version/create-admin-billing-plan-price-version.handler';
 import { UpdateAdminBillingPlanCommand } from '../../../application/commands/update-admin-billing-plan/update-admin-billing-plan.command';
 import { UpdateAdminBillingPlanHandler } from '../../../application/commands/update-admin-billing-plan/update-admin-billing-plan.handler';
+import { AdminAiPeriodRequestDto } from '../../../application/dto/request/admin-ai-period.request.dto';
 import { CreateAdminBillingPlanPriceVersionRequestDto } from '../../../application/dto/request/create-admin-billing-plan-price-version.request.dto';
 import { ListAdminBillingPaymentOrdersRequestDto } from '../../../application/dto/request/list-admin-billing-payment-orders.request.dto';
 import { ListAdminBillingPlansRequestDto } from '../../../application/dto/request/list-admin-billing-plans.request.dto';
@@ -39,6 +40,9 @@ import { AdminBillingSubscriptionListResponseDto } from '../../../application/dt
 import { AdminBillingWebhookEventListResponseDto } from '../../../application/dto/response/admin-billing-webhook-event-list.response.dto';
 import { GetAdminBillingOverviewHandler } from '../../../application/queries/get-admin-billing-overview/get-admin-billing-overview.handler';
 import { GetAdminBillingOverviewQuery } from '../../../application/queries/get-admin-billing-overview/get-admin-billing-overview.query';
+import { AdminBillingRevenueTrendResponseDto } from '../../../application/dto/response/admin-trend.response.dto';
+import { GetAdminBillingRevenueTrendHandler } from '../../../application/queries/get-admin-billing-revenue-trend/get-admin-billing-revenue-trend.handler';
+import { GetAdminBillingRevenueTrendQuery } from '../../../application/queries/get-admin-billing-revenue-trend/get-admin-billing-revenue-trend.query';
 import { GetAdminBillingPlanHandler } from '../../../application/queries/get-admin-billing-plan/get-admin-billing-plan.handler';
 import { GetAdminBillingPlanQuery } from '../../../application/queries/get-admin-billing-plan/get-admin-billing-plan.query';
 import { ListAdminBillingPaymentOrdersHandler } from '../../../application/queries/list-admin-billing-payment-orders/list-admin-billing-payment-orders.handler';
@@ -60,6 +64,9 @@ export class AdminBillingController {
   constructor(
     @Inject(ADMIN_TYPES.applications.GetAdminBillingOverviewHandler)
     private readonly getAdminBillingOverviewHandler: GetAdminBillingOverviewHandler,
+
+    @Inject(ADMIN_TYPES.applications.GetAdminBillingRevenueTrendHandler)
+    private readonly getAdminBillingRevenueTrendHandler: GetAdminBillingRevenueTrendHandler,
 
     @Inject(ADMIN_TYPES.applications.ListAdminBillingSubscriptionsHandler)
     private readonly listAdminBillingSubscriptionsHandler: ListAdminBillingSubscriptionsHandler,
@@ -91,6 +98,19 @@ export class AdminBillingController {
   getOverview(): Promise<AdminBillingOverviewResponseDto> {
     return this.getAdminBillingOverviewHandler.execute(
       new GetAdminBillingOverviewQuery(),
+    );
+  }
+
+  @Get('revenue-trend')
+  @AdminRateLimit()
+  @RequireSystemRoles(SystemRole.SYSTEM_ADMIN, SystemRole.SUPER_ADMIN)
+  @RequireAdminPermissions(ADMIN_PERMISSIONS.BILLING_READ)
+  @ResponseMessage('Get admin billing revenue trend successfully')
+  getRevenueTrend(
+    @Query() request: AdminAiPeriodRequestDto,
+  ): Promise<AdminBillingRevenueTrendResponseDto> {
+    return this.getAdminBillingRevenueTrendHandler.execute(
+      new GetAdminBillingRevenueTrendQuery(request.days),
     );
   }
 

@@ -11,12 +11,11 @@ import {
 import { TEMPLATE_THUMBNAIL_QUEUE } from 'src/modules/template/infrastructure/queue/template-thumbnail-queue.constants';
 
 import {
-  ADMIN_QUEUE_FAILED_REASON_LENGTH,
   ADMIN_QUEUE_RECENT_FAILURES,
-  type AdminQueueFailedJob,
   type AdminQueueReader,
   type AdminQueueSnapshot,
 } from '../../application/ports/admin-queue-reader.port';
+import { toAdminQueueFailedJob } from './admin-queue-failed-job.mapper';
 
 @Injectable()
 export class BullMqAdminQueueReader implements AdminQueueReader {
@@ -79,19 +78,7 @@ export class BullMqAdminQueueReader implements AdminQueueReader {
       },
       recentFailures: failedJobs
         .filter((job): job is Job => Boolean(job))
-        .map((job) => this.toFailedJob(job)),
-    };
-  }
-
-  private toFailedJob(job: Job): AdminQueueFailedJob {
-    return {
-      id: job.id ?? null,
-      name: job.name,
-      attemptsMade: job.attemptsMade,
-      failedAt: job.finishedOn ? new Date(job.finishedOn) : null,
-      failedReason: job.failedReason
-        ? job.failedReason.slice(0, ADMIN_QUEUE_FAILED_REASON_LENGTH)
-        : null,
+        .map((job) => toAdminQueueFailedJob(job)),
     };
   }
 }

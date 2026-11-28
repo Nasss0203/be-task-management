@@ -18,6 +18,8 @@ export const ADMIN_TYPES = {
     AiReader: Symbol('AdminAiReader'),
     NotificationReader: Symbol('AdminNotificationReader'),
     QueueReader: Symbol('AdminQueueReader'),
+    FailedJobStore: Symbol('AdminFailedJobStore'),
+    TrendReader: Symbol('AdminTrendReader'),
     SessionWriter: Symbol('AdminSessionWriter'),
     ActionRecorder: Symbol('AdminActionRecorder'),
     ActionReader: Symbol('AdminActionReader'),
@@ -38,6 +40,13 @@ export const ADMIN_TYPES = {
     ListAdminAccessRolesHandler: Symbol('AdminListAdminAccessRolesHandler'),
     GetAdminDashboardOverviewHandler: Symbol(
       'AdminGetAdminDashboardOverviewHandler',
+    ),
+    GetAdminDashboardTrendHandler: Symbol('AdminGetAdminDashboardTrendHandler'),
+    GetAdminBillingRevenueTrendHandler: Symbol(
+      'AdminGetAdminBillingRevenueTrendHandler',
+    ),
+    GetAdminMarketplaceSalesTrendHandler: Symbol(
+      'AdminGetAdminMarketplaceSalesTrendHandler',
     ),
     ListAdminUsersHandler: Symbol('AdminListAdminUsersHandler'),
     GetAdminUserHandler: Symbol('AdminGetAdminUserHandler'),
@@ -107,6 +116,8 @@ export const ADMIN_TYPES = {
       'AdminGetAdminNotificationOverviewHandler',
     ),
     GetAdminJobQueuesHandler: Symbol('AdminGetAdminJobQueuesHandler'),
+    ListAdminFailedJobsHandler: Symbol('AdminListAdminFailedJobsHandler'),
+    RetryAdminFailedJobHandler: Symbol('AdminRetryAdminFailedJobHandler'),
     GetAdminUserIpHistoryHandler: Symbol('AdminGetAdminUserIpHistoryHandler'),
     ListAdminLoginAttemptsHandler: Symbol('AdminListAdminLoginAttemptsHandler'),
     RevokeAdminSessionHandler: Symbol('AdminRevokeAdminSessionHandler'),

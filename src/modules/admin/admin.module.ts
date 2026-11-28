@@ -39,6 +39,10 @@ import { TypeOrmAdminBillingPlanReader } from './infrastructure/persistence/type
 import { TypeOrmAdminBillingWebhookReader } from './infrastructure/persistence/typeorm/readers/typeorm-admin-billing-webhook.reader';
 import { TypeOrmAdminBillingReader } from './infrastructure/persistence/typeorm/readers/typeorm-admin-billing.reader';
 import { TypeOrmAdminDashboardReader } from './infrastructure/persistence/typeorm/readers/typeorm-admin-dashboard.reader';
+import { TypeOrmAdminTrendReader } from './infrastructure/persistence/typeorm/readers/typeorm-admin-trend.reader';
+import { GetAdminDashboardTrendHandler } from './application/queries/get-admin-dashboard-trend/get-admin-dashboard-trend.handler';
+import { GetAdminBillingRevenueTrendHandler } from './application/queries/get-admin-billing-revenue-trend/get-admin-billing-revenue-trend.handler';
+import { GetAdminMarketplaceSalesTrendHandler } from './application/queries/get-admin-marketplace-sales-trend/get-admin-marketplace-sales-trend.handler';
 import { TypeOrmAdminUserReader } from './infrastructure/persistence/typeorm/readers/typeorm-admin-user.reader';
 import { TypeOrmAdminWorkspaceReader } from './infrastructure/persistence/typeorm/readers/typeorm-admin-workspace.reader';
 import { TypeOrmAdminBillingPlanWriter } from './infrastructure/persistence/typeorm/writers/typeorm-admin-billing-plan.writer';
@@ -81,6 +85,9 @@ import { GetAdminNotificationOverviewHandler } from './application/queries/get-a
 import { AdminJobsController } from './presentation/http/controllers/admin-jobs.controller';
 import { BullMqAdminQueueReader } from './infrastructure/queue/bullmq-admin-queue.reader';
 import { GetAdminJobQueuesHandler } from './application/queries/get-admin-job-queues/get-admin-job-queues.handler';
+import { BullMqAdminFailedJobStore } from './infrastructure/queue/bullmq-admin-failed-job.store';
+import { ListAdminFailedJobsHandler } from './application/queries/list-admin-failed-jobs/list-admin-failed-jobs.handler';
+import { RetryAdminFailedJobHandler } from './application/commands/retry-admin-failed-job/retry-admin-failed-job.handler';
 import { ADMIN_MONITORED_QUEUES } from './infrastructure/queue/admin-monitored-queues';
 import { TypeOrmAdminAiReader } from './infrastructure/persistence/typeorm/readers/typeorm-admin-ai.reader';
 import { GetAdminAiOverviewHandler } from './application/queries/get-admin-ai-overview/get-admin-ai-overview.handler';
@@ -167,6 +174,22 @@ import { ContentModule } from 'src/modules/content/content.module';
     {
       provide: ADMIN_TYPES.ports.DashboardReader,
       useClass: TypeOrmAdminDashboardReader,
+    },
+    {
+      provide: ADMIN_TYPES.ports.TrendReader,
+      useClass: TypeOrmAdminTrendReader,
+    },
+    {
+      provide: ADMIN_TYPES.applications.GetAdminDashboardTrendHandler,
+      useClass: GetAdminDashboardTrendHandler,
+    },
+    {
+      provide: ADMIN_TYPES.applications.GetAdminBillingRevenueTrendHandler,
+      useClass: GetAdminBillingRevenueTrendHandler,
+    },
+    {
+      provide: ADMIN_TYPES.applications.GetAdminMarketplaceSalesTrendHandler,
+      useClass: GetAdminMarketplaceSalesTrendHandler,
     },
     {
       provide: ADMIN_TYPES.ports.BillingReader,
@@ -267,6 +290,18 @@ import { ContentModule } from 'src/modules/content/content.module';
     {
       provide: ADMIN_TYPES.applications.GetAdminJobQueuesHandler,
       useClass: GetAdminJobQueuesHandler,
+    },
+    {
+      provide: ADMIN_TYPES.ports.FailedJobStore,
+      useClass: BullMqAdminFailedJobStore,
+    },
+    {
+      provide: ADMIN_TYPES.applications.ListAdminFailedJobsHandler,
+      useClass: ListAdminFailedJobsHandler,
+    },
+    {
+      provide: ADMIN_TYPES.applications.RetryAdminFailedJobHandler,
+      useClass: RetryAdminFailedJobHandler,
     },
     {
       provide: ADMIN_TYPES.applications.GetAdminSessionsOverviewHandler,
