@@ -26,6 +26,7 @@ export const ADMIN_PERMISSIONS = {
 
   // Templates
   TEMPLATES_READ: 'admin.templates.read',
+  AI_READ: 'admin.ai.read',
 
   // Template Categories
   TEMPLATE_CATEGORIES_CREATE: 'admin.template-categories.create',

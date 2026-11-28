@@ -72,6 +72,10 @@ import { AdminActivitiesController } from './presentation/http/controllers/admin
 import { TypeOrmAdminActivityReader } from './infrastructure/persistence/typeorm/readers/typeorm-admin-activity.reader';
 import { ListAdminActivitiesHandler } from './application/queries/list-admin-activities/list-admin-activities.handler';
 import { AdminSessionsController } from './presentation/http/controllers/admin-sessions.controller';
+import { AdminAiController } from './presentation/http/controllers/admin-ai.controller';
+import { TypeOrmAdminAiReader } from './infrastructure/persistence/typeorm/readers/typeorm-admin-ai.reader';
+import { GetAdminAiOverviewHandler } from './application/queries/get-admin-ai-overview/get-admin-ai-overview.handler';
+import { ListAdminAiGenerationsHandler } from './application/queries/list-admin-ai-generations/list-admin-ai-generations.handler';
 import { AdminLoginAttemptsController } from './presentation/http/controllers/admin-login-attempts.controller';
 import { ListAdminLoginAttemptsHandler } from './application/queries/list-admin-login-attempts/list-admin-login-attempts.handler';
 import { TypeOrmAdminSessionReader } from './infrastructure/persistence/typeorm/readers/typeorm-admin-session.reader';
@@ -112,6 +116,7 @@ import { ContentModule } from 'src/modules/content/content.module';
     AdminLoginAttemptsController,
     AdminActionsController,
     AdminLimitRequestsController,
+    AdminAiController,
   ],
   providers: [
     LimitRequestNotifier,
@@ -222,6 +227,18 @@ import { ContentModule } from 'src/modules/content/content.module';
     {
       provide: ADMIN_TYPES.ports.SessionReader,
       useClass: TypeOrmAdminSessionReader,
+    },
+    {
+      provide: ADMIN_TYPES.ports.AiReader,
+      useClass: TypeOrmAdminAiReader,
+    },
+    {
+      provide: ADMIN_TYPES.applications.GetAdminAiOverviewHandler,
+      useClass: GetAdminAiOverviewHandler,
+    },
+    {
+      provide: ADMIN_TYPES.applications.ListAdminAiGenerationsHandler,
+      useClass: ListAdminAiGenerationsHandler,
     },
     {
       provide: ADMIN_TYPES.applications.GetAdminSessionsOverviewHandler,
