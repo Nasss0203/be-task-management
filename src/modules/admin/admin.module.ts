@@ -1,3 +1,4 @@
+import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 
 import { BillingModule } from '../billing/billing.module';
@@ -77,6 +78,10 @@ import { AdminAiController } from './presentation/http/controllers/admin-ai.cont
 import { AdminNotificationsController } from './presentation/http/controllers/admin-notifications.controller';
 import { TypeOrmAdminNotificationReader } from './infrastructure/persistence/typeorm/readers/typeorm-admin-notification.reader';
 import { GetAdminNotificationOverviewHandler } from './application/queries/get-admin-notification-overview/get-admin-notification-overview.handler';
+import { AdminJobsController } from './presentation/http/controllers/admin-jobs.controller';
+import { BullMqAdminQueueReader } from './infrastructure/queue/bullmq-admin-queue.reader';
+import { GetAdminJobQueuesHandler } from './application/queries/get-admin-job-queues/get-admin-job-queues.handler';
+import { ADMIN_MONITORED_QUEUES } from './infrastructure/queue/admin-monitored-queues';
 import { TypeOrmAdminAiReader } from './infrastructure/persistence/typeorm/readers/typeorm-admin-ai.reader';
 import { GetAdminAiOverviewHandler } from './application/queries/get-admin-ai-overview/get-admin-ai-overview.handler';
 import { ListAdminAiGenerationsHandler } from './application/queries/list-admin-ai-generations/list-admin-ai-generations.handler';
@@ -102,6 +107,7 @@ import { ContentModule } from 'src/modules/content/content.module';
     BillingModule,
     ContentModule,
     NotificationsModule,
+    ...ADMIN_MONITORED_QUEUES.map((name) => BullModule.registerQueue({ name })),
   ],
   controllers: [
     AdminAccessController,
@@ -122,6 +128,7 @@ import { ContentModule } from 'src/modules/content/content.module';
     AdminLimitRequestsController,
     AdminAiController,
     AdminNotificationsController,
+    AdminJobsController,
   ],
   providers: [
     LimitRequestNotifier,
@@ -252,6 +259,14 @@ import { ContentModule } from 'src/modules/content/content.module';
     {
       provide: ADMIN_TYPES.applications.GetAdminNotificationOverviewHandler,
       useClass: GetAdminNotificationOverviewHandler,
+    },
+    {
+      provide: ADMIN_TYPES.ports.QueueReader,
+      useClass: BullMqAdminQueueReader,
+    },
+    {
+      provide: ADMIN_TYPES.applications.GetAdminJobQueuesHandler,
+      useClass: GetAdminJobQueuesHandler,
     },
     {
       provide: ADMIN_TYPES.applications.GetAdminSessionsOverviewHandler,

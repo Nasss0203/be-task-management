@@ -28,11 +28,12 @@ describe('ListAdminAccessRolesHandler', () => {
     const [superAdmin, systemAdmin] = handler.execute();
 
     expect(superAdmin.permissions).toEqual(Object.values(ADMIN_PERMISSIONS));
-    expect(systemAdmin.permissions).toHaveLength(10);
+    expect(systemAdmin.permissions).toHaveLength(11);
     expect(systemAdmin.permissions).toContain(ADMIN_PERMISSIONS.AI_READ);
     expect(systemAdmin.permissions).toContain(
       ADMIN_PERMISSIONS.NOTIFICATIONS_READ,
     );
+    expect(systemAdmin.permissions).toContain(ADMIN_PERMISSIONS.JOBS_READ);
     expect(systemAdmin.permissions).not.toContain(
       ADMIN_PERMISSIONS.USERS_ROLE_UPDATE,
     );
