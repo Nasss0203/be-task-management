@@ -5,6 +5,7 @@ import {
   SLACK_UNFURL_QUEUE,
 } from 'src/modules/slack-integration/infrastructure/queue/slack-delivery-queue.constants';
 import { TEMPLATE_THUMBNAIL_QUEUE } from 'src/modules/template/infrastructure/queue/template-thumbnail-queue.constants';
+import { WORKSPACE_EXPORT_QUEUE } from 'src/modules/workspace-export/infrastructure/queue/workspace-export-queue.constants';
 
 export const ADMIN_MONITORED_QUEUES = [
   SUBSCRIPTION_EXPIRY_QUEUE,
@@ -12,4 +13,5 @@ export const ADMIN_MONITORED_QUEUES = [
   SLACK_DELIVERY_QUEUE,
   SLACK_UNFURL_QUEUE,
   TEMPLATE_THUMBNAIL_QUEUE,
+  WORKSPACE_EXPORT_QUEUE,
 ] as const;

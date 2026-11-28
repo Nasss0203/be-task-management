@@ -34,6 +34,7 @@ import { TemplateModule } from './modules/template/template.module';
 import { WorkspaceModule } from './modules/workspace/workspace.module';
 import { OutboxModule } from './shared/infrastructure/outbox/outbox.module';
 import { QueueModule } from './shared/infrastructure/queue/queue.module';
+import { WorkspaceExportModule } from './modules/workspace-export/workspace-export.module';
 
 @Module({
   imports: [
@@ -80,6 +81,7 @@ import { QueueModule } from './shared/infrastructure/queue/queue.module';
     BillingJobsModule,
     DatabaseModules,
     AdminModule,
+    WorkspaceExportModule,
 
     QueueModule,
     OutboxModule,

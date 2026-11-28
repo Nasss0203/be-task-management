@@ -8,6 +8,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
+import type { Readable } from 'stream';
 import {
   ObjectStoragePort,
   SignedDownloadOptions,
@@ -92,6 +93,14 @@ export class AwsS3StorageService implements ObjectStoragePort {
     return getSignedUrl(this.client, command, {
       expiresIn: expiresInSeconds,
     });
+  }
+
+  async openReadStream(key: string): Promise<Readable> {
+    const result = await this.client.send(
+      new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+    );
+
+    return result.Body as Readable;
   }
 
   async delete(key: string): Promise<void> {

@@ -12,6 +12,7 @@ const NAMES = [
   'slack-delivery',
   'slack-unfurl',
   'template-thumbnail',
+  'workspace-export',
 ];
 
 function fakeJob(overrides: Partial<Job> = {}) {
@@ -42,8 +43,8 @@ function fakeQueue(name: string) {
 
 function setup() {
   const queues = NAMES.map((name) => fakeQueue(name));
-  const [a, b, c, d, e] = queues as unknown as Queue[];
-  return { queues, store: new BullMqAdminFailedJobStore(a, b, c, d, e) };
+  const [a, b, c, d, e, f] = queues as unknown as Queue[];
+  return { queues, store: new BullMqAdminFailedJobStore(a, b, c, d, e, f) };
 }
 
 describe('BullMqAdminFailedJobStore.readFailedJobs', () => {

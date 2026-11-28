@@ -7,6 +7,7 @@ module.exports = (options) => ({
     {
       playwright: 'commonjs playwright',
       'playwright-core': 'commonjs playwright-core',
+      archiver: 'commonjs archiver',
     },
   ],
 });

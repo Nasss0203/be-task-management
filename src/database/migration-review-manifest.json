@@ -340,6 +340,10 @@
     {
       "file": "1795600000000-drop-form.ts",
       "sha256": "172ee45cce91278a947f7edd559aae63b994229296bd048a9be18ced1834f83b"
+    },
+    {
+      "file": "1795610000000-create-workspace-exports.ts",
+      "sha256": "294f48ba6ecafe621a4789426d09ddfcbd8dd5aab0ac9353f01dac95ae4cc6f9"
     }
   ]
 }

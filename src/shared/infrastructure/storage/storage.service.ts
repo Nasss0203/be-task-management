@@ -9,6 +9,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
 import { extname } from 'path';
+import type { Readable } from 'stream';
 import { R2_CLIENT } from './constants/r2.constants';
 
 @Injectable()
@@ -42,6 +43,35 @@ export class StorageService {
     return {
       key: input.key,
     };
+  }
+
+  async uploadStream(input: {
+    key: string;
+    body: Readable;
+    contentLength: number;
+    contentType: string;
+  }) {
+    await this.s3Client.send(
+      new PutObjectCommand({
+        Bucket: this.bucketName,
+        Key: input.key,
+        Body: input.body,
+        ContentLength: input.contentLength,
+        ContentType: input.contentType,
+      }),
+    );
+
+    return {
+      key: input.key,
+    };
+  }
+
+  async openReadStream(key: string): Promise<Readable> {
+    const result = await this.s3Client.send(
+      new GetObjectCommand({ Bucket: this.bucketName, Key: key }),
+    );
+
+    return result.Body as Readable;
   }
 
   async createDownloadUrl(input: {

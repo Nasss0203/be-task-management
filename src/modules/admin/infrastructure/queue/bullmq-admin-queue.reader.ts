@@ -9,6 +9,7 @@ import {
   SLACK_UNFURL_QUEUE,
 } from 'src/modules/slack-integration/infrastructure/queue/slack-delivery-queue.constants';
 import { TEMPLATE_THUMBNAIL_QUEUE } from 'src/modules/template/infrastructure/queue/template-thumbnail-queue.constants';
+import { WORKSPACE_EXPORT_QUEUE } from 'src/modules/workspace-export/infrastructure/queue/workspace-export-queue.constants';
 
 import {
   ADMIN_QUEUE_RECENT_FAILURES,
@@ -27,6 +28,7 @@ export class BullMqAdminQueueReader implements AdminQueueReader {
     @InjectQueue(SLACK_DELIVERY_QUEUE) slackDelivery: Queue,
     @InjectQueue(SLACK_UNFURL_QUEUE) slackUnfurl: Queue,
     @InjectQueue(TEMPLATE_THUMBNAIL_QUEUE) templateThumbnail: Queue,
+    @InjectQueue(WORKSPACE_EXPORT_QUEUE) workspaceExport: Queue,
   ) {
     this.queues = [
       subscriptionExpiry,
@@ -34,6 +36,7 @@ export class BullMqAdminQueueReader implements AdminQueueReader {
       slackDelivery,
       slackUnfurl,
       templateThumbnail,
+      workspaceExport,
     ];
   }
 

@@ -31,6 +31,8 @@ export const NotificationType = {
   WORKSPACE_LIMIT_REQUEST_APPROVED: 'workspace.limit_request_approved',
   WORKSPACE_LIMIT_REQUEST_REJECTED: 'workspace.limit_request_rejected',
   WORKSPACE_LIMIT_GRANT_REVOKED: 'workspace.limit_grant_revoked',
+  WORKSPACE_EXPORT_READY: 'workspace.export_ready',
+  WORKSPACE_EXPORT_FAILED: 'workspace.export_failed',
   TEAMSPACE_INVITATION_RECEIVED: 'teamspace.invitation_received',
   TEAMSPACE_OWNERSHIP_TRANSFERRED: 'teamspace.ownership_transferred',
 

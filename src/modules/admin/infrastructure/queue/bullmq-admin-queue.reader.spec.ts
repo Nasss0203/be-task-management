@@ -24,8 +24,8 @@ function fakeQueue(name: string, failed: Array<Partial<Job> | undefined> = []) {
 }
 
 function createReader(queues: ReturnType<typeof fakeQueue>[]) {
-  const [a, b, c, d, e] = queues as unknown as Queue[];
-  return new BullMqAdminQueueReader(a, b, c, d, e);
+  const [a, b, c, d, e, f] = queues as unknown as Queue[];
+  return new BullMqAdminQueueReader(a, b, c, d, e, f);
 }
 
 const NAMES = [
@@ -34,6 +34,7 @@ const NAMES = [
   'slack-delivery',
   'slack-unfurl',
   'template-thumbnail',
+  'workspace-export',
 ];
 
 describe('BullMqAdminQueueReader.readQueues', () => {
