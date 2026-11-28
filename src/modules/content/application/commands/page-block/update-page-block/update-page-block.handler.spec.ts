@@ -3,7 +3,6 @@ import { PageBlock } from 'src/modules/content/domain/entities/page-block.entity
 import type { PageBlockRepository } from 'src/modules/content/domain/repositories/page-block.repository';
 import { PageBlockType } from 'src/shared/domain/page-block-type.enum';
 import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-work.interface';
-import type { PageBlockFormService } from 'src/modules/content/application/services/page-block-form.service';
 import type { PageBlockMentionService } from 'src/modules/content/application/services/page-block-mention.service';
 import { UpdatePageBlockCommand } from './update-page-block.command';
 import { UpdatePageBlockHandler } from './update-page-block.handler';
@@ -43,7 +42,6 @@ describe('UpdatePageBlockHandler for database views', () => {
       } as unknown as UnitOfWork,
       { touch: jest.fn() } as never,
       { record: jest.fn() } as never,
-      {} as PageBlockFormService,
       mentions as unknown as PageBlockMentionService,
     );
 
@@ -103,7 +101,6 @@ describe('UpdatePageBlockHandler mentions', () => {
       } as unknown as UnitOfWork,
       { touch: jest.fn() } as never,
       { record: jest.fn() } as never,
-      {} as PageBlockFormService,
       mentions as unknown as PageBlockMentionService,
     );
 
@@ -165,7 +162,6 @@ describe('UpdatePageBlockHandler embeds', () => {
       } as unknown as UnitOfWork,
       { touch: jest.fn() } as never,
       { record: jest.fn() } as never,
-      {} as PageBlockFormService,
       { afterSave: jest.fn() } as unknown as PageBlockMentionService,
     );
 

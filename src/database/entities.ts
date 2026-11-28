@@ -23,8 +23,6 @@ import { WorkspaceSubscriptionOrmEntity } from 'src/modules/billing/infrastructu
 import { GoogleCalendarConnectionOrmEntity } from 'src/modules/calendar-sync/infrastructure/persistence/typeorm/entities/google-calendar-connection.orm-entity';
 import { GoogleCalendarSyncOrmEntity } from 'src/modules/calendar-sync/infrastructure/persistence/typeorm/entities/google-calendar-sync.orm-entity';
 import { CommentOrmEntity } from 'src/modules/comments/infrastructure/persistence/typeorm/entities/comment.orm-entity';
-import { FormAnswerKeyOrmEntity } from 'src/modules/content/infrastructure/persistence/typeorm/entities/form-answer-key.orm-entity';
-import { FormQuizAttemptOrmEntity } from 'src/modules/content/infrastructure/persistence/typeorm/entities/form-quiz-attempt.orm-entity';
 import { PageAccessRequestOrmEntity } from 'src/modules/content/infrastructure/persistence/typeorm/entities/page-access-request.orm-entity';
 import { PageBlockOrmEntity } from 'src/modules/content/infrastructure/persistence/typeorm/entities/page-block.orm-entity';
 import { PageEditRequestOrmEntity } from 'src/modules/content/infrastructure/persistence/typeorm/entities/page-edit-request.orm-entity';
@@ -171,8 +169,6 @@ export const DATABASE_ENTITIES = [
   PageIndexStateOrmEntity,
   AiAskEventOrmEntity,
   CommentOrmEntity,
-  FormAnswerKeyOrmEntity,
-  FormQuizAttemptOrmEntity,
   CalendarFeedOrmEntity,
   GoogleCalendarConnectionOrmEntity,
   GoogleCalendarSyncOrmEntity,

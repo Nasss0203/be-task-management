@@ -96,7 +96,6 @@ describe('page block commands mark the Page edited', () => {
   const recorder = () => activity as unknown as PageActivityRecorder;
   const rowScope = () =>
     ({ assertTypeAllowed: jest.fn(), assertRowOnPage: jest.fn() }) as never;
-  const forms = () => ({}) as never;
   const columnCleanup = () => ({ tidy: jest.fn() }) as never;
   const mentions = () =>
     ({ afterSave: jest.fn(), afterDelete: jest.fn() }) as never;
@@ -121,7 +120,6 @@ describe('page block commands mark the Page edited', () => {
           pages(),
           recorder(),
           rowScope(),
-          forms(),
           mentions(),
         ).execute(
           new CreatePageBlockCommand({
@@ -140,7 +138,6 @@ describe('page block commands mark the Page edited', () => {
           uow,
           pages(),
           recorder(),
-          forms(),
           mentions(),
         ).execute(
           new UpdatePageBlockCommand(
@@ -264,7 +261,6 @@ describe('page block commands mark the Page edited', () => {
         uow,
         pages(),
         recorder(),
-        forms(),
         mentions(),
       ).execute(
         new UpdatePageBlockCommand(
@@ -286,7 +282,6 @@ describe('page block commands mark the Page edited', () => {
       pages(),
       recorder(),
       rowScope(),
-      forms(),
       createMentions as never,
     ).execute(
       new CreatePageBlockCommand({

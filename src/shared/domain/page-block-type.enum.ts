@@ -34,6 +34,4 @@ export enum PageBlockType {
   COLUMN = 'COLUMN',
 
   SECTION = 'SECTION',
-
-  FORM_FIELD = 'FORM_FIELD',
 }

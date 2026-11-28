@@ -5,8 +5,7 @@ import {
   canContain,
 } from './page-block-container.policy';
 
-const { COLUMN, COLUMN_LIST, FORM_FIELD, SECTION, TEXT, TOGGLE } =
-  PageBlockType;
+const { COLUMN, COLUMN_LIST, SECTION, TEXT, TOGGLE } = PageBlockType;
 
 describe('page block nesting', () => {
   it.each([
@@ -32,11 +31,6 @@ describe('page block nesting', () => {
     [SECTION, SECTION, false],
     [SECTION, COLUMN, false],
     [COLUMN_LIST, SECTION, false],
-    [SECTION, FORM_FIELD, true],
-    [null, FORM_FIELD, false],
-    [TOGGLE, FORM_FIELD, false],
-    [COLUMN, FORM_FIELD, false],
-    [FORM_FIELD, TEXT, false],
   ])('%s holds %s: %s', (parent, child, allowed) => {
     expect(canContain(parent, child)).toBe(allowed);
   });

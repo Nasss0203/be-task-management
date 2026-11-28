@@ -7,7 +7,6 @@ import {
 
 import { PageBlockResponseDto } from 'src/modules/content/application/dto/page/response/page-block.response.dto';
 import { PageBlockMentionService } from 'src/modules/content/application/services/page-block-mention.service';
-import { PageBlockFormService } from 'src/modules/content/application/services/page-block-form.service';
 import { PageBlockRowScopeService } from 'src/modules/content/application/services/page-block-row-scope.service';
 
 import { CONTENT_TYPES } from 'src/modules/content/content.types';
@@ -45,7 +44,6 @@ export class CreatePageBlockHandler {
     @Inject(CONTENT_TYPES.ports.PageActivityRecorder)
     private readonly activity: PageActivityRecorder,
     private readonly rowScope: PageBlockRowScopeService,
-    private readonly forms: PageBlockFormService,
     private readonly mentions: PageBlockMentionService,
   ) {}
 
@@ -89,19 +87,6 @@ export class CreatePageBlockHandler {
 
       assertValidLayoutStyle(type, styleConfig);
 
-      if (type === PageBlockType.SECTION) {
-        await this.forms.assertValidSectionForm(
-          {
-            pageId,
-            sectionId: null,
-            current: null,
-            next: dataConfig,
-            userId: createdBy,
-          },
-          context,
-        );
-      }
-
       if (!parentBlockId) {
         assertCanContain(null, type);
       } else {
@@ -127,11 +112,6 @@ export class CreatePageBlockHandler {
         }
 
         assertCanContain(parent.getType(), type);
-
-        if (type === PageBlockType.FORM_FIELD) {
-          await this.forms.assertValidFormField(parent, dataConfig, context);
-          await this.forms.assertColumnFree(parent, dataConfig, context);
-        }
 
         if (type === PageBlockType.COLUMN) {
           const columns = await this.pageBlockRepo.findActiveChildren(

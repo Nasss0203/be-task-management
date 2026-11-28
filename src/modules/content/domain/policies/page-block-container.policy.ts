@@ -81,10 +81,6 @@ export function canContain(
     return false;
   }
 
-  if (childType === PageBlockType.FORM_FIELD) {
-    return parentType === PageBlockType.SECTION;
-  }
-
   if (parentType === null) {
     return true;
   }

@@ -332,6 +332,14 @@
     {
       "file": "1795580000000-add-page-lock.ts",
       "sha256": "206d63cc060a6626f00dcce4ed1b2efed4dceaf87f3213dc19f965191df896a7"
+    },
+    {
+      "file": "1795590000000-drop-form-quiz.ts",
+      "sha256": "c62833b695ab5bea365c16f3a2353e9638c4afca82ac7677c8b06194483de8ce"
+    },
+    {
+      "file": "1795600000000-drop-form.ts",
+      "sha256": "172ee45cce91278a947f7edd559aae63b994229296bd048a9be18ced1834f83b"
     }
   ]
 }
