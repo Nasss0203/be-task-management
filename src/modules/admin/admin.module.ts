@@ -29,6 +29,7 @@ import { ListAdminBillingSubscriptionsHandler } from './application/queries/list
 import { ListAdminBillingWebhookEventsHandler } from './application/queries/list-admin-billing-webhook-events/list-admin-billing-webhook-events.handler';
 import { ListAdminUsersHandler } from './application/queries/list-admin-users/list-admin-users.handler';
 import { ListAdminWorkspaceMembersHandler } from './application/queries/list-admin-workspace-members/list-admin-workspace-members.handler';
+import { ListAdminUserWorkspacesHandler } from './application/queries/list-admin-user-workspaces/list-admin-user-workspaces.handler';
 import { ListAdminWorkspacePagesHandler } from './application/queries/list-admin-workspace-pages/list-admin-workspace-pages.handler';
 import { ListAdminWorkspaceTeamspacesHandler } from './application/queries/list-admin-workspace-teamspaces/list-admin-workspace-teamspaces.handler';
 import { ListAdminWorkspacesHandler } from './application/queries/list-admin-workspaces/list-admin-workspaces.handler';
@@ -331,6 +332,10 @@ import { ContentModule } from 'src/modules/content/content.module';
     {
       provide: ADMIN_TYPES.applications.ListAdminWorkspaceMembersHandler,
       useClass: ListAdminWorkspaceMembersHandler,
+    },
+    {
+      provide: ADMIN_TYPES.applications.ListAdminUserWorkspacesHandler,
+      useClass: ListAdminUserWorkspacesHandler,
     },
     {
       provide: ADMIN_TYPES.applications.ListAdminWorkspaceTeamspacesHandler,

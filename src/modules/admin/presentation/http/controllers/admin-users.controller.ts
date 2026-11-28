@@ -29,6 +29,7 @@ import { UpdateAdminUserRoleHandler } from '../../../application/commands/update
 import { UpdateAdminUserStatusCommand } from '../../../application/commands/update-admin-user-status/update-admin-user-status.command';
 import { UpdateAdminUserStatusHandler } from '../../../application/commands/update-admin-user-status/update-admin-user-status.handler';
 import { ListAdminLoginAttemptsRequestDto } from '../../../application/dto/request/list-admin-login-attempts.request.dto';
+import { ListAdminUserWorkspacesRequestDto } from '../../../application/dto/request/list-admin-user-workspaces.request.dto';
 import { ListAdminUsersRequestDto } from '../../../application/dto/request/list-admin-users.request.dto';
 import { UpdateAdminUserRoleRequestDto } from '../../../application/dto/request/update-admin-user-role.request.dto';
 import { UpdateAdminUserStatusRequestDto } from '../../../application/dto/request/update-admin-user-status.request.dto';
@@ -37,6 +38,7 @@ import { AdminUserDetailResponseDto } from '../../../application/dto/response/ad
 import { AdminUserListResponseDto } from '../../../application/dto/response/admin-user-list.response.dto';
 import { AdminUserRoleResponseDto } from '../../../application/dto/response/admin-user-role.response.dto';
 import { AdminUserStatusResponseDto } from '../../../application/dto/response/admin-user-status.response.dto';
+import { AdminUserWorkspaceListResponseDto } from '../../../application/dto/response/admin-user-workspace-list.response.dto';
 import type { AdminUserIpHistory } from '../../../application/ports/admin-session-reader.port';
 import type { RevokedAdminUserSessions } from '../../../application/ports/admin-session-writer.port';
 import { GetAdminUserIpHistoryHandler } from '../../../application/queries/get-admin-user-ip-history/get-admin-user-ip-history.handler';
@@ -45,6 +47,8 @@ import { GetAdminUserHandler } from '../../../application/queries/get-admin-user
 import { GetAdminUserQuery } from '../../../application/queries/get-admin-user/get-admin-user.query';
 import { ListAdminLoginAttemptsHandler } from '../../../application/queries/list-admin-login-attempts/list-admin-login-attempts.handler';
 import { ListAdminLoginAttemptsQuery } from '../../../application/queries/list-admin-login-attempts/list-admin-login-attempts.query';
+import { ListAdminUserWorkspacesHandler } from '../../../application/queries/list-admin-user-workspaces/list-admin-user-workspaces.handler';
+import { ListAdminUserWorkspacesQuery } from '../../../application/queries/list-admin-user-workspaces/list-admin-user-workspaces.query';
 import { ListAdminUsersHandler } from '../../../application/queries/list-admin-users/list-admin-users.handler';
 import { ListAdminUsersQuery } from '../../../application/queries/list-admin-users/list-admin-users.query';
 import { ADMIN_PERMISSIONS } from '../../../domain/permissions/admin-permission-code';
@@ -75,6 +79,9 @@ export class AdminUsersController {
 
     @Inject(ADMIN_TYPES.applications.ListAdminLoginAttemptsHandler)
     private readonly listLoginAttemptsHandler: ListAdminLoginAttemptsHandler,
+
+    @Inject(ADMIN_TYPES.applications.ListAdminUserWorkspacesHandler)
+    private readonly listUserWorkspacesHandler: ListAdminUserWorkspacesHandler,
   ) {}
 
   @Get()
@@ -105,6 +112,20 @@ export class AdminUsersController {
     @Param('userId', ParseUUIDPipe) userId: string,
   ): Promise<AdminUserDetailResponseDto> {
     return this.getAdminUserHandler.execute(new GetAdminUserQuery(userId));
+  }
+
+  @Get(':userId/workspaces')
+  @AdminRateLimit()
+  @RequireSystemRoles(SystemRole.SYSTEM_ADMIN, SystemRole.SUPER_ADMIN)
+  @RequireAdminPermissions(ADMIN_PERMISSIONS.USERS_READ)
+  @ResponseMessage('Get admin user workspaces successfully')
+  listUserWorkspaces(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Query() request: ListAdminUserWorkspacesRequestDto,
+  ): Promise<AdminUserWorkspaceListResponseDto> {
+    return this.listUserWorkspacesHandler.execute(
+      new ListAdminUserWorkspacesQuery(userId, request.page, request.limit),
+    );
   }
 
   @Get(':userId/ip-history')

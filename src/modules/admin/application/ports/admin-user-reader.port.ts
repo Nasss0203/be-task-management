@@ -30,8 +30,36 @@ export interface ListAdminUsersResult {
   limit: number;
 }
 
+export interface ListAdminUserWorkspacesInput {
+  userId: string;
+  page: number;
+  limit: number;
+}
+
+export interface AdminUserWorkspaceItem {
+  workspaceId: string;
+  name: string;
+  icon: string | null;
+  membershipType: 'MEMBER' | 'GUEST';
+  roleName: 'OWNER' | 'MEMBER' | null;
+  joinedAt: Date;
+  lastOpenedAt: Date | null;
+  workspaceDeletedAt: Date | null;
+}
+
+export interface ListAdminUserWorkspacesResult {
+  items: AdminUserWorkspaceItem[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
 export interface AdminUserReader {
   listUsers(input: ListAdminUsersInput): Promise<ListAdminUsersResult>;
 
   findUserById(userId: string): Promise<AdminUserDetail | null>;
+
+  listUserWorkspaces(
+    input: ListAdminUserWorkspacesInput,
+  ): Promise<ListAdminUserWorkspacesResult>;
 }

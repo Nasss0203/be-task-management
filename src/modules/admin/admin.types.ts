@@ -39,6 +39,9 @@ export const ADMIN_TYPES = {
     ),
     ListAdminUsersHandler: Symbol('AdminListAdminUsersHandler'),
     GetAdminUserHandler: Symbol('AdminGetAdminUserHandler'),
+    ListAdminUserWorkspacesHandler: Symbol(
+      'AdminListAdminUserWorkspacesHandler',
+    ),
     UpdateAdminUserStatusHandler: Symbol('AdminUpdateAdminUserStatusHandler'),
     UpdateAdminUserRoleHandler: Symbol('AdminUpdateAdminUserRoleHandler'),
     ListAdminWorkspacesHandler: Symbol('AdminListAdminWorkspacesHandler'),

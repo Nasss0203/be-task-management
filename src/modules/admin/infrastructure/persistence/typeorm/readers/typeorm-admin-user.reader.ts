@@ -4,6 +4,8 @@ import type {
   AdminUserDetail,
   AdminUserReader,
   AdminUserSummary,
+  ListAdminUserWorkspacesInput,
+  ListAdminUserWorkspacesResult,
   ListAdminUsersInput,
   ListAdminUsersResult,
 } from '../../../../application/ports/admin-user-reader.port';
@@ -110,4 +112,83 @@ export class TypeOrmAdminUserReader implements AdminUserReader {
       updatedAt: new Date(row.updatedAt),
     };
   }
+
+  async listUserWorkspaces(
+    input: ListAdminUserWorkspacesInput,
+  ): Promise<ListAdminUserWorkspacesResult> {
+    const page = Number.isFinite(input.page)
+      ? Math.max(1, Math.floor(input.page))
+      : 1;
+
+    const limit = Number.isFinite(input.limit)
+      ? Math.min(100, Math.max(1, Math.floor(input.limit)))
+      : 20;
+
+    const offset = (page - 1) * limit;
+
+    const rows = await this.dataSource.query<AdminUserWorkspaceRawRow[]>(
+      `
+        SELECT
+          w.id AS "workspaceId",
+          w.name AS "name",
+          w.icon AS "icon",
+          member.membership_type AS "membershipType",
+          member.role_name AS "roleName",
+          member.joined_at AS "joinedAt",
+          member.last_opened_at AS "lastOpenedAt",
+          w.deleted_at AS "workspaceDeletedAt"
+        FROM workspace_members member
+        INNER JOIN workspaces w
+          ON w.id = member.workspace_id
+        WHERE member.user_id = $1
+        ORDER BY
+          CASE WHEN w.deleted_at IS NULL THEN 0 ELSE 1 END,
+          CASE WHEN member.role_name = 'OWNER' THEN 0 ELSE 1 END,
+          member.joined_at DESC
+        LIMIT $2
+        OFFSET $3
+      `,
+      [input.userId, limit, offset],
+    );
+
+    const countRows = await this.dataSource.query<Array<{ total: string }>>(
+      `
+        SELECT COUNT(*) AS total
+        FROM workspace_members member
+        INNER JOIN workspaces w
+          ON w.id = member.workspace_id
+        WHERE member.user_id = $1
+      `,
+      [input.userId],
+    );
+
+    return {
+      items: rows.map((row) => ({
+        workspaceId: row.workspaceId,
+        name: row.name,
+        icon: row.icon,
+        membershipType: row.membershipType,
+        roleName: row.roleName,
+        joinedAt: new Date(row.joinedAt),
+        lastOpenedAt: row.lastOpenedAt ? new Date(row.lastOpenedAt) : null,
+        workspaceDeletedAt: row.workspaceDeletedAt
+          ? new Date(row.workspaceDeletedAt)
+          : null,
+      })),
+      total: Number(countRows[0]?.total ?? 0),
+      page,
+      limit,
+    };
+  }
+}
+
+interface AdminUserWorkspaceRawRow {
+  workspaceId: string;
+  name: string;
+  icon: string | null;
+  membershipType: 'MEMBER' | 'GUEST';
+  roleName: 'OWNER' | 'MEMBER' | null;
+  joinedAt: Date | string;
+  lastOpenedAt: Date | string | null;
+  workspaceDeletedAt: Date | string | null;
 }
