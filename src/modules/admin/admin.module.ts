@@ -74,6 +74,9 @@ import { TypeOrmAdminActivityReader } from './infrastructure/persistence/typeorm
 import { ListAdminActivitiesHandler } from './application/queries/list-admin-activities/list-admin-activities.handler';
 import { AdminSessionsController } from './presentation/http/controllers/admin-sessions.controller';
 import { AdminAiController } from './presentation/http/controllers/admin-ai.controller';
+import { AdminNotificationsController } from './presentation/http/controllers/admin-notifications.controller';
+import { TypeOrmAdminNotificationReader } from './infrastructure/persistence/typeorm/readers/typeorm-admin-notification.reader';
+import { GetAdminNotificationOverviewHandler } from './application/queries/get-admin-notification-overview/get-admin-notification-overview.handler';
 import { TypeOrmAdminAiReader } from './infrastructure/persistence/typeorm/readers/typeorm-admin-ai.reader';
 import { GetAdminAiOverviewHandler } from './application/queries/get-admin-ai-overview/get-admin-ai-overview.handler';
 import { ListAdminAiGenerationsHandler } from './application/queries/list-admin-ai-generations/list-admin-ai-generations.handler';
@@ -118,6 +121,7 @@ import { ContentModule } from 'src/modules/content/content.module';
     AdminActionsController,
     AdminLimitRequestsController,
     AdminAiController,
+    AdminNotificationsController,
   ],
   providers: [
     LimitRequestNotifier,
@@ -240,6 +244,14 @@ import { ContentModule } from 'src/modules/content/content.module';
     {
       provide: ADMIN_TYPES.applications.ListAdminAiGenerationsHandler,
       useClass: ListAdminAiGenerationsHandler,
+    },
+    {
+      provide: ADMIN_TYPES.ports.NotificationReader,
+      useClass: TypeOrmAdminNotificationReader,
+    },
+    {
+      provide: ADMIN_TYPES.applications.GetAdminNotificationOverviewHandler,
+      useClass: GetAdminNotificationOverviewHandler,
     },
     {
       provide: ADMIN_TYPES.applications.GetAdminSessionsOverviewHandler,

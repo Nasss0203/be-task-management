@@ -16,6 +16,7 @@ export const ADMIN_TYPES = {
     ActivityReader: Symbol('AdminActivityReader'),
     SessionReader: Symbol('AdminSessionReader'),
     AiReader: Symbol('AdminAiReader'),
+    NotificationReader: Symbol('AdminNotificationReader'),
     SessionWriter: Symbol('AdminSessionWriter'),
     ActionRecorder: Symbol('AdminActionRecorder'),
     ActionReader: Symbol('AdminActionReader'),
@@ -101,6 +102,9 @@ export const ADMIN_TYPES = {
     ListAdminSessionsHandler: Symbol('AdminListAdminSessionsHandler'),
     GetAdminAiOverviewHandler: Symbol('AdminGetAdminAiOverviewHandler'),
     ListAdminAiGenerationsHandler: Symbol('AdminListAdminAiGenerationsHandler'),
+    GetAdminNotificationOverviewHandler: Symbol(
+      'AdminGetAdminNotificationOverviewHandler',
+    ),
     GetAdminUserIpHistoryHandler: Symbol('AdminGetAdminUserIpHistoryHandler'),
     ListAdminLoginAttemptsHandler: Symbol('AdminListAdminLoginAttemptsHandler'),
     RevokeAdminSessionHandler: Symbol('AdminRevokeAdminSessionHandler'),
