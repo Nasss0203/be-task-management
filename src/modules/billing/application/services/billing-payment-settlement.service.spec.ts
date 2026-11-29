@@ -43,7 +43,7 @@ describe('BillingPaymentSettlementService', () => {
       workspaceId: WORKSPACE_ID,
       subscriptionId: subscription.getId(),
       planPriceId: 'price-1',
-      provider: BillingProvider.SEPAY,
+      provider: BillingProvider.STRIPE,
       orderCode: ORDER_CODE,
       amount: 99000,
       currency: 'VND',
@@ -67,7 +67,7 @@ describe('BillingPaymentSettlementService', () => {
     planPrice = BillingPlanPrice.create({
       id: 'price-1',
       planId: 'plan-pro',
-      provider: BillingProvider.SEPAY,
+      provider: BillingProvider.STRIPE,
       billingInterval: params.interval ?? BillingInterval.MONTHLY,
       currency: 'VND',
       amount: params.priceAmount ?? 99000,
@@ -80,7 +80,7 @@ describe('BillingPaymentSettlementService', () => {
 
     return service.settle({
       orderCode: ORDER_CODE,
-      provider: BillingProvider.SEPAY,
+      provider: BillingProvider.STRIPE,
       amount: 99000,
       currency: 'VND',
       paidAt,
@@ -184,7 +184,7 @@ describe('BillingPaymentSettlementService', () => {
       subscription.activatePaidPlan({
         planId,
         planPriceId: 'price-current',
-        provider: BillingProvider.SEPAY,
+        provider: BillingProvider.STRIPE,
         periodStart: currentStart,
         periodEnd: currentEnd,
       });

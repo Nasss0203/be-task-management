@@ -15,7 +15,7 @@ function buildOrder(status: PaymentOrderStatus, expiresAt: Date | null) {
     workspaceId: 'workspace-1',
     subscriptionId: null,
     planPriceId: 'price-business',
-    provider: BillingProvider.SEPAY,
+    provider: BillingProvider.STRIPE,
     orderCode: 'TM123',
     amount: 249000,
     creditAmount: 0,

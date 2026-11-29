@@ -98,7 +98,6 @@ export class TypeOrmAdminBillingPlanReader implements AdminBillingPlanReader {
             END,
             CASE price.provider::text
               WHEN 'STRIPE' THEN 1
-              WHEN 'SEPAY' THEN 2
               ELSE 100
             END,
             price.created_at ASC
@@ -330,7 +329,6 @@ export class TypeOrmAdminBillingPlanReader implements AdminBillingPlanReader {
                 END,
                 CASE price.provider::text
                   WHEN 'STRIPE' THEN 1
-                  WHEN 'SEPAY' THEN 2
                   ELSE 100
                 END,
                 price.created_at ASC

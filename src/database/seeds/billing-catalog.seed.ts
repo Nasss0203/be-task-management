@@ -193,35 +193,6 @@ const prices = [
     billingInterval: 'MONTHLY',
     currency: 'VND',
     amount: 99000,
-    provider: 'SEPAY',
-  },
-  {
-    planCode: 'PLUS',
-    billingInterval: 'YEARLY',
-    currency: 'VND',
-    amount: 990000,
-    provider: 'SEPAY',
-  },
-  {
-    planCode: 'BUSINESS',
-    billingInterval: 'MONTHLY',
-    currency: 'VND',
-    amount: 249000,
-    provider: 'SEPAY',
-  },
-  {
-    planCode: 'BUSINESS',
-    billingInterval: 'YEARLY',
-    currency: 'VND',
-    amount: 2490000,
-    provider: 'SEPAY',
-  },
-
-  {
-    planCode: 'PLUS',
-    billingInterval: 'MONTHLY',
-    currency: 'VND',
-    amount: 99000,
     provider: 'STRIPE',
   },
   {
@@ -250,7 +221,7 @@ const prices = [
   billingInterval: 'MONTHLY' | 'YEARLY';
   currency: 'VND';
   amount: number;
-  provider: 'SEPAY' | 'STRIPE';
+  provider: 'STRIPE';
 }>;
 
 async function upsertPlan(

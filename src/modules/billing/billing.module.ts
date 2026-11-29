@@ -11,8 +11,6 @@ import { BillingSubscriptionLifecycleService } from './application/services/bill
 import { MailSubscriptionNoticeSender } from './infrastructure/mail/mail-subscription-notice-sender.adapter';
 import { SqlSubscriptionExpiryReader } from './infrastructure/persistence/typeorm/adapters/sql-subscription-expiry-reader.adapter';
 import { CreateBillingCheckoutHandler } from './application/commands/checkout/create-billing-checkout/create-billing-checkout.handler';
-import { ProcessSepayPgIpnHandler } from './application/commands/webhook/process-sepay-pg-ipn/process-sepay-pg-ipn.handler';
-import { ProcessSepayWebhookHandler } from './application/commands/webhook/process-sepay-webhook/process-sepay-webhook.handler';
 import { ProcessStripeWebhookHandler } from './application/commands/webhook/process-stripe-webhook/process-stripe-webhook.handler';
 import { GetWorkspaceEntitlementsHandler } from './application/queries/entitlement/get-workspace-entitlements/get-workspace-entitlements.handler';
 import { GetBillingPaymentStatusHandler } from './application/queries/payment/get-billing-payment-status/get-billing-payment-status.handler';
@@ -45,7 +43,6 @@ import { WorkspaceLimitRequestOrmEntity } from './infrastructure/persistence/typ
 import { CreateWorkspaceLimitRequestHandler } from './application/commands/limit-request/create-workspace-limit-request/create-workspace-limit-request.handler';
 import { ListWorkspaceLimitRequestsHandler } from './application/queries/limit-request/list-workspace-limit-requests/list-workspace-limit-requests.handler';
 import { BillingController } from './presentation/controllers/billing.controller';
-import { SepayWebhookController } from './presentation/controllers/sepay-webhook.controller';
 
 @Module({
   imports: [
@@ -64,7 +61,7 @@ import { SepayWebhookController } from './presentation/controllers/sepay-webhook
     ]),
   ],
 
-  controllers: [BillingController, SepayWebhookController],
+  controllers: [BillingController],
 
   providers: [
     {
@@ -128,16 +125,8 @@ import { SepayWebhookController } from './presentation/controllers/sepay-webhook
       useClass: WorkspaceSubscriptionProvisioningService,
     },
     {
-      provide: BILLING_TYPES.applications.ProcessSepayWebhookHandler,
-      useClass: ProcessSepayWebhookHandler,
-    },
-    {
       provide: BILLING_TYPES.services.BillingPaymentSettlementService,
       useClass: BillingPaymentSettlementService,
-    },
-    {
-      provide: BILLING_TYPES.applications.ProcessSepayPgIpnHandler,
-      useClass: ProcessSepayPgIpnHandler,
     },
     {
       provide: BILLING_TYPES.applications.ProcessStripeWebhookHandler,

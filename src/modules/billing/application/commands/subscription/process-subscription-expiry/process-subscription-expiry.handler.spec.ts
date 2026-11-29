@@ -71,7 +71,7 @@ describe('ProcessSubscriptionExpiryHandler', () => {
     subscription.activatePaidPlan({
       planId: 'plan-plus',
       planPriceId: 'price-plus',
-      provider: BillingProvider.SEPAY,
+      provider: BillingProvider.STRIPE,
       periodStart: PERIOD_START,
       periodEnd: PERIOD_END,
       billingContactUserId: 'owner-1',

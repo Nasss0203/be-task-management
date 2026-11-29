@@ -28,7 +28,7 @@ describe('BillingSubscriptionLifecycleService', () => {
     subscription.activatePaidPlan({
       planId: 'plan-plus',
       planPriceId: 'price-plus',
-      provider: BillingProvider.SEPAY,
+      provider: BillingProvider.STRIPE,
       periodStart: new Date('2026-11-01T00:00:00.000Z'),
       periodEnd: new Date('2026-12-01T00:00:00.000Z'),
       billingContactUserId: 'owner-1',

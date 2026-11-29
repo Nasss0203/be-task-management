@@ -14,7 +14,6 @@ export enum TemplatePurchaseStatus {
 
 export enum TemplatePurchaseProvider {
   STRIPE = 'STRIPE',
-  SEPAY = 'SEPAY',
 }
 
 export type CreateTemplatePurchaseParams = {

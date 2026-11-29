@@ -13,8 +13,6 @@ export const BILLING_TYPES = {
   applications: {
     ListBillingPlansHandler: Symbol('BillingListBillingPlansHandler'),
     CreateBillingCheckoutHandler: Symbol('BillingCreateBillingCheckoutHandler'),
-    ProcessSepayWebhookHandler: Symbol('BillingProcessSepayWebhookHandler'),
-    ProcessSepayPgIpnHandler: Symbol('BillingProcessSepayPgIpnHandler'),
     ProcessStripeWebhookHandler: Symbol('BillingProcessStripeWebhookHandler'),
     GetBillingPaymentStatusHandler: Symbol('GetBillingPaymentStatusHandler'),
     GetWorkspaceSubscriptionHandler: Symbol('GetWorkspaceSubscriptionHandler'),

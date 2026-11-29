@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { BillingProvider } from 'src/modules/billing/domain/constants/billing-provider.constant';
 import { DataSource } from 'typeorm';
 
 import type {
@@ -13,7 +14,7 @@ interface ActiveBillingPlanPriceRow {
   planId: string;
   billingInterval: string;
   currency: string;
-  provider: string;
+  provider: BillingProvider;
   amount: string;
 }
 
@@ -114,7 +115,7 @@ export class TypeOrmAdminBillingPlanWriter implements AdminBillingPlanWriter {
 
       const currentPrice = priceRows[0];
 
-      if (!currentPrice) {
+      if (currentPrice?.provider !== BillingProvider.STRIPE) {
         return false;
       }
 

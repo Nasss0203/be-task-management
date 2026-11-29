@@ -33,7 +33,7 @@ describe('Cancel and resume subscription', () => {
     subscription.activatePaidPlan({
       planId: 'plan-plus',
       planPriceId: 'price-plus',
-      provider: BillingProvider.SEPAY,
+      provider: BillingProvider.STRIPE,
       periodStart: new Date(periodEnd.getTime() - 30 * 24 * 60 * 60 * 1000),
       periodEnd,
       billingContactUserId: 'owner-1',

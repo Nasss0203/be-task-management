@@ -12,7 +12,6 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import Stripe from 'stripe';
-import { createHmac } from 'node:crypto';
 
 import { DatabaseModule } from 'src/database/database.module';
 import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
@@ -20,9 +19,6 @@ import { PaymentModule } from '../payment/payment.module';
 import { PAYMENT_TYPES } from '../payment/payment.types';
 import { StripeCheckoutService } from '../payment/infrastructure/providers/stripe/stripe-checkout.service';
 import { StripeWebhookService } from '../payment/infrastructure/providers/stripe/stripe-webhook.service';
-import { SepayPgCheckoutService } from '../payment/infrastructure/providers/sepay/sepay-pg-checkout.service';
-import { SepayPgIpnAuthService } from '../payment/infrastructure/providers/sepay/sepay-pg-ipn-auth.service';
-import { SepayWebhookService } from '../payment/infrastructure/providers/sepay/sepay-webhook.service';
 import { BillingModule } from './billing.module';
 import { BILLING_TYPES } from './billing.types';
 import { BillingProvider } from './domain/constants/billing-provider.constant';
@@ -117,10 +113,6 @@ const configuration = {
   STRIPE_WEBHOOK_SECRET: 'whsec_local_refactor',
   STRIPE_CHECKOUT_SUCCESS_URL: 'https://example.test/result',
   STRIPE_CHECKOUT_CANCEL_URL: 'https://example.test/result',
-  SEPAY_PG_ENV: 'sandbox',
-  SEPAY_PG_MERCHANT_ID: 'local-merchant',
-  SEPAY_PG_SECRET_KEY: 'local-pg-secret',
-  SEPAY_WEBHOOK_SECRET: 'local-webhook-secret',
   BILLING_FRONTEND_RESULT_URL: 'https://example.test/result',
 };
 
@@ -162,9 +154,6 @@ describe('Billing → Payment dependency injection', () => {
         ).toBeDefined();
       }
       const services = {
-        SepayWebhookService,
-        SepayPgIpnAuthService,
-        SepayPgCheckoutService,
         StripeCheckoutService,
         StripeWebhookService,
       };
@@ -368,39 +357,47 @@ describe('Subscription checkout and verified webhook settlement (synthetic persi
     jest.restoreAllMocks();
   });
 
-  it.each([BillingProvider.STRIPE, BillingProvider.SEPAY])(
-    'creates and sequentially reuses one %s checkout order through exported Payment adapters',
-    async (provider) => {
-      resetOrder(provider);
-      order = null;
-      const handler = module.get<CreateBillingCheckoutHandler>(
-        BILLING_TYPES.applications.CreateBillingCheckoutHandler,
-      );
-      const command = new CreateBillingCheckoutCommand(
-        workspaceId,
-        planPriceId,
-        'actor',
-      );
-      const first = await handler.execute(command);
-      const second = await handler.execute(command);
-      expect(first).toMatchObject({
-        workspaceId,
-        planPriceId,
-        amount: 99000,
-        currency: 'VND',
-        provider,
-        status: 'PENDING',
-        checkoutMethod: provider === BillingProvider.STRIPE ? 'GET' : 'POST',
-      });
-      expect(second.paymentOrderId).toBe(first.paymentOrderId);
-      expect(orderRepository.save).toHaveBeenCalledTimes(1);
-      expect(order!.getSubscriptionId()).toBe(subscription.getId());
-      expect(unitOfWork.runInTransaction).toHaveBeenCalledTimes(2);
-      expect(orderRepository.lockWorkspace).toHaveBeenCalledWith(
-        workspaceId,
-        context,
-      );
-      expect(orderRepository.save).toHaveBeenCalledWith(order, context);
+  it('creates and sequentially reuses one STRIPE checkout order through exported Payment adapters', async () => {
+    order = null;
+    const handler = module.get<CreateBillingCheckoutHandler>(
+      BILLING_TYPES.applications.CreateBillingCheckoutHandler,
+    );
+    const command = new CreateBillingCheckoutCommand(
+      workspaceId,
+      planPriceId,
+      'actor',
+    );
+    const first = await handler.execute(command);
+    const second = await handler.execute(command);
+    expect(first).toMatchObject({
+      workspaceId,
+      planPriceId,
+      amount: 99000,
+      currency: 'VND',
+      provider: 'STRIPE',
+      status: 'PENDING',
+      checkoutMethod: 'GET',
+      checkoutFields: {},
+    });
+    expect(second.paymentOrderId).toBe(first.paymentOrderId);
+    expect(orderRepository.save).toHaveBeenCalledTimes(1);
+    expect(order!.getSubscriptionId()).toBe(subscription.getId());
+    expect(unitOfWork.runInTransaction).toHaveBeenCalledTimes(2);
+    expect(orderRepository.lockWorkspace).toHaveBeenCalledWith(
+      workspaceId,
+      context,
+    );
+    expect(orderRepository.save).toHaveBeenCalledWith(order, context);
+  });
+
+  it.each(['sepay', 'sepay/ipn'])(
+    'no longer exposes the %s webhook',
+    async (path) => {
+      await request(app.getHttpServer())
+        .post(`/api/v1/billing/webhooks/${path}`)
+        .send({})
+        .expect(404);
+      expect(unitOfWork.runInTransaction).not.toHaveBeenCalled();
     },
   );
 
@@ -554,96 +551,10 @@ describe('Subscription checkout and verified webhook settlement (synthetic persi
     expect(eventRepository.insertIfAbsent).not.toHaveBeenCalled();
   });
 
-  it('settles a signed SePay bank webhook once with the same acknowledgement', async () => {
-    resetOrder(BillingProvider.SEPAY);
-    const payload = {
-      id: 1,
-      gateway: 'test',
-      transactionDate: '2026-01-31 12:00:00',
-      accountNumber: 'local',
-      content: order!.getOrderCode(),
-      transferType: 'in',
-      transferAmount: 99000,
-      accumulated: 99000,
-      referenceCode: 'local',
-    };
-    const body = JSON.stringify(payload);
-    const timestamp = String(Math.floor(Date.now() / 1000));
-    const signature = `sha256=${createHmac('sha256', configuration.SEPAY_WEBHOOK_SECRET).update(`${timestamp}.`).update(body).digest('hex')}`;
-    for (let i = 0; i < 2; i++) {
-      const response = await request(app.getHttpServer())
-        .post('/api/v1/billing/webhooks/sepay')
-        .set('Content-Type', 'application/json')
-        .set('x-sepay-signature', signature)
-        .set('x-sepay-timestamp', timestamp)
-        .send(body)
-        .expect(200);
-      expect(response.body).toEqual({ success: true });
-    }
-    expect(order!.getStatus()).toBe(PaymentOrderStatus.PAID);
-    expect(subscriptionRepository.save).toHaveBeenCalledTimes(1);
-  });
-
-  it('settles authenticated SePay PG IPN once and rejects invalid secrets', async () => {
-    resetOrder(BillingProvider.SEPAY);
-    const payload = {
-      timestamp: Math.floor(Date.now() / 1000),
-      notification_type: 'ORDER_PAID',
-      order: {
-        order_invoice_number: order!.getOrderCode(),
-        order_status: 'CAPTURED',
-        order_currency: 'VND',
-        order_amount: '99000',
-      },
-      transaction: {
-        id: 'txn_local',
-        payment_method: 'BANK_TRANSFER',
-        transaction_type: 'PAYMENT',
-        transaction_status: 'APPROVED',
-        transaction_currency: 'VND',
-        transaction_amount: '99000.00',
-        transaction_date: '2026-01-31 12:00:00',
-      },
-    };
-    await request(app.getHttpServer())
-      .post('/api/v1/billing/webhooks/sepay/ipn')
-      .set('x-secret-key', 'invalid')
-      .send(payload)
-      .expect(401);
-    expect(unitOfWork.runInTransaction).not.toHaveBeenCalled();
-    for (let i = 0; i < 2; i++) {
-      const response = await request(app.getHttpServer())
-        .post('/api/v1/billing/webhooks/sepay/ipn')
-        .set('x-secret-key', configuration.SEPAY_PG_SECRET_KEY)
-        .send(payload)
-        .expect(200);
-      expect(response.body).toEqual({ success: true });
-    }
-    expect(order!.getStatus()).toBe(PaymentOrderStatus.PAID);
-    expect(subscriptionRepository.save).toHaveBeenCalledTimes(1);
-  });
-
-  it('acknowledges unsigned sandbox IPN test payloads without settlement', async () => {
-    const response = await request(app.getHttpServer())
-      .post('/api/v1/billing/webhooks/sepay/ipn')
-      .send({
-        timestamp: Math.floor(Date.now() / 1000),
-        notification_type: 'PAYMENT_SUCCESS',
-        order: {
-          order_id: 'TEST_ORDER_1',
-          custom_data: { test_mode: true, webhook_test: true },
-        },
-        transaction: { transaction_id: 'TEST_TXN_1' },
-      })
-      .expect(200);
-    expect(response.body).toEqual({ success: true });
-    expect(unitOfWork.runInTransaction).not.toHaveBeenCalled();
-  });
-
   it.each([
     { amount: 1 },
     { currency: 'USD' },
-    { provider: BillingProvider.SEPAY },
+    { provider: 'SEPAY' as BillingProvider },
   ])('preserves settlement validation for %p', async (mismatch) => {
     const settlement = module.get<BillingPaymentSettlementService>(
       BILLING_TYPES.services.BillingPaymentSettlementService,

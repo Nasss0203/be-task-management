@@ -6,7 +6,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import type { SepayPgCheckoutPort } from 'src/modules/payment/application/ports/sepay-pg-checkout.port';
 import type { StripeCheckoutPort } from 'src/modules/payment/application/ports/stripe-checkout.port';
 import { PAYMENT_TYPES } from 'src/modules/payment/payment.types';
 import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
@@ -39,9 +38,6 @@ export class CreateBillingCheckoutHandler {
 
     @Inject(BILLING_TYPES.services.PlanChangeQuoteService)
     private readonly planChangeQuoteService: PlanChangeQuoteService,
-
-    @Inject(PAYMENT_TYPES.providers.SepayPgCheckoutService)
-    private readonly sepayPgCheckoutService: SepayPgCheckoutPort,
 
     @Inject(PAYMENT_TYPES.providers.StripeCheckoutService)
     private readonly stripeCheckoutService: StripeCheckoutPort,
@@ -79,10 +75,7 @@ export class CreateBillingCheckoutHandler {
 
     const provider = planPrice.getProvider();
 
-    if (
-      provider !== BillingProvider.SEPAY &&
-      provider !== BillingProvider.STRIPE
-    ) {
+    if (provider !== BillingProvider.STRIPE) {
       throw new BadRequestException('Billing provider is not supported');
     }
 
@@ -180,33 +173,14 @@ export class CreateBillingCheckoutHandler {
       throw new Error('Checkout payment order must have an expiration time');
     }
 
-    const provider = paymentOrder.getProvider();
-
-    let checkout: Pick<
-      CreateBillingCheckoutResponseDto,
-      'checkoutUrl' | 'checkoutMethod' | 'checkoutFields'
-    >;
-
-    if (provider === BillingProvider.SEPAY) {
-      checkout = this.sepayPgCheckoutService.createCheckout({
-        paymentOrderId: paymentOrder.getId(),
-        workspaceId: paymentOrder.getWorkspaceId(),
-        orderCode: paymentOrder.getOrderCode(),
-        amount: paymentOrder.getAmount(),
-        currency: paymentOrder.getCurrency(),
-      });
-    } else if (provider === BillingProvider.STRIPE) {
-      checkout = await this.stripeCheckoutService.createCheckout({
-        paymentOrderId: paymentOrder.getId(),
-        workspaceId: paymentOrder.getWorkspaceId(),
-        orderCode: paymentOrder.getOrderCode(),
-        amount: paymentOrder.getAmount(),
-        currency: paymentOrder.getCurrency(),
-        expiresAt,
-      });
-    } else {
-      throw new BadRequestException('Billing provider is not supported');
-    }
+    const checkout = await this.stripeCheckoutService.createCheckout({
+      paymentOrderId: paymentOrder.getId(),
+      workspaceId: paymentOrder.getWorkspaceId(),
+      orderCode: paymentOrder.getOrderCode(),
+      amount: paymentOrder.getAmount(),
+      currency: paymentOrder.getCurrency(),
+      expiresAt,
+    });
 
     return {
       paymentOrderId: paymentOrder.getId(),
@@ -216,7 +190,7 @@ export class CreateBillingCheckoutHandler {
       amount: paymentOrder.getAmount(),
       creditAmount: paymentOrder.getCreditAmount(),
       currency: paymentOrder.getCurrency(),
-      provider,
+      provider: paymentOrder.getProvider(),
       status: paymentOrder.getStatus(),
       expiresAt,
       ...checkout,

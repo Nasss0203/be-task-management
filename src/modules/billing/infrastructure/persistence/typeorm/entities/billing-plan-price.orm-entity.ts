@@ -55,8 +55,6 @@ export class BillingPlanPriceOrmEntity {
   /**
    * Ví dụ Stripe:
    * price_123456
-   *
-   * SePay có thể null.
    */
   @Column({
     type: 'varchar',

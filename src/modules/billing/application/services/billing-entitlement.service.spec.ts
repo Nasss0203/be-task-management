@@ -84,7 +84,7 @@ function plusSubscription(
     workspaceId: 'workspace-1',
     planId: 'plan-plus',
     planPriceId: 'price-plus',
-    provider: BillingProvider.SEPAY,
+    provider: BillingProvider.STRIPE,
     status: overrides.status ?? SubscriptionStatus.ACTIVE,
     currentPeriodStart: PERIOD_START,
     currentPeriodEnd: overrides.currentPeriodEnd ?? PERIOD_END,

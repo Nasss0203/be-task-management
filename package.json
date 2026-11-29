@@ -93,7 +93,6 @@
     "playwright": "^1.63.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
-    "sepay-pg-node": "^1.0.0",
     "slugify": "^1.6.6",
     "socket.io": "^4.8.3",
     "socket.io-client": "^4.8.3",

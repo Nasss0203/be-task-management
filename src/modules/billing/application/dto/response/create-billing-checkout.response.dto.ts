@@ -14,6 +14,6 @@ export class CreateBillingCheckoutResponseDto {
   expiresAt: Date;
 
   checkoutUrl: string;
-  checkoutMethod: 'GET' | 'POST';
-  checkoutFields: Record<string, string | number>;
+  checkoutMethod: 'GET';
+  checkoutFields: Record<string, never>;
 }

@@ -31,7 +31,15 @@ describe('CreateBillingCheckoutHandler', () => {
     currency: 'VND',
     amount: 249000,
   });
-  const prices = [plusPrice, businessPrice];
+  const sepayPrice = BillingPlanPrice.create({
+    id: 'price-sepay',
+    planId: 'plan-plus',
+    provider: 'SEPAY' as BillingProvider,
+    billingInterval: BillingInterval.MONTHLY,
+    currency: 'VND',
+    amount: 99000,
+  });
+  const prices = [plusPrice, businessPrice, sepayPrice];
 
   const planPriceRepository = {
     findActiveById: jest.fn((id: string) =>
@@ -65,7 +73,6 @@ describe('CreateBillingCheckoutHandler', () => {
     paymentOrderRepository as never,
     provisioningService as never,
     new PlanChangeQuoteService(planPriceRepository as never),
-    {} as never,
     stripeCheckoutService as never,
     unitOfWork as never,
   );
@@ -170,5 +177,28 @@ describe('CreateBillingCheckoutHandler', () => {
     expect(result.amount).toBe(160000);
     expect(result.creditAmount).toBe(89000);
     expect(paymentOrderRepository.save).not.toHaveBeenCalled();
+  });
+
+  it('rejects a leftover SEPAY price before touching any order', async () => {
+    provisioningService.getOrCreateInitialFree.mockResolvedValue(
+      activeSubscription(plusPrice, 0),
+    );
+
+    await expect(
+      handler.execute(
+        new CreateBillingCheckoutCommand(
+          'workspace-1',
+          'price-sepay',
+          'user-1',
+        ),
+      ),
+    ).rejects.toThrow('Billing provider is not supported');
+
+    expect(provisioningService.getOrCreateInitialFree).not.toHaveBeenCalled();
+    expect(
+      paymentOrderRepository.findUnexpiredPendingByWorkspaceIdAndPlanPriceId,
+    ).not.toHaveBeenCalled();
+    expect(paymentOrderRepository.save).not.toHaveBeenCalled();
+    expect(stripeCheckoutService.createCheckout).not.toHaveBeenCalled();
   });
 });

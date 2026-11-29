@@ -58,7 +58,7 @@ export class PaymentTransactionOrmEntity {
 
   /**
    * Raw data đã normalize/lưu lại từ
-   * Stripe hoặc SePay.
+   * Stripe.
    */
   @Column({
     type: 'jsonb',
