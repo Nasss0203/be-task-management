@@ -1,4 +1,5 @@
 import {
+  Check,
   Column,
   CreateDateColumn,
   Entity,
@@ -8,6 +9,10 @@ import {
 } from 'typeorm';
 
 @Entity('billing_plans')
+@Check(
+  'CHK_billing_plans_yearly_discount_bps',
+  '"yearly_discount_bps" BETWEEN 0 AND 9000',
+)
 @Index('UQ_billing_plans_code', ['code'], {
   unique: true,
 })
@@ -46,6 +51,13 @@ export class BillingPlanOrmEntity {
     default: true,
   })
   is_public: boolean;
+
+  @Column({
+    type: 'integer',
+    default: 0,
+    select: false,
+  })
+  yearly_discount_bps: number;
 
   @CreateDateColumn({
     type: 'timestamptz',

@@ -18,6 +18,7 @@ interface AdminBillingPlanRawRow {
   description: string | null;
   isActive: boolean;
   isPublic: boolean;
+  yearlyDiscountBps: number;
   createdAt: Date | string;
   updatedAt: Date | string;
 }
@@ -28,8 +29,6 @@ interface AdminBillingPlanPriceRawRow {
   billingInterval: AdminBillingPlanPriceSummary['billingInterval'];
   currency: string;
   amount: number | string;
-  provider: AdminBillingPlanPriceSummary['provider'];
-  providerPriceId: string | null;
   isActive: boolean;
   createdAt: Date | string;
   updatedAt: Date | string;
@@ -59,6 +58,7 @@ export class TypeOrmAdminBillingPlanReader implements AdminBillingPlanReader {
           plan.description AS "description",
           plan.is_active AS "isActive",
           plan.is_public AS "isPublic",
+          plan.yearly_discount_bps AS "yearlyDiscountBps",
           plan.created_at AS "createdAt",
           plan.updated_at AS "updatedAt"
         FROM billing_plans plan
@@ -83,8 +83,6 @@ export class TypeOrmAdminBillingPlanReader implements AdminBillingPlanReader {
             price.billing_interval AS "billingInterval",
             price.currency AS "currency",
             price.amount AS "amount",
-            price.provider AS "provider",
-            price.provider_price_id AS "providerPriceId",
             price.is_active AS "isActive",
             price.created_at AS "createdAt",
             price.updated_at AS "updatedAt"
@@ -94,10 +92,6 @@ export class TypeOrmAdminBillingPlanReader implements AdminBillingPlanReader {
             CASE price.billing_interval::text
               WHEN 'MONTHLY' THEN 1
               WHEN 'YEARLY' THEN 2
-              ELSE 100
-            END,
-            CASE price.provider::text
-              WHEN 'STRIPE' THEN 1
               ELSE 100
             END,
             price.created_at ASC
@@ -131,6 +125,7 @@ export class TypeOrmAdminBillingPlanReader implements AdminBillingPlanReader {
       description: plan.description,
       isActive: plan.isActive,
       isPublic: plan.isPublic,
+      yearlyDiscountBps: plan.yearlyDiscountBps,
       prices: priceRows.map((row) => this.mapPrice(row)),
       features: featureRows.map((row) => ({
         id: row.id,
@@ -161,17 +156,10 @@ export class TypeOrmAdminBillingPlanReader implements AdminBillingPlanReader {
     const search = input.search?.trim() || null;
     const isActive = input.isActive ?? null;
     const isPublic = input.isPublic ?? null;
-    const provider = input.provider ?? null;
     const billingInterval = input.billingInterval ?? null;
     const offset = (page - 1) * limit;
 
-    const filterParameters = [
-      search,
-      isActive,
-      isPublic,
-      provider,
-      billingInterval,
-    ];
+    const filterParameters = [search, isActive, isPublic, billingInterval];
 
     const planRows = await this.dataSource.query<AdminBillingPlanRawRow[]>(
       `
@@ -182,6 +170,7 @@ export class TypeOrmAdminBillingPlanReader implements AdminBillingPlanReader {
           plan.description AS "description",
           plan.is_active AS "isActive",
           plan.is_public AS "isPublic",
+          plan.yearly_discount_bps AS "yearlyDiscountBps",
           plan.created_at AS "createdAt",
           plan.updated_at AS "updatedAt"
         FROM billing_plans plan
@@ -195,11 +184,7 @@ export class TypeOrmAdminBillingPlanReader implements AdminBillingPlanReader {
             SELECT 1
             FROM billing_plan_prices price_search
             WHERE price_search.plan_id = plan.id
-              AND (
-                price_search.id::text ILIKE '%' || $1 || '%'
-                OR COALESCE(price_search.provider_price_id, '')
-                  ILIKE '%' || $1 || '%'
-              )
+              AND price_search.id::text ILIKE '%' || $1 || '%'
           )
         )
         AND (
@@ -211,19 +196,12 @@ export class TypeOrmAdminBillingPlanReader implements AdminBillingPlanReader {
           OR plan.is_public = $3
         )
         AND (
-          ($4::text IS NULL AND $5::text IS NULL)
+          $4::text IS NULL
           OR EXISTS (
             SELECT 1
             FROM billing_plan_prices price_filter
             WHERE price_filter.plan_id = plan.id
-              AND (
-                $4::text IS NULL
-                OR price_filter.provider::text = $4
-              )
-              AND (
-                $5::text IS NULL
-                OR price_filter.billing_interval::text = $5
-              )
+              AND price_filter.billing_interval::text = $4
           )
         )
         ORDER BY
@@ -235,8 +213,8 @@ export class TypeOrmAdminBillingPlanReader implements AdminBillingPlanReader {
           END,
           plan.created_at ASC,
           plan.id ASC
-        LIMIT $6
-        OFFSET $7
+        LIMIT $5
+        OFFSET $6
       `,
       [...filterParameters, limit, offset],
     );
@@ -257,11 +235,7 @@ export class TypeOrmAdminBillingPlanReader implements AdminBillingPlanReader {
             SELECT 1
             FROM billing_plan_prices price_search
             WHERE price_search.plan_id = plan.id
-              AND (
-                price_search.id::text ILIKE '%' || $1 || '%'
-                OR COALESCE(price_search.provider_price_id, '')
-                  ILIKE '%' || $1 || '%'
-              )
+              AND price_search.id::text ILIKE '%' || $1 || '%'
           )
         )
         AND (
@@ -273,19 +247,12 @@ export class TypeOrmAdminBillingPlanReader implements AdminBillingPlanReader {
           OR plan.is_public = $3
         )
         AND (
-          ($4::text IS NULL AND $5::text IS NULL)
+          $4::text IS NULL
           OR EXISTS (
             SELECT 1
             FROM billing_plan_prices price_filter
             WHERE price_filter.plan_id = plan.id
-              AND (
-                $4::text IS NULL
-                OR price_filter.provider::text = $4
-              )
-              AND (
-                $5::text IS NULL
-                OR price_filter.billing_interval::text = $5
-              )
+              AND price_filter.billing_interval::text = $4
           )
         )
       `,
@@ -305,8 +272,6 @@ export class TypeOrmAdminBillingPlanReader implements AdminBillingPlanReader {
                 price.billing_interval AS "billingInterval",
                 price.currency AS "currency",
                 price.amount AS "amount",
-                price.provider AS "provider",
-                price.provider_price_id AS "providerPriceId",
                 price.is_active AS "isActive",
                 price.created_at AS "createdAt",
                 price.updated_at AS "updatedAt"
@@ -314,11 +279,7 @@ export class TypeOrmAdminBillingPlanReader implements AdminBillingPlanReader {
               WHERE price.plan_id = ANY($1::uuid[])
                 AND (
                   $2::text IS NULL
-                  OR price.provider::text = $2
-                )
-                AND (
-                  $3::text IS NULL
-                  OR price.billing_interval::text = $3
+                  OR price.billing_interval::text = $2
                 )
               ORDER BY
                 price.plan_id ASC,
@@ -327,13 +288,9 @@ export class TypeOrmAdminBillingPlanReader implements AdminBillingPlanReader {
                   WHEN 'YEARLY' THEN 2
                   ELSE 100
                 END,
-                CASE price.provider::text
-                  WHEN 'STRIPE' THEN 1
-                  ELSE 100
-                END,
                 price.created_at ASC
             `,
-            [planIds, provider, billingInterval],
+            [planIds, billingInterval],
           );
 
     const pricesByPlanId = new Map<string, AdminBillingPlanPriceSummary[]>();
@@ -356,6 +313,7 @@ export class TypeOrmAdminBillingPlanReader implements AdminBillingPlanReader {
       description: row.description,
       isActive: row.isActive,
       isPublic: row.isPublic,
+      yearlyDiscountBps: row.yearlyDiscountBps,
       prices: pricesByPlanId.get(row.id) ?? [],
       createdAt: new Date(row.createdAt),
       updatedAt: new Date(row.updatedAt),
@@ -377,8 +335,6 @@ export class TypeOrmAdminBillingPlanReader implements AdminBillingPlanReader {
       billingInterval: row.billingInterval,
       currency: row.currency,
       amount: Number(row.amount),
-      provider: row.provider,
-      providerPriceId: row.providerPriceId,
       isActive: row.isActive,
       createdAt: new Date(row.createdAt),
       updatedAt: new Date(row.updatedAt),

@@ -1,5 +1,4 @@
 import { DataSource, EntityManager } from 'typeorm';
-import { BillingProvider } from 'src/modules/billing/domain/constants/billing-provider.constant';
 import type { UpdateAdminBillingPlanInput } from '../../../../application/ports/admin-billing-plan-writer.port';
 import { TypeOrmAdminBillingPlanWriter } from './typeorm-admin-billing-plan.writer';
 
@@ -91,44 +90,124 @@ describe('TypeOrmAdminBillingPlanWriter.updatePlan', () => {
   });
 });
 
-describe('TypeOrmAdminBillingPlanWriter.createPriceVersion', () => {
+describe('TypeOrmAdminBillingPlanWriter.updatePricing', () => {
   const input = {
     planId: PLAN_ID,
-    priceId: 'price-1',
-    amount: 120000,
+    monthlyPriceId: 'month-1',
+    yearlyPriceId: 'year-1',
+    monthlyAmount: 99000,
+    yearlyDiscountBps: 1667,
     actor: { userId: 'admin-1' },
   };
-
-  const priceRow = (provider: string) => ({
-    id: 'price-1',
-    planId: PLAN_ID,
+  const monthly = {
+    id: 'month-1',
     billingInterval: 'MONTHLY',
-    currency: 'VND',
-    provider,
-    amount: 99000,
-  });
+    amount: '99000',
+  };
+  const yearly = {
+    id: 'year-1',
+    billingInterval: 'YEARLY',
+    amount: '990000',
+  };
 
-  it.each([
-    ['a leftover SEPAY price', [priceRow('SEPAY')]],
-    ['a missing price', []],
-  ])('changes nothing for %s', async (_name, rows) => {
-    const { writer, query } = createWriter(rows);
+  function setUp(prices: unknown[], code = 'PLUS') {
+    const { writer, query } = createWriter([{ code, yearlyDiscountBps: 1667 }]);
+    query.mockResolvedValueOnce(prices);
+    return { writer, query };
+  }
 
-    await expect(writer.createPriceVersion(input)).resolves.toBe(false);
+  function changesOf(query: jest.Mock) {
+    const call = (query.mock.calls as [string, unknown[]][]).find(([sql]) =>
+      sql.includes('INSERT INTO admin_actions'),
+    );
+    return JSON.parse(call![1][4] as string) as unknown;
+  }
 
+  it('reports a missing plan', async () => {
+    const { writer, query } = createWriter([]);
+
+    await expect(writer.updatePricing(input)).resolves.toBe('PLAN_NOT_FOUND');
     expect(query).toHaveBeenCalledTimes(1);
   });
 
-  it('creates a new STRIPE price version', async () => {
-    const { writer, query } = createWriter([priceRow('STRIPE')]);
-    query.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 'price-2' }]);
+  it.each([
+    ['the plan is free', [monthly, yearly], 'FREE', {}],
+    ['the yearly price is missing', [monthly], 'PLUS', {}],
+    ['the monthly price is missing', [yearly], 'PLUS', {}],
+    ['there is an extra price', [monthly, yearly, monthly], 'PLUS', {}],
+    [
+      'the monthly price is stale',
+      [monthly, yearly],
+      'PLUS',
+      { monthlyPriceId: 'old' },
+    ],
+    [
+      'the yearly price is stale',
+      [monthly, yearly],
+      'PLUS',
+      { yearlyPriceId: 'old' },
+    ],
+  ])('changes nothing when %s', async (_name, prices, code, overrides) => {
+    const { writer, query } = setUp(prices, code);
 
-    await expect(writer.createPriceVersion(input)).resolves.toBe(true);
+    await expect(
+      writer.updatePricing({ ...input, monthlyAmount: 120000, ...overrides }),
+    ).resolves.toBe('CONFLICT');
+    expect(query).toHaveBeenCalledTimes(2);
+  });
+
+  it('changes nothing when the price and discount are the same', async () => {
+    const { writer, query } = setUp([monthly, yearly]);
+
+    await expect(writer.updatePricing(input)).resolves.toBe('UNCHANGED');
+    expect(query).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps both prices when only the discount changes', async () => {
+    const { writer, query } = setUp([monthly, yearly]);
+
+    await expect(
+      writer.updatePricing({ ...input, yearlyDiscountBps: 1668 }),
+    ).resolves.toBe('UPDATED');
+
+    expect(query).toHaveBeenCalledTimes(4);
+    expect(query).toHaveBeenNthCalledWith(
+      3,
+      expect.stringContaining('UPDATE billing_plans'),
+      [PLAN_ID, 1668],
+    );
+    expect(changesOf(query)).toEqual({
+      currency: 'VND',
+      monthlyAmount: { from: 99000, to: 99000 },
+      yearlyDiscountBps: { from: 1667, to: 1668 },
+      yearlyAmount: { from: 990000, to: 990000 },
+      monthlyPriceId: { from: 'month-1', to: 'month-1' },
+      yearlyPriceId: { from: 'year-1', to: 'year-1' },
+    });
+  });
+
+  it('only replaces the yearly price when only its amount changes', async () => {
+    const { writer, query } = setUp([monthly, yearly]);
+    query.mockResolvedValueOnce([[], 1]);
+    query.mockResolvedValueOnce([{ id: 'year-2' }]);
+
+    await expect(
+      writer.updatePricing({ ...input, yearlyDiscountBps: 2000 }),
+    ).resolves.toBe('UPDATED');
 
     expect(query).toHaveBeenNthCalledWith(
       3,
-      expect.stringContaining('INSERT INTO billing_plan_prices'),
-      [PLAN_ID, 'MONTHLY', 'VND', '120000', BillingProvider.STRIPE],
+      expect.stringContaining('is_active = FALSE'),
+      ['year-1'],
     );
+    expect(query).toHaveBeenNthCalledWith(
+      4,
+      expect.stringContaining('INSERT INTO billing_plan_prices'),
+      [PLAN_ID, 'YEARLY', 'VND', '950000'],
+    );
+    expect(changesOf(query)).toMatchObject({
+      monthlyPriceId: { from: 'month-1', to: 'month-1' },
+      yearlyPriceId: { from: 'year-1', to: 'year-2' },
+    });
   });
 });

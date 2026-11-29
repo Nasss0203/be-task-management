@@ -1,5 +1,4 @@
 import { BillingInterval } from 'src/modules/billing/domain/constants/billing-interval.constant';
-import { BillingProvider } from 'src/modules/billing/domain/constants/billing-provider.constant';
 import {
   Column,
   CreateDateColumn,
@@ -11,7 +10,11 @@ import {
 
 @Entity('billing_plan_prices')
 @Index('IDX_billing_plan_prices_plan_id', ['plan_id'])
-@Index('IDX_billing_plan_prices_provider', ['provider'])
+@Index(
+  'UQ_billing_plan_prices_active',
+  ['plan_id', 'billing_interval', 'currency'],
+  { unique: true, where: '"is_active" = true' },
+)
 export class BillingPlanPriceOrmEntity {
   @PrimaryColumn({
     type: 'uuid',
@@ -45,23 +48,6 @@ export class BillingPlanPriceOrmEntity {
     type: 'bigint',
   })
   amount: string;
-
-  @Column({
-    type: 'enum',
-    enum: BillingProvider,
-  })
-  provider: BillingProvider;
-
-  /**
-   * Ví dụ Stripe:
-   * price_123456
-   */
-  @Column({
-    type: 'varchar',
-    length: 255,
-    nullable: true,
-  })
-  provider_price_id: string | null;
 
   @Column({
     type: 'boolean',

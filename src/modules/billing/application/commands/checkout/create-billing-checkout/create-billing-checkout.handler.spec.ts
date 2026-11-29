@@ -18,7 +18,6 @@ describe('CreateBillingCheckoutHandler', () => {
   const plusPrice = BillingPlanPrice.create({
     id: 'price-plus',
     planId: 'plan-plus',
-    provider: BillingProvider.STRIPE,
     billingInterval: BillingInterval.MONTHLY,
     currency: 'VND',
     amount: 99000,
@@ -26,20 +25,11 @@ describe('CreateBillingCheckoutHandler', () => {
   const businessPrice = BillingPlanPrice.create({
     id: 'price-business',
     planId: 'plan-business',
-    provider: BillingProvider.STRIPE,
     billingInterval: BillingInterval.MONTHLY,
     currency: 'VND',
     amount: 249000,
   });
-  const sepayPrice = BillingPlanPrice.create({
-    id: 'price-sepay',
-    planId: 'plan-plus',
-    provider: 'SEPAY' as BillingProvider,
-    billingInterval: BillingInterval.MONTHLY,
-    currency: 'VND',
-    amount: 99000,
-  });
-  const prices = [plusPrice, businessPrice, sepayPrice];
+  const prices = [plusPrice, businessPrice];
 
   const planPriceRepository = {
     findActiveById: jest.fn((id: string) =>
@@ -122,6 +112,7 @@ describe('CreateBillingCheckoutHandler', () => {
     );
 
     const saved = paymentOrderRepository.save.mock.calls[0][0];
+    expect(saved.getProvider()).toBe(BillingProvider.STRIPE);
     expect(saved.getCreditAmount()).toBeGreaterThan(0);
     expect(saved.getAmount()).toBe(249000 - saved.getCreditAmount());
     expect(result.amount).toBe(saved.getAmount());
@@ -177,28 +168,5 @@ describe('CreateBillingCheckoutHandler', () => {
     expect(result.amount).toBe(160000);
     expect(result.creditAmount).toBe(89000);
     expect(paymentOrderRepository.save).not.toHaveBeenCalled();
-  });
-
-  it('rejects a leftover SEPAY price before touching any order', async () => {
-    provisioningService.getOrCreateInitialFree.mockResolvedValue(
-      activeSubscription(plusPrice, 0),
-    );
-
-    await expect(
-      handler.execute(
-        new CreateBillingCheckoutCommand(
-          'workspace-1',
-          'price-sepay',
-          'user-1',
-        ),
-      ),
-    ).rejects.toThrow('Billing provider is not supported');
-
-    expect(provisioningService.getOrCreateInitialFree).not.toHaveBeenCalled();
-    expect(
-      paymentOrderRepository.findUnexpiredPendingByWorkspaceIdAndPlanPriceId,
-    ).not.toHaveBeenCalled();
-    expect(paymentOrderRepository.save).not.toHaveBeenCalled();
-    expect(stripeCheckoutService.createCheckout).not.toHaveBeenCalled();
   });
 });

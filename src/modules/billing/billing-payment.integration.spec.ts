@@ -227,7 +227,6 @@ describe('Subscription checkout and verified webhook settlement (synthetic persi
     planPrice = BillingPlanPrice.create({
       id: planPriceId,
       planId: 'plan-paid',
-      provider,
       billingInterval: BillingInterval.MONTHLY,
       currency: 'VND',
       amount: 99000,

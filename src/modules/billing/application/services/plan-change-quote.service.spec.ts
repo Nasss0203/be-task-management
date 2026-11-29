@@ -22,7 +22,6 @@ function price(
   return BillingPlanPrice.create({
     id,
     planId,
-    provider: BillingProvider.STRIPE,
     billingInterval,
     currency: 'VND',
     amount,

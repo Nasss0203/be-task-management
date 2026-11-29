@@ -17,6 +17,7 @@ const plan: AdminBillingPlanDetail = {
   description: 'For teams',
   isActive: true,
   isPublic: true,
+  yearlyDiscountBps: 1667,
   prices: [],
   createdAt: new Date('2026-11-01T00:00:00.000Z'),
   updatedAt: new Date('2026-11-01T00:00:00.000Z'),

@@ -6,7 +6,7 @@ import {
   Param,
   ParseUUIDPipe,
   Patch,
-  Post,
+  Put,
   Query,
   Req,
   UseGuards,
@@ -21,12 +21,12 @@ import type { IUserJwtPayload } from 'src/modules/identity/identity-jwt.types';
 import { SystemRole } from 'src/modules/identity/identity.types';
 
 import { ADMIN_TYPES } from '../../../admin.types';
-import { CreateAdminBillingPlanPriceVersionCommand } from '../../../application/commands/create-admin-billing-plan-price-version/create-admin-billing-plan-price-version.command';
-import { CreateAdminBillingPlanPriceVersionHandler } from '../../../application/commands/create-admin-billing-plan-price-version/create-admin-billing-plan-price-version.handler';
+import { UpdateAdminBillingPlanPricingCommand } from '../../../application/commands/update-admin-billing-plan-pricing/update-admin-billing-plan-pricing.command';
+import { UpdateAdminBillingPlanPricingHandler } from '../../../application/commands/update-admin-billing-plan-pricing/update-admin-billing-plan-pricing.handler';
 import { UpdateAdminBillingPlanCommand } from '../../../application/commands/update-admin-billing-plan/update-admin-billing-plan.command';
 import { UpdateAdminBillingPlanHandler } from '../../../application/commands/update-admin-billing-plan/update-admin-billing-plan.handler';
 import { AdminAiPeriodRequestDto } from '../../../application/dto/request/admin-ai-period.request.dto';
-import { CreateAdminBillingPlanPriceVersionRequestDto } from '../../../application/dto/request/create-admin-billing-plan-price-version.request.dto';
+import { UpdateAdminBillingPlanPricingRequestDto } from '../../../application/dto/request/update-admin-billing-plan-pricing.request.dto';
 import { ListAdminBillingPaymentOrdersRequestDto } from '../../../application/dto/request/list-admin-billing-payment-orders.request.dto';
 import { ListAdminBillingPlansRequestDto } from '../../../application/dto/request/list-admin-billing-plans.request.dto';
 import { ListAdminBillingSubscriptionsRequestDto } from '../../../application/dto/request/list-admin-billing-subscriptions.request.dto';
@@ -86,8 +86,8 @@ export class AdminBillingController {
     @Inject(ADMIN_TYPES.applications.UpdateAdminBillingPlanHandler)
     private readonly updateAdminBillingPlanHandler: UpdateAdminBillingPlanHandler,
 
-    @Inject(ADMIN_TYPES.applications.CreateAdminBillingPlanPriceVersionHandler)
-    private readonly createAdminBillingPlanPriceVersionHandler: CreateAdminBillingPlanPriceVersionHandler,
+    @Inject(ADMIN_TYPES.applications.UpdateAdminBillingPlanPricingHandler)
+    private readonly updateAdminBillingPlanPricingHandler: UpdateAdminBillingPlanPricingHandler,
   ) {}
 
   @Get('overview')
@@ -192,7 +192,6 @@ export class AdminBillingController {
         request.search,
         request.isActive,
         request.isPublic,
-        request.provider,
         request.billingInterval,
       ),
     );
@@ -240,26 +239,26 @@ export class AdminBillingController {
     );
   }
 
-  @Post('plans/:planId/prices/:priceId/versions')
+  @Put('plans/:planId/pricing')
   @AdminRateLimit()
   @RequireSystemRoles(SystemRole.SUPER_ADMIN)
   @RequireAdminPermissions(ADMIN_PERMISSIONS.BILLING_UPDATE)
-  @ResponseMessage('Create admin billing plan price version successfully')
-  createPlanPriceVersion(
+  @ResponseMessage('Update admin billing plan pricing successfully')
+  updatePlanPricing(
     @Param('planId', new ParseUUIDPipe())
     planId: string,
-    @Param('priceId', new ParseUUIDPipe())
-    priceId: string,
     @Body()
-    request: CreateAdminBillingPlanPriceVersionRequestDto,
+    request: UpdateAdminBillingPlanPricingRequestDto,
     @Auth() actor: IUserJwtPayload,
     @Req() req: Request,
   ): Promise<AdminBillingPlanDetailResponseDto> {
-    return this.createAdminBillingPlanPriceVersionHandler.execute(
-      new CreateAdminBillingPlanPriceVersionCommand(
+    return this.updateAdminBillingPlanPricingHandler.execute(
+      new UpdateAdminBillingPlanPricingCommand(
         planId,
-        priceId,
-        request.amount,
+        request.monthlyPriceId,
+        request.yearlyPriceId,
+        request.monthlyAmount,
+        request.yearlyDiscountBps,
         { userId: actor.id, ...adminRequestClientOf(req) },
       ),
     );

@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { PersistenceContext } from 'src/shared/infrastructure/persistence/persistence-context';
 import { EntityManager, In, Repository } from 'typeorm';
-import { BillingProvider } from '../../../../domain/constants/billing-provider.constant';
 import { BillingPlanPrice } from '../../../../domain/entities/billing-plan-price.entity';
 import type { BillingPlanPriceRepository } from '../../../../domain/repositories/billing-plan-price.repository';
 import { BillingPlanPriceOrmEntity } from '../entities/billing-plan-price.orm-entity';
@@ -92,25 +91,6 @@ export class TypeOrmBillingPlanPriceRepository implements BillingPlanPriceReposi
       },
       order: {
         plan_id: 'ASC',
-        amount: 'ASC',
-      },
-    });
-
-    return entities.map((entity) => BillingPlanPriceMapper.toDomain(entity));
-  }
-
-  async findActiveByPlanIdAndProvider(
-    planId: string,
-    provider: BillingProvider,
-    context?: PersistenceContext,
-  ): Promise<BillingPlanPrice[]> {
-    const entities = await this.getRepository(context).find({
-      where: {
-        plan_id: planId,
-        provider,
-        is_active: true,
-      },
-      order: {
         amount: 'ASC',
       },
     });

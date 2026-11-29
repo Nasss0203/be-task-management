@@ -73,12 +73,6 @@ export class CreateBillingCheckoutHandler {
       throw new NotFoundException('Billing plan price not found or inactive');
     }
 
-    const provider = planPrice.getProvider();
-
-    if (provider !== BillingProvider.STRIPE) {
-      throw new BadRequestException('Billing provider is not supported');
-    }
-
     if (planPrice.getCurrency() !== 'VND') {
       throw new BadRequestException(
         'Billing checkout currently supports VND only',
@@ -139,7 +133,7 @@ export class CreateBillingCheckoutHandler {
       workspaceId: command.workspaceId,
       subscriptionId: subscription.getId(),
       planPriceId: planPrice.getId(),
-      provider,
+      provider: BillingProvider.STRIPE,
       orderCode: this.generateOrderCode(),
       amount: quote.amount,
       creditAmount: quote.creditAmount,

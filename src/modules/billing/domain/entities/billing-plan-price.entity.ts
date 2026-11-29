@@ -1,7 +1,6 @@
 import { randomUUID } from 'crypto';
 
 import { BillingInterval } from '../constants/billing-interval.constant';
-import { BillingProvider } from '../constants/billing-provider.constant';
 
 export type CreateBillingPlanPriceParams = {
   id?: string;
@@ -9,8 +8,6 @@ export type CreateBillingPlanPriceParams = {
   billingInterval: BillingInterval;
   currency: string;
   amount: number;
-  provider: BillingProvider;
-  providerPriceId?: string | null;
   isActive?: boolean;
   createdAt?: Date;
   updatedAt?: Date;
@@ -22,8 +19,6 @@ export type ReconstituteBillingPlanPriceParams = {
   billingInterval: BillingInterval;
   currency: string;
   amount: number;
-  provider: BillingProvider;
-  providerPriceId: string | null;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -36,8 +31,6 @@ export class BillingPlanPrice {
     private readonly billingInterval: BillingInterval,
     private readonly currency: string,
     private readonly amount: number,
-    private readonly provider: BillingProvider,
-    private readonly providerPriceId: string | null,
     private readonly isActive: boolean,
     private readonly createdAt: Date,
     private readonly updatedAt: Date,
@@ -52,8 +45,6 @@ export class BillingPlanPrice {
       params.billingInterval,
       params.currency.toUpperCase(),
       params.amount,
-      params.provider,
-      params.providerPriceId ?? null,
       params.isActive ?? true,
       params.createdAt ?? now,
       params.updatedAt ?? now,
@@ -69,8 +60,6 @@ export class BillingPlanPrice {
       params.billingInterval,
       params.currency,
       params.amount,
-      params.provider,
-      params.providerPriceId,
       params.isActive,
       params.createdAt,
       params.updatedAt,
@@ -95,14 +84,6 @@ export class BillingPlanPrice {
 
   getAmount(): number {
     return this.amount;
-  }
-
-  getProvider(): BillingProvider {
-    return this.provider;
-  }
-
-  getProviderPriceId(): string | null {
-    return this.providerPriceId;
   }
 
   getIsActive(): boolean {

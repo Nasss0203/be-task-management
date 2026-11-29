@@ -348,6 +348,10 @@
     {
       "file": "1795620000000-drop-sepay.ts",
       "sha256": "e562f154408e88bcedc237365ab41d163345515191ae3479ca310bffb1b8a637"
+    },
+    {
+      "file": "1795630000000-share-plan-prices.ts",
+      "sha256": "acb8ff1b96d699efd19836871926f67e9bed85bdd05f2ef30962389e266416da"
     }
   ]
 }

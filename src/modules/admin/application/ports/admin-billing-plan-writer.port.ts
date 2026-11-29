@@ -21,17 +21,25 @@ export interface UpdateAdminBillingPlanInput {
   changes: AdminActionChanges;
 }
 
-export interface CreateAdminBillingPlanPriceVersionInput {
+export interface UpdateAdminBillingPlanPricingInput {
   planId: string;
-  priceId: string;
-  amount: number;
+  monthlyPriceId: string;
+  yearlyPriceId: string;
+  monthlyAmount: number;
+  yearlyDiscountBps: number;
   actor: AdminActionActor;
 }
+
+export type UpdateAdminBillingPlanPricingResult =
+  | 'UPDATED'
+  | 'PLAN_NOT_FOUND'
+  | 'CONFLICT'
+  | 'UNCHANGED';
 
 export interface AdminBillingPlanWriter {
   updatePlan(input: UpdateAdminBillingPlanInput): Promise<boolean>;
 
-  createPriceVersion(
-    input: CreateAdminBillingPlanPriceVersionInput,
-  ): Promise<boolean>;
+  updatePricing(
+    input: UpdateAdminBillingPlanPricingInput,
+  ): Promise<UpdateAdminBillingPlanPricingResult>;
 }

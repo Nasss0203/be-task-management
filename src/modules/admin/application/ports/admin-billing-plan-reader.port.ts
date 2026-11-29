@@ -1,6 +1,5 @@
 import type { BillingFeatureValueType } from 'src/modules/billing/domain/constants/billing-feature-value-type.constant';
 import type { BillingInterval } from 'src/modules/billing/domain/constants/billing-interval.constant';
-import type { BillingProvider } from 'src/modules/billing/domain/constants/billing-provider.constant';
 
 export interface ListAdminBillingPlansInput {
   page: number;
@@ -8,7 +7,6 @@ export interface ListAdminBillingPlansInput {
   search?: string;
   isActive?: boolean;
   isPublic?: boolean;
-  provider?: BillingProvider;
   billingInterval?: BillingInterval;
 }
 
@@ -17,8 +15,6 @@ export interface AdminBillingPlanPriceSummary {
   billingInterval: BillingInterval;
   currency: string;
   amount: number;
-  provider: BillingProvider;
-  providerPriceId: string | null;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -31,6 +27,7 @@ export interface AdminBillingPlanSummary {
   description: string | null;
   isActive: boolean;
   isPublic: boolean;
+  yearlyDiscountBps: number;
   prices: AdminBillingPlanPriceSummary[];
   createdAt: Date;
   updatedAt: Date;

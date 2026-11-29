@@ -108,10 +108,6 @@ export class BillingPaymentSettlementService {
       );
     }
 
-    if (planPrice.getProvider() !== paymentOrder.getProvider()) {
-      throw new Error('Payment order does not match its billing plan provider');
-    }
-
     const remainingPeriod = this.findRemainingPeriod(
       subscription,
       planPrice.getPlanId(),
@@ -128,7 +124,7 @@ export class BillingPaymentSettlementService {
     subscription.activatePaidPlan({
       planId: planPrice.getPlanId(),
       planPriceId: planPrice.getId(),
-      provider: planPrice.getProvider(),
+      provider: paymentOrder.getProvider(),
       periodStart: remainingPeriod?.start ?? input.paidAt,
       periodEnd,
       billingContactUserId: paymentOrder.getCreatedBy(),

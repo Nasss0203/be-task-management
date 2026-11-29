@@ -11,7 +11,6 @@ import {
 } from 'class-validator';
 
 import { BillingInterval } from 'src/modules/billing/domain/constants/billing-interval.constant';
-import { BillingProvider } from 'src/modules/billing/domain/constants/billing-provider.constant';
 
 function parseOptionalBoolean(value: unknown): unknown {
   if (value === true || value === 'true') {
@@ -40,10 +39,6 @@ export class ListAdminBillingPlansRequestDto {
   @Transform(({ value }) => parseOptionalBoolean(value))
   @IsBoolean()
   isPublic?: boolean;
-
-  @IsOptional()
-  @IsEnum(BillingProvider)
-  provider?: BillingProvider;
 
   @IsOptional()
   @IsEnum(BillingInterval)

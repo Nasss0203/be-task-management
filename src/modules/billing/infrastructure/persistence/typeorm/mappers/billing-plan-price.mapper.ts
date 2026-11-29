@@ -15,8 +15,6 @@ export class BillingPlanPriceMapper {
       billingInterval: entity.billing_interval,
       currency: entity.currency,
       amount,
-      provider: entity.provider,
-      providerPriceId: entity.provider_price_id ?? null,
       isActive: entity.is_active,
       createdAt: entity.created_at,
       updatedAt: entity.updated_at,
@@ -37,8 +35,6 @@ export class BillingPlanPriceMapper {
     entity.billing_interval = planPrice.getBillingInterval();
     entity.currency = planPrice.getCurrency();
     entity.amount = amount.toString();
-    entity.provider = planPrice.getProvider();
-    entity.provider_price_id = planPrice.getProviderPriceId();
     entity.is_active = planPrice.getIsActive();
     entity.created_at = planPrice.getCreatedAt();
     entity.updated_at = planPrice.getUpdatedAt();

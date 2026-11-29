@@ -82,8 +82,8 @@ export const ADMIN_TYPES = {
     ListAdminBillingPlansHandler: Symbol('AdminListAdminBillingPlansHandler'),
     GetAdminBillingPlanHandler: Symbol('AdminGetAdminBillingPlanHandler'),
     UpdateAdminBillingPlanHandler: Symbol('AdminUpdateAdminBillingPlanHandler'),
-    CreateAdminBillingPlanPriceVersionHandler: Symbol(
-      'AdminCreateAdminBillingPlanPriceVersionHandler',
+    UpdateAdminBillingPlanPricingHandler: Symbol(
+      'AdminUpdateAdminBillingPlanPricingHandler',
     ),
     GetAdminMarketplaceSalesOverviewHandler: Symbol(
       'AdminGetAdminMarketplaceSalesOverviewHandler',

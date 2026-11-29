@@ -11,6 +11,7 @@ export class AdminBillingPlanDetailResponseDto {
   readonly description: string | null;
   readonly isActive: boolean;
   readonly isPublic: boolean;
+  readonly yearlyDiscountBps: number;
   readonly prices: AdminBillingPlanPriceSummary[];
   readonly features: AdminBillingPlanFeatureSummary[];
   readonly createdAt: Date;
@@ -23,6 +24,7 @@ export class AdminBillingPlanDetailResponseDto {
     this.description = plan.description;
     this.isActive = plan.isActive;
     this.isPublic = plan.isPublic;
+    this.yearlyDiscountBps = plan.yearlyDiscountBps;
     this.prices = plan.prices;
     this.features = plan.features;
     this.createdAt = plan.createdAt;

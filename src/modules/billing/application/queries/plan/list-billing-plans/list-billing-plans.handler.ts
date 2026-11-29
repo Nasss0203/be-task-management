@@ -80,7 +80,6 @@ export class ListBillingPlansHandler {
             billingInterval: price.getBillingInterval(),
             currency: price.getCurrency(),
             amount: price.getAmount(),
-            provider: price.getProvider(),
           }));
 
         return {

@@ -12,7 +12,7 @@ import { ListAdminLimitRequestsHandler } from './application/queries/list-admin-
 import { LimitRequestNotifier } from './application/services/limit-request-notifier.service';
 import { TypeOrmAdminLimitRequestStore } from './infrastructure/persistence/typeorm/writers/typeorm-admin-limit-request.store';
 import { AdminLimitRequestsController } from './presentation/http/controllers/admin-limit-requests.controller';
-import { CreateAdminBillingPlanPriceVersionHandler } from './application/commands/create-admin-billing-plan-price-version/create-admin-billing-plan-price-version.handler';
+import { UpdateAdminBillingPlanPricingHandler } from './application/commands/update-admin-billing-plan-pricing/update-admin-billing-plan-pricing.handler';
 import { UpdateAdminBillingPlanHandler } from './application/commands/update-admin-billing-plan/update-admin-billing-plan.handler';
 import { UpdateAdminUserRoleHandler } from './application/commands/update-admin-user-role/update-admin-user-role.handler';
 import { UpdateAdminUserStatusHandler } from './application/commands/update-admin-user-status/update-admin-user-status.handler';
@@ -440,9 +440,8 @@ import { ContentModule } from 'src/modules/content/content.module';
       useClass: UpdateAdminBillingPlanHandler,
     },
     {
-      provide:
-        ADMIN_TYPES.applications.CreateAdminBillingPlanPriceVersionHandler,
-      useClass: CreateAdminBillingPlanPriceVersionHandler,
+      provide: ADMIN_TYPES.applications.UpdateAdminBillingPlanPricingHandler,
+      useClass: UpdateAdminBillingPlanPricingHandler,
     },
     {
       provide: ADMIN_TYPES.services.AdminAuthorizationService,

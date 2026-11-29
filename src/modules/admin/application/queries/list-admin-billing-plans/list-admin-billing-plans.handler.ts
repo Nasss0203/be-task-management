@@ -21,7 +21,6 @@ export class ListAdminBillingPlansHandler {
       search: query.search,
       isActive: query.isActive,
       isPublic: query.isPublic,
-      provider: query.provider,
       billingInterval: query.billingInterval,
     });
 

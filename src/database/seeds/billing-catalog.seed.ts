@@ -4,6 +4,10 @@ import { randomUUID } from 'crypto';
 import { DataSource, EntityManager } from 'typeorm';
 
 import { AppModule } from '../../app.module';
+import {
+  calculateYearlyAmount,
+  PLAN_PRICING_CURRENCY,
+} from '../../modules/billing/domain/plan-pricing';
 
 type PlanCode = 'FREE' | 'PLUS' | 'BUSINESS';
 
@@ -187,42 +191,12 @@ const planFeatures = [
   value: FeatureValue;
 }>;
 
-const prices = [
-  {
-    planCode: 'PLUS',
-    billingInterval: 'MONTHLY',
-    currency: 'VND',
-    amount: 99000,
-    provider: 'STRIPE',
-  },
-  {
-    planCode: 'PLUS',
-    billingInterval: 'YEARLY',
-    currency: 'VND',
-    amount: 990000,
-    provider: 'STRIPE',
-  },
-  {
-    planCode: 'BUSINESS',
-    billingInterval: 'MONTHLY',
-    currency: 'VND',
-    amount: 249000,
-    provider: 'STRIPE',
-  },
-  {
-    planCode: 'BUSINESS',
-    billingInterval: 'YEARLY',
-    currency: 'VND',
-    amount: 2490000,
-    provider: 'STRIPE',
-  },
-] satisfies Array<{
-  planCode: Exclude<PlanCode, 'FREE'>;
-  billingInterval: 'MONTHLY' | 'YEARLY';
-  currency: 'VND';
-  amount: number;
-  provider: 'STRIPE';
-}>;
+const YEARLY_DISCOUNT_BPS = 1667;
+
+const monthlyAmounts = {
+  PLUS: 99000,
+  BUSINESS: 249000,
+} satisfies Record<Exclude<PlanCode, 'FREE'>, number>;
 
 async function upsertPlan(
   manager: EntityManager,
@@ -337,72 +311,54 @@ async function upsertPlanFeature(
   );
 }
 
-async function upsertPrice(
+async function seedPlanPricing(
   manager: EntityManager,
   planId: string,
-  definition: (typeof prices)[number],
+  monthlyAmount: number,
 ): Promise<void> {
   const existingRows: IdRow[] = await manager.query(
-    `
-      SELECT "id"
-      FROM "billing_plan_prices"
-      WHERE "plan_id" = $1
-        AND "billing_interval" = $2
-        AND "currency" = $3
-        AND "provider" = $4
-      ORDER BY "created_at" ASC
-      LIMIT 1
-    `,
-    [
-      planId,
-      definition.billingInterval,
-      definition.currency,
-      definition.provider,
-    ],
+    `SELECT "id" FROM "billing_plan_prices" WHERE "plan_id" = $1 LIMIT 1`,
+    [planId],
   );
 
-  const existingId = existingRows[0]?.id;
-
-  if (existingId) {
+  if (existingRows[0]) {
     // Prices may be referenced by orders/subscriptions: never rewrite them.
     return;
   }
 
+  const amounts = {
+    MONTHLY: monthlyAmount,
+    YEARLY: calculateYearlyAmount(monthlyAmount, YEARLY_DISCOUNT_BPS),
+  };
+
+  for (const [billingInterval, amount] of Object.entries(amounts)) {
+    await manager.query(
+      `
+        INSERT INTO "billing_plan_prices" (
+          "id",
+          "plan_id",
+          "billing_interval",
+          "currency",
+          "amount",
+          "is_active",
+          "created_at",
+          "updated_at"
+        )
+        VALUES ($1, $2, $3, $4, $5, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+      `,
+      [
+        randomUUID(),
+        planId,
+        billingInterval,
+        PLAN_PRICING_CURRENCY,
+        amount.toString(),
+      ],
+    );
+  }
+
   await manager.query(
-    `
-      INSERT INTO "billing_plan_prices" (
-        "id",
-        "plan_id",
-        "billing_interval",
-        "currency",
-        "amount",
-        "provider",
-        "provider_price_id",
-        "is_active",
-        "created_at",
-        "updated_at"
-      )
-      VALUES (
-        $1,
-        $2,
-        $3,
-        $4,
-        $5,
-        $6,
-        NULL,
-        true,
-        CURRENT_TIMESTAMP,
-        CURRENT_TIMESTAMP
-      )
-    `,
-    [
-      randomUUID(),
-      planId,
-      definition.billingInterval,
-      definition.currency,
-      definition.amount.toString(),
-      definition.provider,
-    ],
+    `UPDATE "billing_plans" SET "yearly_discount_bps" = $2 WHERE "id" = $1`,
+    [planId, YEARLY_DISCOUNT_BPS],
   );
 }
 
@@ -427,9 +383,8 @@ async function seedBillingCatalog(): Promise<void> {
     const dataSource = app.get(DataSource);
 
     await dataSource.transaction(async (manager) => {
-      // Serialize seed runs: prices intentionally have no natural-key UNIQUE constraint.
       await manager.query(
-        'LOCK TABLE "billing_plan_prices" IN SHARE ROW EXCLUSIVE MODE',
+        'LOCK TABLE "billing_plans", "billing_plan_prices" IN EXCLUSIVE MODE',
       );
       const planIds = new Map<PlanCode, string>();
       const featureIds = new Map<FeatureCode, string>();
@@ -451,11 +406,11 @@ async function seedBillingCatalog(): Promise<void> {
         );
       }
 
-      for (const price of prices) {
-        await upsertPrice(
+      for (const code of ['PLUS', 'BUSINESS'] as const) {
+        await seedPlanPricing(
           manager,
-          getRequiredId(planIds, price.planCode),
-          price,
+          getRequiredId(planIds, code),
+          monthlyAmounts[code],
         );
       }
     });

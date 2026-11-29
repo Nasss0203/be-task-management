@@ -1,20 +1,27 @@
 import { Injectable } from '@nestjs/common';
-import { BillingProvider } from 'src/modules/billing/domain/constants/billing-provider.constant';
-import { DataSource } from 'typeorm';
+import { BillingInterval } from 'src/modules/billing/domain/constants/billing-interval.constant';
+import {
+  calculateYearlyAmount,
+  PLAN_PRICING_CURRENCY,
+} from 'src/modules/billing/domain/plan-pricing';
+import { DataSource, EntityManager } from 'typeorm';
 
 import type {
   AdminBillingPlanWriter,
-  CreateAdminBillingPlanPriceVersionInput,
   UpdateAdminBillingPlanInput,
+  UpdateAdminBillingPlanPricingInput,
+  UpdateAdminBillingPlanPricingResult,
 } from '../../../../application/ports/admin-billing-plan-writer.port';
 import { insertAdminAction } from './typeorm-admin-action.recorder';
 
+interface BillingPlanPricingRow {
+  code: string;
+  yearlyDiscountBps: number;
+}
+
 interface ActiveBillingPlanPriceRow {
   id: string;
-  planId: string;
-  billingInterval: string;
-  currency: string;
-  provider: BillingProvider;
+  billingInterval: BillingInterval;
   amount: string;
 }
 
@@ -91,123 +98,164 @@ export class TypeOrmAdminBillingPlanWriter implements AdminBillingPlanWriter {
     });
   }
 
-  async createPriceVersion(
-    input: CreateAdminBillingPlanPriceVersionInput,
-  ): Promise<boolean> {
+  async updatePricing(
+    input: UpdateAdminBillingPlanPricingInput,
+  ): Promise<UpdateAdminBillingPlanPricingResult> {
     return this.dataSource.transaction(async (manager) => {
-      const priceRows = await manager.query<ActiveBillingPlanPriceRow[]>(
+      const [plan] = await manager.query<BillingPlanPricingRow[]>(
         `
-          SELECT
-            price.id AS "id",
-            price.plan_id AS "planId",
-            price.billing_interval AS "billingInterval",
-            price.currency AS "currency",
-            price.provider AS "provider",
-            price.amount AS "amount"
-          FROM billing_plan_prices price
-          WHERE price.id = $2
-            AND price.plan_id = $1
-            AND price.is_active = TRUE
+          SELECT code, yearly_discount_bps AS "yearlyDiscountBps"
+          FROM billing_plans
+          WHERE id = $1
           FOR UPDATE
         `,
-        [input.planId, input.priceId],
+        [input.planId],
       );
 
-      const currentPrice = priceRows[0];
-
-      if (currentPrice?.provider !== BillingProvider.STRIPE) {
-        return false;
+      if (!plan) {
+        return 'PLAN_NOT_FOUND';
       }
 
-      /*
-       * Chỉ giữ một giá active trong cùng một nhóm:
-       * plan + provider + interval + currency.
-       */
-      await manager.query(
+      const activePrices = await manager.query<ActiveBillingPlanPriceRow[]>(
         `
-          UPDATE billing_plan_prices
-          SET
-            is_active = FALSE,
-            updated_at = CURRENT_TIMESTAMP
+          SELECT
+            id,
+            billing_interval AS "billingInterval",
+            amount
+          FROM billing_plan_prices
           WHERE plan_id = $1
-            AND provider::text = $2
-            AND billing_interval::text = $3
-            AND currency = $4
+            AND currency = $2
             AND is_active = TRUE
         `,
-        [
-          currentPrice.planId,
-          currentPrice.provider,
-          currentPrice.billingInterval,
-          currentPrice.currency,
-        ],
+        [input.planId, PLAN_PRICING_CURRENCY],
       );
 
-      const insertedPrices = await manager.query<Array<{ id: string }>>(
-        `
-          INSERT INTO billing_plan_prices (
-            id,
-            plan_id,
-            billing_interval,
-            currency,
-            amount,
-            provider,
-            provider_price_id,
-            is_active,
-            created_at,
-            updated_at
-          )
-          VALUES (
-            uuid_generate_v4(),
-            $1,
-            $2,
-            $3,
-            $4,
-            $5,
-            NULL,
-            TRUE,
-            CURRENT_TIMESTAMP,
-            CURRENT_TIMESTAMP
-          )
-          RETURNING id
-        `,
-        [
-          currentPrice.planId,
-          currentPrice.billingInterval,
-          currentPrice.currency,
-          String(input.amount),
-          currentPrice.provider,
-        ],
+      const monthly = activePrices.find(
+        (price) => price.billingInterval === BillingInterval.MONTHLY,
+      );
+      const yearly = activePrices.find(
+        (price) => price.billingInterval === BillingInterval.YEARLY,
       );
 
-      if (!insertedPrices[0]) {
-        return false;
+      if (
+        plan.code === 'FREE' ||
+        activePrices.length !== 2 ||
+        monthly?.id !== input.monthlyPriceId ||
+        yearly?.id !== input.yearlyPriceId
+      ) {
+        return 'CONFLICT';
       }
+
+      const yearlyAmount = calculateYearlyAmount(
+        input.monthlyAmount,
+        input.yearlyDiscountBps,
+      );
+
+      if (
+        Number(monthly.amount) === input.monthlyAmount &&
+        Number(yearly.amount) === yearlyAmount &&
+        plan.yearlyDiscountBps === input.yearlyDiscountBps
+      ) {
+        return 'UNCHANGED';
+      }
+
+      const monthlyPriceId = await this.replacePrice(
+        manager,
+        input.planId,
+        monthly,
+        input.monthlyAmount,
+      );
+      const yearlyPriceId = await this.replacePrice(
+        manager,
+        input.planId,
+        yearly,
+        yearlyAmount,
+      );
 
       await manager.query(
         `
           UPDATE billing_plans
-          SET updated_at = CURRENT_TIMESTAMP
+          SET
+            yearly_discount_bps = $2,
+            updated_at = CURRENT_TIMESTAMP
           WHERE id = $1
         `,
-        [currentPrice.planId],
+        [input.planId, input.yearlyDiscountBps],
       );
 
       await insertAdminAction(manager, {
         actor: input.actor,
         action: 'BILLING_PRICE_VERSION_CREATED',
         targetType: 'BILLING_PLAN',
-        targetId: currentPrice.planId,
+        targetId: input.planId,
         changes: {
-          priceId: currentPrice.id,
-          newPriceId: insertedPrices[0].id,
-          billingInterval: currentPrice.billingInterval,
-          currency: currentPrice.currency,
-          amount: { from: Number(currentPrice.amount), to: input.amount },
+          currency: PLAN_PRICING_CURRENCY,
+          monthlyAmount: {
+            from: Number(monthly.amount),
+            to: input.monthlyAmount,
+          },
+          yearlyDiscountBps: {
+            from: plan.yearlyDiscountBps,
+            to: input.yearlyDiscountBps,
+          },
+          yearlyAmount: { from: Number(yearly.amount), to: yearlyAmount },
+          monthlyPriceId: { from: monthly.id, to: monthlyPriceId },
+          yearlyPriceId: { from: yearly.id, to: yearlyPriceId },
         },
       });
 
-      return true;
+      return 'UPDATED';
     });
+  }
+
+  private async replacePrice(
+    manager: EntityManager,
+    planId: string,
+    current: ActiveBillingPlanPriceRow,
+    amount: number,
+  ): Promise<string> {
+    if (Number(current.amount) === amount) {
+      return current.id;
+    }
+
+    await manager.query(
+      `
+        UPDATE billing_plan_prices
+        SET
+          is_active = FALSE,
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = $1
+      `,
+      [current.id],
+    );
+
+    const [created] = await manager.query<Array<{ id: string }>>(
+      `
+        INSERT INTO billing_plan_prices (
+          id,
+          plan_id,
+          billing_interval,
+          currency,
+          amount,
+          is_active,
+          created_at,
+          updated_at
+        )
+        VALUES (
+          uuid_generate_v4(),
+          $1,
+          $2,
+          $3,
+          $4,
+          TRUE,
+          CURRENT_TIMESTAMP,
+          CURRENT_TIMESTAMP
+        )
+        RETURNING id
+      `,
+      [planId, current.billingInterval, PLAN_PRICING_CURRENCY, String(amount)],
+    );
+
+    return created.id;
   }
 }

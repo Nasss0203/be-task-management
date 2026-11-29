@@ -57,6 +57,7 @@ describe('BillingPaymentSettlementService', () => {
     interval?: BillingInterval;
     createdAt?: Date;
     priceAmount?: number;
+    priceIsActive?: boolean;
     subscriptionWorkspaceId?: string;
   }) {
     subscription = WorkspaceSubscription.createInitialFree({
@@ -67,7 +68,7 @@ describe('BillingPaymentSettlementService', () => {
     planPrice = BillingPlanPrice.create({
       id: 'price-1',
       planId: 'plan-pro',
-      provider: BillingProvider.STRIPE,
+      isActive: params.priceIsActive,
       billingInterval: params.interval ?? BillingInterval.MONTHLY,
       currency: 'VND',
       amount: params.priceAmount ?? 99000,
@@ -150,11 +151,13 @@ describe('BillingPaymentSettlementService', () => {
   });
 
   it('activates the plan at the order amount when the plan price changed after the order', async () => {
-    setUp({ priceAmount: 129000 });
+    setUp({ priceAmount: 129000, priceIsActive: false });
 
     await expect(settle()).resolves.toBe('PROCESSED');
     expect(order.getStatus()).toBe(PaymentOrderStatus.PAID);
+    expect(order.getAmount()).toBe(99000);
     expect(subscription.getPlanId()).toBe('plan-pro');
+    expect(subscription.getProvider()).toBe(BillingProvider.STRIPE);
   });
 
   it.each([
