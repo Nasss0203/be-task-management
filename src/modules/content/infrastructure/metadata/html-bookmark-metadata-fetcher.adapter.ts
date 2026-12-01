@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import * as cheerio from 'cheerio';
 import { lookup } from 'dns/promises';
-import { isIP } from 'net';
+import { BlockList, isIP } from 'net';
 
 import type {
   BookmarkMetadata,
@@ -10,6 +10,31 @@ import type {
 
 const REQUEST_TIMEOUT = 5000;
 const MAX_REDIRECTS = 3;
+
+const NON_PUBLIC_ADDRESSES = new BlockList();
+for (const [network, prefix] of [
+  ['0.0.0.0', 8],
+  ['10.0.0.0', 8],
+  ['100.64.0.0', 10],
+  ['127.0.0.0', 8],
+  ['169.254.0.0', 16],
+  ['172.16.0.0', 12],
+  ['192.0.0.0', 24],
+  ['192.168.0.0', 16],
+  ['198.18.0.0', 15],
+  ['224.0.0.0', 3],
+] as const) {
+  NON_PUBLIC_ADDRESSES.addSubnet(network, prefix, 'ipv4');
+}
+for (const [network, prefix] of [
+  ['::', 128],
+  ['::1', 128],
+  ['fc00::', 7],
+  ['fe80::', 10],
+  ['ff00::', 8],
+] as const) {
+  NON_PUBLIC_ADDRESSES.addSubnet(network, prefix, 'ipv6');
+}
 
 @Injectable()
 export class HtmlBookmarkMetadataFetcherAdapter implements BookmarkMetadataFetcherPort {
@@ -171,32 +196,9 @@ export class HtmlBookmarkMetadataFetcherAdapter implements BookmarkMetadataFetch
   }
 
   private isPrivateIp(address: string): boolean {
-    if (address === '::1') {
-      return true;
-    }
-
-    if (
-      address.startsWith('fc') ||
-      address.startsWith('fd') ||
-      address.startsWith('fe80:')
-    ) {
-      return true;
-    }
-
-    const parts = address.split('.').map(Number);
-
-    if (parts.length !== 4) {
-      return false;
-    }
-
-    const [a, b] = parts;
-
-    return (
-      a === 10 ||
-      a === 127 ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168)
+    return NON_PUBLIC_ADDRESSES.check(
+      address,
+      isIP(address) === 6 ? 'ipv6' : 'ipv4',
     );
   }
 

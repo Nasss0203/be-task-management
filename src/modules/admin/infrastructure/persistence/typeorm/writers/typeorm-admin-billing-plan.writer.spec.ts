@@ -17,8 +17,26 @@ function buildInput(
       { featureId: 'feature-1', value: true },
       { featureId: 'feature-2', value: 10 },
     ],
+    actor: { userId: 'admin-1', ipAddress: '127.0.0.1', userAgent: 'jest' },
+    changes: { name: { from: 'Plus', to: 'Pro' } },
     ...overrides,
   };
+}
+
+function expectPlanAudit(query: jest.Mock, call: number) {
+  expect(query).toHaveBeenNthCalledWith(
+    call,
+    expect.stringContaining('INSERT INTO admin_actions'),
+    [
+      'admin-1',
+      'BILLING_PLAN_UPDATED',
+      'BILLING_PLAN',
+      PLAN_ID,
+      JSON.stringify({ name: { from: 'Plus', to: 'Pro' } }),
+      '127.0.0.1',
+      'jest',
+    ],
+  );
 }
 
 function createWriter(updateResult: unknown) {
@@ -38,12 +56,12 @@ function createWriter(updateResult: unknown) {
 }
 
 describe('TypeOrmAdminBillingPlanWriter.updatePlan', () => {
-  it('updates the plan and upserts each feature for the postgres [rows, affectedCount] result', async () => {
+  it('updates the plan, upserts each feature and records the change for the postgres [rows, affectedCount] result', async () => {
     const { writer, query } = createWriter([[{ id: PLAN_ID }], 1]);
 
     await expect(writer.updatePlan(buildInput())).resolves.toBe(true);
 
-    expect(query).toHaveBeenCalledTimes(3);
+    expect(query).toHaveBeenCalledTimes(4);
     expect(query).toHaveBeenNthCalledWith(1, expect.any(String), [
       PLAN_ID,
       'Pro',
@@ -61,9 +79,10 @@ describe('TypeOrmAdminBillingPlanWriter.updatePlan', () => {
       'feature-2',
       '10',
     ]);
+    expectPlanAudit(query, 4);
   });
 
-  it('returns false without upserting features when no plan was updated', async () => {
+  it('changes nothing else and records nothing when no plan was updated', async () => {
     const { writer, query } = createWriter([[], 0]);
 
     await expect(writer.updatePlan(buildInput())).resolves.toBe(false);
@@ -76,17 +95,19 @@ describe('TypeOrmAdminBillingPlanWriter.updatePlan', () => {
 
     await expect(writer.updatePlan(buildInput())).resolves.toBe(true);
 
-    expect(query).toHaveBeenCalledTimes(3);
+    expect(query).toHaveBeenCalledTimes(4);
+    expectPlanAudit(query, 4);
   });
 
-  it('returns true with no feature upserts when the feature list is empty', async () => {
+  it('still records the change when the feature list is empty', async () => {
     const { writer, query } = createWriter([[{ id: PLAN_ID }], 1]);
 
     await expect(writer.updatePlan(buildInput({ features: [] }))).resolves.toBe(
       true,
     );
 
-    expect(query).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledTimes(2);
+    expectPlanAudit(query, 2);
   });
 });
 

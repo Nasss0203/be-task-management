@@ -17,6 +17,11 @@ export interface WorkspaceInviteRepository {
     context?: PersistenceContext,
   ): Promise<WorkspaceInvite | null>;
 
+  findByIdForUpdate(
+    id: string,
+    context: PersistenceContext,
+  ): Promise<WorkspaceInvite | null>;
+
   findByWorkspaceAndEmail(
     workspaceId: string,
     email: string,

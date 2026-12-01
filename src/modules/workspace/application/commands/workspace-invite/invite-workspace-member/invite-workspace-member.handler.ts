@@ -31,7 +31,10 @@ import {
   InviteRecipientType,
 } from 'src/modules/workspace/application/dto/workspace-invite/create-workspace-invite.dto';
 import { WorkspaceInviteResponseDto } from 'src/modules/workspace/application/dto/workspace-invite/response/workspace-invite.response.dto';
-import { WorkspaceInvite } from 'src/modules/workspace/domain/aggregates/workspace-invite/workspace-invite.aggregate';
+import {
+  EMAIL_INVITE_LIFETIME_MS,
+  WorkspaceInvite,
+} from 'src/modules/workspace/domain/aggregates/workspace-invite/workspace-invite.aggregate';
 import { WorkspaceInviteStatus } from 'src/modules/workspace/domain/enums/workspace-invite-status.enum';
 import { WorkspaceRole } from 'src/modules/workspace/domain/enums/workspace-role.enum';
 import type { WorkspaceInviteRepository } from 'src/modules/workspace/domain/repositories/workspace-invite.repository';
@@ -92,10 +95,11 @@ export class InviteWorkspaceMemberHandler {
       throw new BadRequestException('recipients is required');
     }
 
-    const [resolvedRecipients, workspace, inviterMember, inviterUser] =
+    const [resolvedRecipients, workspace, members, inviterMember, inviterUser] =
       await Promise.all([
         this.resolveRecipients(dto.recipients),
         this.findWorkspaceForInviter(invitedBy, workspaceId),
+        this.workspaceMemberRepository.findDetailsByWorkspace(workspaceId),
         this.workspaceMemberRepository.findDetailByWorkspaceAndUser(
           workspaceId,
           invitedBy,
@@ -122,15 +126,19 @@ export class InviteWorkspaceMemberHandler {
     }
 
     for (const recipient of resolvedRecipients) {
-      if (recipient.user_id && recipient.user_id === invitedBy) {
+      const userId =
+        recipient.user_id ??
+        members.find((member) => member.hasEmail(recipient.email))?.getUserId();
+
+      if (userId === invitedBy) {
         throw new BadRequestException('You cannot invite yourself');
       }
 
-      if (recipient.user_id) {
+      if (userId) {
         const existingMember =
           await this.workspaceMemberRepository.findByWorkspaceAndUser(
             workspaceId,
-            recipient.user_id,
+            userId,
           );
         if (existingMember?.isMember()) {
           throw new ConflictException(
@@ -263,7 +271,7 @@ export class InviteWorkspaceMemberHandler {
         email: recipient.email.trim().toLowerCase(),
         roleName: dto.role_name,
         invitedBy,
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        expiresAt: new Date(Date.now() + EMAIL_INVITE_LIFETIME_MS),
       }),
       context,
     );

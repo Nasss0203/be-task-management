@@ -74,6 +74,18 @@ export class TypeOrmWorkspaceInviteRepository implements WorkspaceInviteReposito
     return WorkspaceInviteMapper.toDomain(row);
   }
 
+  async findByIdForUpdate(
+    id: string,
+    context: PersistenceContext,
+  ): Promise<WorkspaceInvite | null> {
+    const row = await this.getRepo(context).findOne({
+      where: { id },
+      lock: { mode: 'pessimistic_write' },
+    });
+
+    return row ? WorkspaceInviteMapper.toDomain(row) : null;
+  }
+
   async findByWorkspaceAndEmail(
     workspaceId: string,
     email: string,

@@ -199,6 +199,16 @@ export class AuthService {
       );
     }
 
+    if (!user.isActive) {
+      throw new HttpException(
+        {
+          code: ErrorCode.USER_INACTIVE,
+          message: 'User account is disabled or banned',
+        },
+        HttpStatus.FORBIDDEN,
+      );
+    }
+
     if (
       user.emailVerificationExpires &&
       user.emailVerificationExpires < new Date()

@@ -215,6 +215,10 @@ export class WorkspaceMemberDetail {
     return this.email;
   }
 
+  hasEmail(email: string): boolean {
+    return this.email.trim().toLowerCase() === email.trim().toLowerCase();
+  }
+
   getMembershipType(): WorkspaceMembershipType {
     return this.membershipType;
   }

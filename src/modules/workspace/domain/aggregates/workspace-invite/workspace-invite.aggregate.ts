@@ -3,6 +3,8 @@ import { WorkspaceRole } from '../../enums/workspace-role.enum';
 import { WorkspaceInviteStatus } from '../../enums/workspace-invite-status.enum';
 import { WorkspaceInviteType } from '../../enums/workspace-invite-type.enum';
 
+export const EMAIL_INVITE_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
+
 type CreateWorkspaceInviteParams = {
   id?: string;
   workspaceId: string;
@@ -54,7 +56,7 @@ export class WorkspaceInvite {
     private readonly token: string,
     private status: WorkspaceInviteStatus,
     private acceptedAt: Date | null,
-    private readonly expiresAt: Date,
+    private expiresAt: Date,
     private readonly maxUses: number | null,
     private usedCount: number,
     private readonly createdAt: Date,
@@ -221,6 +223,12 @@ export class WorkspaceInvite {
       this.status = WorkspaceInviteStatus.EXPIRED;
     }
 
+    this.touch();
+  }
+
+  renew(expiresAt: Date): void {
+    this.status = WorkspaceInviteStatus.PENDING;
+    this.expiresAt = expiresAt;
     this.touch();
   }
 
