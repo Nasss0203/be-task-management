@@ -82,6 +82,40 @@ $env:MIGRATION_TEST_DB_NAME = 'taskmanly_marketplace_test'
 npm test -- --runInBand src/database/local-migration.spec.ts
 ```
 
+#### Set up an empty server database
+
+`docker-compose.prod.yml` runs Caddy, the app, PostgreSQL 18 and Redis. Only Caddy
+publishes ports. It needs `.env` next to it, including `IMAGE_URI`, `TOOLS_IMAGE_URI`,
+`API_DOMAIN`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `SHARE_LINK_SECRET` and the
+`SUPER_ADMIN_*` values. PostgreSQL 18 uses the new `postgres18_data` volume. Never
+mount or delete a PostgreSQL 16 volume to set it up.
+
+Run this once, only for a new empty database. Replace `your_db_name` with the same
+value as `DB_NAME`:
+
+```bash
+docker compose -f docker-compose.prod.yml run --rm -e BASELINE_BOOTSTRAP_CONFIRM=EMPTY_DATABASE tools npm run db:init -- --expect-host=postgres --expect-port=5432 --expect-database=your_db_name --apply
+```
+
+Without `--apply`, it only checks the target. `db:init` applies the baseline, checks
+that there are no rows and no migration history, then runs the migrations and seeds.
+Destructive SQL is allowed only for that first migration run. The command refuses a
+database that is not empty. If it stops partway, check the database state first; it
+never resets the database.
+
+For later deploys, back up the database, review the new migrations, then run:
+
+```bash
+docker compose -f docker-compose.prod.yml run --rm tools npm run migration:run
+```
+
+This command blocks destructive SQL found in generated migrations. It does not scan
+recorded handwritten migrations, so review those yourself. Do not run the seeds
+again on each deploy.
+
+`GET /api/v1/health` returns 200 when PostgreSQL and Redis respond, or 503 when either
+one fails or does not respond within 2 seconds.
+
 `migration:audit`, `migration:check`, `baseline:static`, and the older checkpoint
 scripts remain available for CI and historical verification.
 

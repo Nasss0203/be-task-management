@@ -431,24 +431,21 @@ describePostgres('shared plan prices', () => {
         let finish!: () => void;
         const finished = new Promise<void>((resolve) => (finish = resolve));
         jest.isolateModules(() => {
-          jest.doMock('../app.module', () => ({ AppModule: class {} }));
-          jest.doMock('@nestjs/core', () => ({
-            NestFactory: {
-              createApplicationContext: () =>
-                Promise.resolve({
-                  get: () => db,
-                  close: () => {
-                    finish();
-                    return Promise.resolve();
-                  },
-                }),
+          jest.doMock('./data-source', () => ({
+            __esModule: true,
+            default: {
+              initialize: () => Promise.resolve(),
+              transaction: db.transaction.bind(db) as DataSource['transaction'],
+              destroy: () => {
+                finish();
+                return Promise.resolve();
+              },
             },
           }));
           jest.requireActual('./seeds/billing-catalog.seed');
         });
         await finished;
-        jest.dontMock('../app.module');
-        jest.dontMock('@nestjs/core');
+        jest.dontMock('./data-source');
         await new Promise((resolve) => setImmediate(resolve));
         const failed = process.exitCode;
         process.exitCode = undefined;

@@ -22,6 +22,7 @@ import { CalendarSyncModule } from './modules/calendar-sync/calendar-sync.module
 import { CommentsModule } from './modules/comments/comments.module';
 import { ContentModule } from './modules/content/content.module';
 import { DatabaseModule as DatabaseModules } from './modules/database/database.module';
+import { HealthModule } from './modules/health/health.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { MailModule } from './modules/mail/mail.module';
 import { MentionsModule } from './modules/mentions/mentions.module';
@@ -61,6 +62,7 @@ import { WorkspaceExportModule } from './modules/workspace-export/workspace-expo
       }),
     }),
     DatabaseModule,
+    HealthModule,
     IdentityModule,
     WorkspaceModule,
     TeamspaceModule,

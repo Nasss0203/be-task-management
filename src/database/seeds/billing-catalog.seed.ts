@@ -1,13 +1,12 @@
 import { Logger } from '@nestjs/common';
-import { NestFactory } from '@nestjs/core';
 import { randomUUID } from 'crypto';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 
-import { AppModule } from '../../app.module';
 import {
   calculateYearlyAmount,
   PLAN_PRICING_CURRENCY,
 } from '../../modules/billing/domain/plan-pricing';
+import dataSource from '../data-source';
 
 type PlanCode = 'FREE' | 'PLUS' | 'BUSINESS';
 
@@ -375,13 +374,9 @@ function getRequiredId<T extends string>(ids: Map<T, string>, code: T): string {
 async function seedBillingCatalog(): Promise<void> {
   const logger = new Logger('BillingCatalogSeed');
 
-  const app = await NestFactory.createApplicationContext(AppModule, {
-    logger: ['error', 'warn'],
-  });
+  await dataSource.initialize();
 
   try {
-    const dataSource = app.get(DataSource);
-
     await dataSource.transaction(async (manager) => {
       await manager.query(
         'LOCK TABLE "billing_plans", "billing_plan_prices" IN EXCLUSIVE MODE',
@@ -417,7 +412,7 @@ async function seedBillingCatalog(): Promise<void> {
 
     logger.log('Billing catalog seeded successfully.');
   } finally {
-    await app.close();
+    await dataSource.destroy();
   }
 }
 

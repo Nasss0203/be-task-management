@@ -37,6 +37,7 @@
     "migration:show": "npm run typeorm -- migration:show -d src/database/data-source.ts",
     "migration:run:prod": "node dist/database/migration-preflight.js && npm run typeorm:prod -- migration:run -d dist/database/data-source.js --transaction each",
     "migration:revert": "npm run migration:preflight && npm run typeorm -- migration:revert -d src/database/data-source.ts --transaction each",
+    "db:init": "ts-node -r tsconfig-paths/register scripts/init-database.ts",
     "seed:billing": "ts-node -r tsconfig-paths/register src/database/seeds/billing-catalog.seed.ts",
     "seed:super-admin": "ts-node -r tsconfig-paths/register src/database/seeds/super-admin.seed.ts",
     "seed:template-categories": "ts-node -r tsconfig-paths/register src/database/seeds/template-categories.seed.ts"
