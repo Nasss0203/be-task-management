@@ -23,7 +23,28 @@ describe('Workspace application DI', () => {
     };
     const module = await Test.createTestingModule({
       imports: [
-        ConfigModule.forRoot({ isGlobal: true }),
+        ConfigModule.forRoot({
+          isGlobal: true,
+          ignoreEnvFile: true,
+          load: [
+            () => ({
+              AWS_REGION: 'ap-southeast-1',
+              AWS_S3_BUCKET: 'test-bucket',
+              AWS_S3_PUBLIC_BASE_URL: 'https://files.example.test',
+              R2_ENDPOINT: 'https://r2.example.test',
+              R2_ACCESS_KEY_ID: 'test-access-key',
+              R2_SECRET_ACCESS_KEY: 'test-secret-key',
+              R2_BUCKET_NAME: 'test-bucket',
+              GOOGLE_CLIENT_ID: 'test-client-id',
+              GOOGLE_CLIENT_SECRET: 'test-client-secret',
+              GOOGLE_CALLBACK_URL: 'https://api.example.test/auth/google',
+              JWT_ACCESS_TOKEN_SECRET: 'test-jwt-secret',
+              STRIPE_SECRET_KEY: 'sk_test_unit',
+              STRIPE_CHECKOUT_SUCCESS_URL: 'https://app.example.test/success',
+              STRIPE_CHECKOUT_CANCEL_URL: 'https://app.example.test/cancel',
+            }),
+          ],
+        }),
         EventEmitterModule.forRoot(),
         WorkspaceModule,
         TeamspaceModule,

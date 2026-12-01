@@ -2,7 +2,8 @@ FROM node:22-bookworm-slim AS deps
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm ci \
+RUN npm install -g npm@11.19.0 \
+  && npm ci \
   && npm install @css-inline/css-inline-linux-x64-gnu@0.20.0 --no-save
 
 FROM node:22-bookworm-slim AS build
@@ -25,7 +26,8 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 COPY package*.json ./
-RUN npm ci --omit=dev \
+RUN npm install -g npm@11.19.0 \
+  && npm ci --omit=dev \
   && npm install @css-inline/css-inline-linux-x64-gnu@0.20.0 --omit=dev --no-save \
   && npm cache clean --force
 

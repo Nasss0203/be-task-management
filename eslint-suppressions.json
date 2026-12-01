@@ -1,0 +1,1283 @@
+{
+  "src/common/decorator/auth.decorator.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-return": {
+      "count": 1
+    }
+  },
+  "src/common/filter/google-auth-callback-exception.filter.spec.ts": {
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 2
+    }
+  },
+  "src/common/filter/http-exception.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 3
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/common/guard/google-auth-callback.guard.spec.ts": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/common/guard/jwt-auth.guard.ts": {
+    "@typescript-eslint/no-unsafe-return": {
+      "count": 2
+    }
+  },
+  "src/common/guard/system-role.guard.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 2
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 1
+    }
+  },
+  "src/common/helper/unit-work.typeorm.spec.ts": {
+    "@typescript-eslint/require-await": {
+      "count": 4
+    }
+  },
+  "src/common/interceptor/transform.interceptor.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 2
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-return": {
+      "count": 1
+    }
+  },
+  "src/common/strategy/google.strategy.spec.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 9
+    }
+  },
+  "src/common/strategy/google.strategy.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 7
+    },
+    "@typescript-eslint/no-unsafe-call": {
+      "count": 5
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 7
+    },
+    "@typescript-eslint/require-await": {
+      "count": 1
+    }
+  },
+  "src/common/strategy/jwt.strategy.spec.ts": {
+    "@typescript-eslint/unbound-method": {
+      "count": 1
+    }
+  },
+  "src/common/strategy/jwt.strategy.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-call": {
+      "count": 2
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 1
+    }
+  },
+  "src/common/strategy/local.strategy.ts": {
+    "@typescript-eslint/no-unsafe-call": {
+      "count": 1
+    }
+  },
+  "src/config/multer.config.ts": {
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 2
+    }
+  },
+  "src/database/automatic-checkpoint.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 7
+    },
+    "@typescript-eslint/no-unsafe-call": {
+      "count": 13
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 95
+    },
+    "@typescript-eslint/no-unsafe-return": {
+      "count": 5
+    }
+  },
+  "src/database/baseline.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
+  "src/database/migration-integrity.ts": {
+    "prettier/prettier": {
+      "count": 2
+    }
+  },
+  "src/database/migration-safety.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 2
+    },
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 1
+    }
+  },
+  "src/database/migration-workflow.spec.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 9
+    },
+    "@typescript-eslint/no-unsafe-call": {
+      "count": 3
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 18
+    },
+    "@typescript-eslint/no-unsafe-return": {
+      "count": 1
+    },
+    "@typescript-eslint/require-await": {
+      "count": 1
+    },
+    "prettier/prettier": {
+      "count": 15
+    }
+  },
+  "src/log/my.logger.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-call": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    },
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 3
+    }
+  },
+  "src/main.ts": {
+    "@typescript-eslint/no-redundant-type-constituents": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-call": {
+      "count": 1
+    }
+  },
+  "src/modules/admin/application/dto/request/update-template-category.request.dto.ts": {
+    "@typescript-eslint/no-unsafe-return": {
+      "count": 2
+    }
+  },
+  "src/modules/admin/application/queries/get-admin-billing-overview/get-admin-billing-overview.handler.ts": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/modules/admin/application/queries/get-admin-dashboard-overview/get-admin-dashboard-overview.handler.ts": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/modules/admin/application/queries/get-admin-marketplace-sales-overview/get-admin-marketplace-sales-overview.handler.ts": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/modules/admin/presentation/http/template-category/create-template-category.request.ts": {
+    "@typescript-eslint/no-unsafe-return": {
+      "count": 1
+    }
+  },
+  "src/modules/ai_assistant/application/commands/confirm-ai-modification-plan/confirm-ai-modification-plan.handler.spec.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    },
+    "prettier/prettier": {
+      "count": 11
+    }
+  },
+  "src/modules/ai_assistant/application/commands/create-conversation/create-conversation.handler.spec.ts": {
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 1
+    },
+    "@typescript-eslint/require-await": {
+      "count": 2
+    }
+  },
+  "src/modules/ai_assistant/application/dto/request/list-ai-generations.request.dto.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/ai_assistant/application/dto/request/resolve-ai-page.request.dto.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/ai_assistant/application/dto/response/ai-generation.response.dto.spec.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/ai_assistant/application/dto/response/ai-generation.response.dto.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/ai_assistant/application/queries/ai-history-cursor.spec.ts": {
+    "prettier/prettier": {
+      "count": 2
+    }
+  },
+  "src/modules/ai_assistant/application/queries/list-conversation-generations/list-conversation-generations.handler.spec.ts": {
+    "prettier/prettier": {
+      "count": 16
+    }
+  },
+  "src/modules/ai_assistant/application/queries/list-conversation-generations/list-conversation-generations.handler.ts": {
+    "prettier/prettier": {
+      "count": 11
+    }
+  },
+  "src/modules/ai_assistant/application/queries/list-conversation-messages/list-conversation-messages.handler.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/ai_assistant/application/queries/list-conversations/list-conversations-title.spec.ts": {
+    "@typescript-eslint/require-await": {
+      "count": 1
+    },
+    "prettier/prettier": {
+      "count": 20
+    }
+  },
+  "src/modules/ai_assistant/application/queries/list-conversations/list-conversations.handler.ts": {
+    "prettier/prettier": {
+      "count": 4
+    }
+  },
+  "src/modules/ai_assistant/application/resolution/page-intent-extraction.service.spec.ts": {
+    "prettier/prettier": {
+      "count": 7
+    }
+  },
+  "src/modules/ai_assistant/application/resolution/page-intent-extraction.service.ts": {
+    "prettier/prettier": {
+      "count": 2
+    }
+  },
+  "src/modules/ai_assistant/application/resolution/page-reference-resolver.service.spec.ts": {
+    "@typescript-eslint/require-await": {
+      "count": 5
+    },
+    "prettier/prettier": {
+      "count": 45
+    }
+  },
+  "src/modules/ai_assistant/application/resolution/page-reference-resolver.service.ts": {
+    "prettier/prettier": {
+      "count": 3
+    }
+  },
+  "src/modules/ai_assistant/application/services/ai-ask.service.spec.ts": {
+    "prettier/prettier": {
+      "count": 3
+    }
+  },
+  "src/modules/ai_assistant/application/services/ai-conversation-access.service.spec.ts": {
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 2
+    },
+    "@typescript-eslint/require-await": {
+      "count": 2
+    },
+    "prettier/prettier": {
+      "count": 3
+    }
+  },
+  "src/modules/ai_assistant/application/services/ai-conversation-title.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/ai_assistant/application/services/ai-follow-up.spec.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 1
+    }
+  },
+  "src/modules/ai_assistant/application/services/ai-modification-plan-executor.service.spec.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 13
+    }
+  },
+  "src/modules/ai_assistant/application/services/ai-modification-plan-validator.service.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 1
+    },
+    "no-fallthrough": {
+      "count": 7
+    }
+  },
+  "src/modules/ai_assistant/application/services/ai-modification-planner.service.spec.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 15
+    },
+    "@typescript-eslint/no-unsafe-call": {
+      "count": 24
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 37
+    },
+    "@typescript-eslint/no-unsafe-return": {
+      "count": 5
+    },
+    "@typescript-eslint/require-await": {
+      "count": 6
+    },
+    "@typescript-eslint/unbound-method": {
+      "count": 16
+    }
+  },
+  "src/modules/ai_assistant/application/services/ai-page-context-fingerprint.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/ai_assistant/application/services/ai-page-context-transaction-lock.port.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/ai_assistant/application/services/ai-page-instruction-planner.service.spec.ts": {
+    "prettier/prettier": {
+      "count": 130
+    }
+  },
+  "src/modules/ai_assistant/application/services/ai-page-instruction-planner.service.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/ai_assistant/application/services/page-composition-draft-validator.service.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 4
+    },
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 33
+    }
+  },
+  "src/modules/ai_assistant/application/services/page-composition-executor.service.spec.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 22
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 52
+    }
+  },
+  "src/modules/ai_assistant/application/services/page-composition-executor.service.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/ai_assistant/infrastructure/persistence/typeorm/repositories/ai-repositories.spec.ts": {
+    "@typescript-eslint/no-unsafe-return": {
+      "count": 1
+    },
+    "@typescript-eslint/require-await": {
+      "count": 1
+    },
+    "@typescript-eslint/unbound-method": {
+      "count": 2
+    }
+  },
+  "src/modules/ai_assistant/infrastructure/resolution/page-exact-resolution.reader.spec.ts": {
+    "prettier/prettier": {
+      "count": 9
+    }
+  },
+  "src/modules/ai_assistant/infrastructure/runtime/fast-api-ai-runtime.adapter.spec.ts": {
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 2
+    }
+  },
+  "src/modules/ai_assistant/infrastructure/runtime/fast-api-ai-runtime.adapter.ts": {
+    "prettier/prettier": {
+      "count": 15
+    }
+  },
+  "src/modules/ai_assistant/infrastructure/runtime/fast-api-intent.adapter.spec.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/ai_assistant/infrastructure/runtime/fast-api-page-intent.spec.ts": {
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 1
+    },
+    "prettier/prettier": {
+      "count": 8
+    }
+  },
+  "src/modules/attachment/presentation/http/controllers/attachment.controller.spec.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 1
+    }
+  },
+  "src/modules/billing/application/queries/plan/list-billing-plans/list-billing-plans.handler.ts": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/modules/billing/billing-payment.integration.spec.ts": {
+    "@typescript-eslint/no-unsafe-call": {
+      "count": 7
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 9
+    },
+    "@typescript-eslint/no-unsafe-return": {
+      "count": 4
+    },
+    "@typescript-eslint/require-await": {
+      "count": 20
+    },
+    "@typescript-eslint/unbound-method": {
+      "count": 1
+    }
+  },
+  "src/modules/billing/domain/repositories/billing-plan.repository.ts": {
+    "@typescript-eslint/no-unsafe-declaration-merging": {
+      "count": 2
+    }
+  },
+  "src/modules/billing/infrastructure/persistence/typeorm/repositories/typeorm-payment-order.repository.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 1
+    }
+  },
+  "src/modules/content/application/commands/page-access-request/approve-page-access-request/approve-page-access-request.handler.ts": {
+    "prettier/prettier": {
+      "count": 9
+    }
+  },
+  "src/modules/content/application/commands/page-access-request/create-page-access-request/create-page-access-request.handler.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 1
+    }
+  },
+  "src/modules/content/application/commands/page-edit-request/create-page-edit-request/create-page-edit-request.handler.ts": {
+    "prettier/prettier": {
+      "count": 4
+    }
+  },
+  "src/modules/content/application/commands/page-favorite/add-page-favorite/add-page-favorite.handler.ts": {
+    "prettier/prettier": {
+      "count": 4
+    }
+  },
+  "src/modules/content/application/commands/page-publication/publish-page-to-site/publish-page-to-site.handler.ts": {
+    "prettier/prettier": {
+      "count": 6
+    }
+  },
+  "src/modules/content/application/commands/page-publication/publish-site/publish-site.handler.ts": {
+    "prettier/prettier": {
+      "count": 6
+    }
+  },
+  "src/modules/content/application/queries/page/search-pages/search-pages.handler.spec.ts": {
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 1
+    }
+  },
+  "src/modules/content/infrastructure/metadata/html-bookmark-metadata-fetcher.adapter.ts": {
+    "@typescript-eslint/no-unsafe-call": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 1
+    }
+  },
+  "src/modules/content/infrastructure/persistence/typeorm/repositories/typeorm-page-access-request.repository.ts": {
+    "@typescript-eslint/unbound-method": {
+      "count": 3
+    }
+  },
+  "src/modules/content/infrastructure/persistence/typeorm/repositories/typeorm-page-favorite.repository.ts": {
+    "@typescript-eslint/unbound-method": {
+      "count": 1
+    }
+  },
+  "src/modules/database/application/commands/move-database-row/row-position.spec.ts": {
+    "prettier/prettier": {
+      "count": 3
+    }
+  },
+  "src/modules/database/application/commands/move-database-row/row-position.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/database/application/commands/set-view-filters/set-view-filters.handler.spec.ts": {
+    "prettier/prettier": {
+      "count": 15
+    }
+  },
+  "src/modules/database/application/commands/set-view-filters/set-view-filters.handler.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/database/application/commands/set-view-group/set-view-group.handler.spec.ts": {
+    "prettier/prettier": {
+      "count": 6
+    }
+  },
+  "src/modules/database/application/commands/set-view-sorts/set-view-sorts.handler.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/database/application/dto/database-view-detail.dto.ts": {
+    "@typescript-eslint/unbound-method": {
+      "count": 1
+    }
+  },
+  "src/modules/database/application/queries/get-database-rows/get-database-rows.handler.ts": {
+    "@typescript-eslint/unbound-method": {
+      "count": 1
+    }
+  },
+  "src/modules/database/application/queries/get-database-views/get-database-views.handler.ts": {
+    "@typescript-eslint/unbound-method": {
+      "count": 1
+    }
+  },
+  "src/modules/database/domain/aggregates/view/database-view.aggregate.spec.ts": {
+    "prettier/prettier": {
+      "count": 2
+    }
+  },
+  "src/modules/identity/application/auth-use-cases.spec.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    },
+    "@typescript-eslint/require-await": {
+      "count": 1
+    }
+  },
+  "src/modules/identity/application/services/account.service.spec.ts": {
+    "prettier/prettier": {
+      "count": 3
+    }
+  },
+  "src/modules/identity/infrastructure/persistence/typeorm/repositories/typeorm-user-auth-identity.repository.spec.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 3
+    },
+    "@typescript-eslint/unbound-method": {
+      "count": 1
+    }
+  },
+  "src/modules/identity/presentation/http/controllers/auth.controller.spec.ts": {
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 1
+    }
+  },
+  "src/modules/mail/mail.module.ts": {
+    "prettier/prettier": {
+      "count": 3
+    }
+  },
+  "src/modules/marketplace/application/commands/publish-template-to-marketplace/publish-template-to-marketplace.handler.spec.ts": {
+    "@typescript-eslint/no-unsafe-call": {
+      "count": 6
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 12
+    },
+    "@typescript-eslint/no-unsafe-return": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unused-vars": {
+      "count": 2
+    }
+  },
+  "src/modules/marketplace/application/commands/publish-template-to-marketplace/publish-template-to-marketplace.handler.ts": {
+    "prettier/prettier": {
+      "count": 2
+    }
+  },
+  "src/modules/marketplace/application/commands/template-listing/create-template-listing/create-template-listing.handler.spec.ts": {
+    "@typescript-eslint/no-unsafe-call": {
+      "count": 5
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 6
+    },
+    "@typescript-eslint/no-unsafe-return": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    },
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/marketplace/application/commands/template-listing/create-template-listing/create-template-listing.handler.ts": {
+    "prettier/prettier": {
+      "count": 3
+    }
+  },
+  "src/modules/marketplace/application/commands/template-listing/publish-template-listing/publish-template-listing.handler.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/marketplace/application/commands/template-listing/unpublish-template-listing/unpublish-template-listing.handler.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/marketplace/application/commands/template-listing/update-template-listing-pricing/update-template-listing-pricing.handler.spec.ts": {
+    "@typescript-eslint/no-unsafe-call": {
+      "count": 6
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 7
+    },
+    "@typescript-eslint/no-unsafe-return": {
+      "count": 1
+    },
+    "prettier/prettier": {
+      "count": 4
+    }
+  },
+  "src/modules/marketplace/application/commands/template-listing/update-template-listing-pricing/update-template-listing-pricing.handler.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/marketplace/application/commands/template-purchase/process-stripe-webhook/process-marketplace-stripe-webhook.handler.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 5
+    },
+    "prettier/prettier": {
+      "count": 4
+    }
+  },
+  "src/modules/marketplace/application/commands/template-purchase/resolve-template-purchase-reconciliation/resolve-template-purchase-reconciliation.handler.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/marketplace/application/queries/marketplace-commission/get-marketplace-commission-rate/get-marketplace-commission-rate.handler.ts": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/modules/marketplace/application/queries/template-category/list-active-template-categories/list-active-template-categories.handler.ts": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/modules/marketplace/application/queries/template-category/list-template-categories/list-template-categories.handler.ts": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/modules/marketplace/application/queries/template-entitlement/get-my-claimed-templates/get-my-claimed-templates.handler.ts": {
+    "@typescript-eslint/unbound-method": {
+      "count": 1
+    }
+  },
+  "src/modules/marketplace/application/queries/template-listing/get-template-listing/get-template-listing.handler.ts": {
+    "prettier/prettier": {
+      "count": 2
+    }
+  },
+  "src/modules/marketplace/application/queries/template-preview/get-public-template-detail/get-public-template-detail.handler.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/marketplace/application/queries/template-preview/get-public-template-preview/get-public-template-preview.handler.spec.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 5
+    },
+    "@typescript-eslint/no-unsafe-call": {
+      "count": 20
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 23
+    }
+  },
+  "src/modules/marketplace/application/queries/template-preview/preview-template-demo/preview-template-demo.handler.spec.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 3
+    },
+    "@typescript-eslint/no-unsafe-return": {
+      "count": 1
+    }
+  },
+  "src/modules/marketplace/application/queries/template-preview/same-version-limited-demo.spec.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 7
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 3
+    },
+    "@typescript-eslint/no-unsafe-return": {
+      "count": 1
+    }
+  },
+  "src/modules/marketplace/application/queries/template-purchase/get-my-template-purchases/get-my-template-purchases.handler.ts": {
+    "@typescript-eslint/unbound-method": {
+      "count": 1
+    }
+  },
+  "src/modules/marketplace/application/services/template-purchase-upgrade.spec.ts": {
+    "@typescript-eslint/require-await": {
+      "count": 9
+    },
+    "prettier/prettier": {
+      "count": 12
+    }
+  },
+  "src/modules/marketplace/domain/aggregates/template-listing/template-listing.aggregate.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/marketplace/domain/value-objects/template-tags.spec.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/marketplace/infrastructure/persistence/typeorm/repositories/typeorm-marketplace-webhook-event.repository.ts": {
+    "prettier/prettier": {
+      "count": 2
+    }
+  },
+  "src/modules/marketplace/infrastructure/persistence/typeorm/repositories/typeorm-template-marketplace-release.repository.ts": {
+    "@typescript-eslint/unbound-method": {
+      "count": 1
+    }
+  },
+  "src/modules/marketplace/infrastructure/persistence/typeorm/repositories/typeorm-template-purchase.repository.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/marketplace/presentation/http/controllers/public-template-category.controller.spec.ts": {
+    "@typescript-eslint/unbound-method": {
+      "count": 1
+    },
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/marketplace/presentation/http/requests/create-template-listing.request.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/marketplace/presentation/http/requests/list-public-templates.request.ts": {
+    "@typescript-eslint/no-unsafe-return": {
+      "count": 3
+    }
+  },
+  "src/modules/marketplace/presentation/http/requests/update-template-listing-pricing.request.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/notifications/infrastructure/persistence/typeorm/repositories/typeorm-notification.repository.ts": {
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 1
+    }
+  },
+  "src/modules/payment/infrastructure/providers/payment-providers.spec.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 3
+    }
+  },
+  "src/modules/permission/infrastructure/persistence/typeorm/adapters/teamspace-permission-reader.adapter.ts": {
+    "prettier/prettier": {
+      "count": 2
+    }
+  },
+  "src/modules/stripe-webhook/stripe-webhook-router.service.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
+  "src/modules/teamspace/application/commands/teamspace/accept-teamspace-invitation/accept-teamspace-invitation.handler.ts": {
+    "prettier/prettier": {
+      "count": 26
+    }
+  },
+  "src/modules/teamspace/application/commands/teamspace/add-teamspace-member/add-teamspace-member.handler.spec.ts": {
+    "@typescript-eslint/no-unsafe-call": {
+      "count": 8
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 16
+    },
+    "@typescript-eslint/no-unsafe-return": {
+      "count": 1
+    }
+  },
+  "src/modules/teamspace/application/commands/teamspace/archive-teamspace/archive-teamspace.handler.spec.ts": {
+    "@typescript-eslint/no-unsafe-call": {
+      "count": 2
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 6
+    }
+  },
+  "src/modules/teamspace/application/commands/teamspace/create-teamspace-invite-link/create-teamspace-invite-link.handler.ts": {
+    "prettier/prettier": {
+      "count": 34
+    }
+  },
+  "src/modules/teamspace/application/commands/teamspace/create-teamspace/create-teamspace.handler.ts": {
+    "prettier/prettier": {
+      "count": 65
+    }
+  },
+  "src/modules/teamspace/application/commands/teamspace/decline-teamspace-invitation/decline-teamspace-invitation.handler.ts": {
+    "prettier/prettier": {
+      "count": 19
+    }
+  },
+  "src/modules/teamspace/application/commands/teamspace/invite-teamspace-member/invite-teamspace-member.handler.ts": {
+    "prettier/prettier": {
+      "count": 31
+    }
+  },
+  "src/modules/teamspace/application/commands/teamspace/join-teamspace-by-link/join-teamspace-by-link.handler.ts": {
+    "prettier/prettier": {
+      "count": 24
+    }
+  },
+  "src/modules/teamspace/application/commands/teamspace/join-teamspace/join-teamspace.handler.ts": {
+    "prettier/prettier": {
+      "count": 17
+    }
+  },
+  "src/modules/teamspace/application/commands/teamspace/leave-teamspace/leave-teamspace.handler.ts": {
+    "prettier/prettier": {
+      "count": 10
+    }
+  },
+  "src/modules/teamspace/application/commands/teamspace/resend-teamspace-invitation/resend-teamspace-invitation.handler.ts": {
+    "prettier/prettier": {
+      "count": 37
+    }
+  },
+  "src/modules/teamspace/application/commands/teamspace/revoke-teamspace-invitation/revoke-teamspace-invitation.handler.ts": {
+    "prettier/prettier": {
+      "count": 18
+    }
+  },
+  "src/modules/teamspace/application/commands/teamspace/revoke-teamspace-invite-link/revoke-teamspace-invite-link.handler.ts": {
+    "prettier/prettier": {
+      "count": 21
+    }
+  },
+  "src/modules/teamspace/application/commands/teamspace/update-teamspace-join-settings/update-teamspace-join-settings.handler.ts": {
+    "prettier/prettier": {
+      "count": 20
+    }
+  },
+  "src/modules/teamspace/application/commands/teamspace/update-teamspace-member-role/update-teamspace-member-role.handler.spec.ts": {
+    "@typescript-eslint/no-unsafe-call": {
+      "count": 6
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 12
+    },
+    "@typescript-eslint/no-unsafe-return": {
+      "count": 1
+    }
+  },
+  "src/modules/teamspace/application/dto/teamspace/response/discover-teamspaces.response.dto.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/teamspace/application/dto/teamspace/response/teamspace-invitation-management.response.dto.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/teamspace/application/dto/teamspace/response/teamspace-invitation.response.dto.ts": {
+    "prettier/prettier": {
+      "count": 2
+    }
+  },
+  "src/modules/teamspace/application/dto/teamspace/response/teamspace-invite-link.response.dto.ts": {
+    "prettier/prettier": {
+      "count": 3
+    }
+  },
+  "src/modules/teamspace/application/queries/teamspace/discover-teamspaces/discover-teamspaces.handler.ts": {
+    "prettier/prettier": {
+      "count": 8
+    }
+  },
+  "src/modules/teamspace/application/queries/teamspace/get-my-teamspace-invitations/get-my-teamspace-invitations.handler.ts": {
+    "@typescript-eslint/unbound-method": {
+      "count": 1
+    },
+    "prettier/prettier": {
+      "count": 2
+    }
+  },
+  "src/modules/teamspace/application/queries/teamspace/get-teamspaces/get-teamspaces.handler.ts": {
+    "prettier/prettier": {
+      "count": 2
+    }
+  },
+  "src/modules/teamspace/application/queries/teamspace/list-teamspace-invitations/list-teamspace-invitations.handler.ts": {
+    "prettier/prettier": {
+      "count": 10
+    }
+  },
+  "src/modules/teamspace/application/queries/teamspace/list-teamspace-invite-links/list-teamspace-invite-links.handler.ts": {
+    "@typescript-eslint/unbound-method": {
+      "count": 1
+    },
+    "prettier/prettier": {
+      "count": 8
+    }
+  },
+  "src/modules/teamspace/application/services/teamspace-invitation-unique-conflict.ts": {
+    "prettier/prettier": {
+      "count": 3
+    }
+  },
+  "src/modules/teamspace/domain/aggregates/teamspace/teamspace.aggregate.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/teamspace/domain/entities/teamspace-invitation.entity.ts": {
+    "prettier/prettier": {
+      "count": 11
+    }
+  },
+  "src/modules/teamspace/domain/entities/teamspace-invite-link.entity.ts": {
+    "prettier/prettier": {
+      "count": 20
+    }
+  },
+  "src/modules/teamspace/domain/repositories/teamspace-invitation.repository.ts": {
+    "prettier/prettier": {
+      "count": 4
+    }
+  },
+  "src/modules/teamspace/domain/repositories/teamspace-invite-link.repository.ts": {
+    "prettier/prettier": {
+      "count": 5
+    }
+  },
+  "src/modules/teamspace/domain/repositories/teamspace.repository.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/teamspace/infrastructure/persistence/typeorm/adapters/teamspace-role.handler.postgres.spec.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 4
+    },
+    "@typescript-eslint/no-unsafe-call": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 2
+    },
+    "@typescript-eslint/no-unsafe-return": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/modules/teamspace/infrastructure/persistence/typeorm/adapters/typeorm-teamspace-membership-lock.adapter.postgres.spec.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 2
+    }
+  },
+  "src/modules/teamspace/infrastructure/persistence/typeorm/adapters/typeorm-teamspace-membership-lock.adapter.ts": {
+    "prettier/prettier": {
+      "count": 3
+    }
+  },
+  "src/modules/teamspace/infrastructure/persistence/typeorm/entities/teamspace-invitation.orm-entity.ts": {
+    "prettier/prettier": {
+      "count": 13
+    }
+  },
+  "src/modules/teamspace/infrastructure/persistence/typeorm/entities/teamspace-invite-link.orm-entity.ts": {
+    "prettier/prettier": {
+      "count": 6
+    }
+  },
+  "src/modules/teamspace/infrastructure/persistence/typeorm/repositories/typeorm-teamspace-invitation.repository.ts": {
+    "@typescript-eslint/unbound-method": {
+      "count": 1
+    },
+    "prettier/prettier": {
+      "count": 17
+    }
+  },
+  "src/modules/teamspace/infrastructure/persistence/typeorm/repositories/typeorm-teamspace-invite-link.repository.ts": {
+    "@typescript-eslint/unbound-method": {
+      "count": 1
+    },
+    "prettier/prettier": {
+      "count": 9
+    }
+  },
+  "src/modules/teamspace/infrastructure/persistence/typeorm/repositories/typeorm-teamspace.repository.ts": {
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 2
+    },
+    "prettier/prettier": {
+      "count": 10
+    }
+  },
+  "src/modules/template/application/commands/generate-template-version-thumbnail/generate-template-version-thumbnail.handler.ts": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    },
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "src/modules/template/application/commands/page-template/use-template/use-template.handler.spec.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 1
+    },
+    "prettier/prettier": {
+      "count": 8
+    }
+  },
+  "src/modules/template/application/commands/template-version/create-template-version/create-template-version.handler.spec.ts": {
+    "@typescript-eslint/no-unsafe-call": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-return": {
+      "count": 2
+    },
+    "@typescript-eslint/require-await": {
+      "count": 2
+    }
+  },
+  "src/modules/template/application/commands/template-version/publish-template-version/publish-template-version.handler.spec.ts": {
+    "@typescript-eslint/no-unsafe-call": {
+      "count": 2
+    },
+    "@typescript-eslint/no-unsafe-return": {
+      "count": 3
+    },
+    "@typescript-eslint/require-await": {
+      "count": 1
+    },
+    "prettier/prettier": {
+      "count": 5
+    }
+  },
+  "src/modules/template/application/queries/internal-template-render/get-internal-template-render/get-internal-template-render.handler.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/template/application/queries/page-template/list-public-templates/list-public-templates.handler.spec.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 1
+    },
+    "@typescript-eslint/require-await": {
+      "count": 2
+    },
+    "prettier/prettier": {
+      "count": 11
+    }
+  },
+  "src/modules/template/application/queries/template-preview/get-public-template-detail/get-public-template-detail.handler.spec.ts": {
+    "@typescript-eslint/require-await": {
+      "count": 1
+    }
+  },
+  "src/modules/template/application/queries/template-preview/get-template-preview/get-template-preview.handler.spec.ts": {
+    "@typescript-eslint/no-unsafe-call": {
+      "count": 74
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 97
+    },
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    },
+    "@typescript-eslint/require-await": {
+      "count": 6
+    }
+  },
+  "src/modules/template/application/queries/template-version/get-template-version/get-template-version.handler.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/template/application/services/template-version-content-snapshot.service.spec.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 1
+    }
+  },
+  "src/modules/template/domain/aggregates/template-listing/template-listing.aggregate.spec.ts": {
+    "prettier/prettier": {
+      "count": 12
+    }
+  },
+  "src/modules/template/domain/repositories/page-template-database-snapshot.repository.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/template/infrastructure/persistence/typeorm/repositories/typeorm-page-template.repository.spec.ts": {
+    "@typescript-eslint/require-await": {
+      "count": 1
+    }
+  },
+  "src/modules/template/infrastructure/persistence/typeorm/repositories/typeorm-page-template.repository.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-call": {
+      "count": 7
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 7
+    },
+    "prettier/prettier": {
+      "count": 2
+    }
+  },
+  "src/modules/template/infrastructure/persistence/typeorm/repositories/typeorm-template-listing.repository.spec.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 2
+    },
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/modules/template/presentation/http/controllers/my-claimed-templates.controller.spec.ts": {
+    "@typescript-eslint/require-await": {
+      "count": 1
+    }
+  },
+  "src/modules/template/template.types.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/modules/workspace/application/commands/workspace-invite/resend-workspace-invite/resend-workspace-invite.handler.ts": {
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 1
+    }
+  },
+  "src/modules/workspace/application/commands/workspace-member/delete-workspace-member/delete-workspace-member.handler.spec.ts": {
+    "prettier/prettier": {
+      "count": 30
+    }
+  },
+  "src/modules/workspace/infrastructure/persistence/typeorm/adapters/typeorm-teamspace-ownership.guard.postgres.spec.ts": {
+    "prettier/prettier": {
+      "count": 13
+    }
+  },
+  "src/modules/workspace/infrastructure/persistence/typeorm/adapters/typeorm-teamspace-ownership.guard.spec.ts": {
+    "@typescript-eslint/require-await": {
+      "count": 1
+    },
+    "prettier/prettier": {
+      "count": 2
+    }
+  },
+  "src/shared/infrastructure/outbox/outbox-delivery.orm-entity.ts": {
+    "prettier/prettier": {
+      "count": 5
+    }
+  },
+  "src/shared/infrastructure/outbox/outbox.module.ts": {
+    "prettier/prettier": {
+      "count": 2
+    }
+  },
+  "src/shared/infrastructure/outbox/teamspace-invitation-delivery.port.ts": {
+    "prettier/prettier": {
+      "count": 1
+    }
+  },
+  "src/shared/infrastructure/outbox/teamspace-invitation-delivery.processor.ts": {
+    "prettier/prettier": {
+      "count": 48
+    }
+  },
+  "src/shared/infrastructure/outbox/typeorm-teamspace-invitation-delivery-outbox.ts": {
+    "prettier/prettier": {
+      "count": 20
+    }
+  },
+  "src/utils/index.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 2
+    },
+    "@typescript-eslint/no-unsafe-call": {
+      "count": 2
+    },
+    "@typescript-eslint/no-unsafe-return": {
+      "count": 1
+    }
+  }
+}
