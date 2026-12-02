@@ -4,3 +4,5 @@ src/database/baselines/** text eol=lf
 # The manifest driver is registered by `npm install` (prepare script).
 src/database/migration-review-manifest.json merge=migration-manifest
 src/database/entities.ts merge=union
+deploy/** text eol=lf
+Caddyfile text eol=lf

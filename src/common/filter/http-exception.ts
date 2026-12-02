@@ -59,11 +59,13 @@ export class HttpExceptionFilter implements ExceptionFilter {
       code = ErrorCode.INTERNAL_ERROR;
     }
 
-    const path = httpAdapter.getRequestUrl(ctx.getRequest());
+    const request = ctx.getRequest<{ route?: { path?: string } }>();
+    const path = httpAdapter.getRequestUrl(request);
 
     if (httpStatus >= 500) {
+      const route = request.route?.path ?? 'unmatched route';
       this.logger.error(
-        `${httpAdapter.getRequestMethod(ctx.getRequest())} ${path} failed with ${httpStatus}`,
+        `${httpAdapter.getRequestMethod(request)} ${route} failed with ${httpStatus}`,
         exception instanceof Error ? exception.stack : String(exception),
       );
     }

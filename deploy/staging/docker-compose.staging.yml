@@ -1,0 +1,28 @@
+services:
+  app:
+    env_file: !override
+      - path: app.env
+        format: raw
+    logging: !override
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:?Set AWS_REGION}
+        awslogs-group: ${LOG_GROUP:?Set LOG_GROUP}
+        awslogs-stream: app
+        mode: non-blocking
+        max-buffer-size: 4m
+
+  tools:
+    env_file: !override
+      - path: app.env
+        format: raw
+
+  caddy:
+    logging: !override
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:?Set AWS_REGION}
+        awslogs-group: ${LOG_GROUP:?Set LOG_GROUP}
+        awslogs-stream: caddy
+        mode: non-blocking
+        max-buffer-size: 4m

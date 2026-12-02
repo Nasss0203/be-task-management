@@ -4,6 +4,7 @@ import {
   ConflictException,
   ForbiddenException,
   HttpException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { ActivityAction } from 'src/modules/activity/domain/entities/activity.entity';
@@ -274,13 +275,20 @@ describe('Workspace invite handlers', () => {
       );
     });
 
-    it('keeps the invite when the email cannot be sent', async () => {
+    it('keeps the invite and does not log the address when the email cannot be sent', async () => {
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
       const t = setup();
       t.mail.sendInviteMember.mockRejectedValue(new Error('offline'));
 
       await expect(
         t.invite.execute(command([byEmail(GUEST_EMAIL)])),
       ).resolves.toHaveLength(1);
+      await new Promise(setImmediate);
+
+      expect(warn).toHaveBeenCalledWith(
+        'Workspace invite email failed: offline',
+      );
+      warn.mockRestore();
     });
 
     it.each([

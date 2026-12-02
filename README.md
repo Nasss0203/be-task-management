@@ -116,6 +116,35 @@ again on each deploy.
 `GET /api/v1/health` returns 200 when PostgreSQL and Redis respond, or 503 when either
 one fails or does not respond within 2 seconds.
 
+#### Staging deploy
+
+`deploy/staging/` deploys one commit to the staging EC2 instance:
+
+- On a push to `develop-v2` that passes CI, `push-images` pushes `back-task:<sha>`
+  and `back-task:tools-<sha>` when the repository variable `STAGING_PUSH_ENABLED`
+  is `true`. `deploy-staging` runs only when `STAGING_DEPLOY_ENABLED` is also `true`
+  and the commit is still the latest on `develop-v2`.
+- GitHub signs in to AWS through OIDC and runs the SSM document
+  `TaskmanlyStagingDeploy`, which accepts only a full commit SHA.
+- `staging.sh` takes a lock, reads settings from Parameter Store
+  (`/taskmanly/staging/*`, names in `required-env.txt`), counts pending migrations
+  without writing, backs up to S3, runs migrations once, starts the app and waits
+  for its health check.
+- Without migrations, an unhealthy release rolls back and the deploy still fails.
+  After a migration it never rolls back or restores the database. A failed
+  migration leaves the app stopped and blocks later deploys until someone checks
+  the database and runs `staging.sh allow-retry`.
+- `staging.sh restore-check` restores the latest backup from S3 into a temporary
+  PostgreSQL 18 container and compares every table's row count and the schema.
+
+Run the script tests with fake `docker` and `aws` commands on Linux:
+
+```bash
+bash deploy/staging/tests/run.sh
+```
+
+The AWS setup steps are in the project worklog (`worklog/tai-lieu/aws/`).
+
 `migration:audit`, `migration:check`, `baseline:static`, and the older checkpoint
 scripts remain available for CI and historical verification.
 

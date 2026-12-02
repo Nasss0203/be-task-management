@@ -288,9 +288,7 @@ export class InviteWorkspaceMemberHandler {
       const message =
         error instanceof Error ? error.message : 'Unknown mail transport error';
 
-      this.logger.warn(
-        `Workspace invite email failed for ${input.to}: ${message}`,
-      );
+      this.logger.warn(`Workspace invite email failed: ${message}`);
     });
   }
 

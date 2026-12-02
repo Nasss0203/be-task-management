@@ -1,0 +1,21 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "UseAppFiles",
+      "Effect": "Allow",
+      "Action": [
+        "s3:AbortMultipartUpload",
+        "s3:DeleteObject",
+        "s3:GetObject",
+        "s3:PutObject"
+      ],
+      "Resource": [
+        "arn:aws:s3:::FILES_BUCKET/public/*",
+        "arn:aws:s3:::FILES_BUCKET/private/*",
+        "arn:aws:s3:::FILES_BUCKET/creators/*",
+        "arn:aws:s3:::FILES_BUCKET/templates/*"
+      ]
+    }
+  ]
+}

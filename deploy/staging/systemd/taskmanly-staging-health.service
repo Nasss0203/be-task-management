@@ -1,0 +1,9 @@
+[Unit]
+Description=Report the Taskmanly staging health
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/taskmanly-staging/current/staging.sh health
+TimeoutStartSec=50s

@@ -1,0 +1,10 @@
+[Unit]
+Description=Report the Taskmanly staging health
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

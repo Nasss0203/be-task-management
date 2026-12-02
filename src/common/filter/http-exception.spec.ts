@@ -1,13 +1,25 @@
 import {
   ArgumentsHost,
+  Controller,
+  Get,
   HttpException,
   HttpStatus,
   Logger,
 } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
 
 import { ErrorCode } from '../constants/error-code.constant';
 import { HttpExceptionFilter } from './http-exception';
+
+@Controller('share')
+class FailingController {
+  @Get(':token')
+  fail() {
+    throw new Error('failed');
+  }
+}
 
 describe('HttpExceptionFilter', () => {
   const reply = jest.fn();
@@ -21,7 +33,7 @@ describe('HttpExceptionFilter', () => {
   const host = {
     switchToHttp: () => ({
       getResponse: () => ({ headersSent: false }),
-      getRequest: () => ({}),
+      getRequest: () => ({ route: { path: '/api/v1/test' } }),
     }),
   } as unknown as ArgumentsHost;
 
@@ -50,6 +62,48 @@ describe('HttpExceptionFilter', () => {
       message: 'Internal Server Error',
     });
     expect(JSON.stringify(body)).not.toContain('database is down');
+  });
+
+  it('logs the route instead of tokens in the URL', async () => {
+    const module = await Test.createTestingModule({
+      controllers: [FailingController],
+    }).compile();
+    const app = module.createNestApplication();
+    app.useLogger(false);
+    app.setGlobalPrefix('api');
+    app.useGlobalFilters(new HttpExceptionFilter(app.get(HttpAdapterHost)));
+    await app.init();
+
+    try {
+      const url = '/api/share/secret-token?code=secret-code';
+      const response = await request(app.getHttpServer()).get(url);
+
+      expect(response.status).toBe(500);
+      expect(response.body).toMatchObject({ path: url });
+      expect(logError).toHaveBeenCalledWith(
+        'GET /api/share/:token failed with 500',
+        expect.any(String),
+      );
+      expect(JSON.stringify(logError.mock.calls)).not.toMatch(
+        /secret-token|secret-code/,
+      );
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('does not log the URL when no route matched', () => {
+    filter.catch(new Error('failed'), {
+      switchToHttp: () => ({
+        getResponse: () => ({ headersSent: false }),
+        getRequest: () => ({}),
+      }),
+    } as unknown as ArgumentsHost);
+
+    expect(logError).toHaveBeenCalledWith(
+      'POST unmatched route failed with 500',
+      expect.any(String),
+    );
   });
 
   it('does not log client errors', () => {

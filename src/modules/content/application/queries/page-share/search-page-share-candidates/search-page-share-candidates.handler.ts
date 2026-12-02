@@ -66,14 +66,6 @@ export class SearchPageShareCandidatesHandler {
       10,
     );
 
-    console.log(
-      candidates.map((candidate) => ({
-        id: candidate.id,
-        username: candidate.username,
-        email: candidate.email,
-      })),
-    );
-
     return candidates.map((candidate) => ({
       id: candidate.id,
       username: candidate.username,
