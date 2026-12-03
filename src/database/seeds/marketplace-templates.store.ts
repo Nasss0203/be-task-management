@@ -19,6 +19,7 @@ import { MARKETPLACE_TYPES } from '../../modules/marketplace/marketplace.types';
 import { TEMPLATE_TYPES } from '../../modules/template/template.types';
 import type { CreatePageTemplateHandler } from '../../modules/template/application/commands/page-template/create-page-template/create-page-template.handler';
 import { PublishTemplateVersionCommand } from '../../modules/template/application/commands/template-version/publish-template-version/publish-template-version.command';
+import { TemplateThumbnailProcessor } from '../../modules/template/infrastructure/queue/template-thumbnail.processor';
 import type { PublishTemplateVersionHandler } from '../../modules/template/application/commands/template-version/publish-template-version/publish-template-version.handler';
 import { TemplateVersionStatus } from '../../modules/template/domain/enums/template-version-status.enum';
 import { PageTemplateVersionOrmEntity } from '../../modules/template/infrastructure/persistence/typeorm/entities/page-template-version.orm-entity';
@@ -31,6 +32,7 @@ export async function createMarketplaceTemplateSeedContext() {
   });
   const resolve = <T>(token: Parameters<typeof app.get>[0]) =>
     app.get<T>(token as never, { strict: false });
+  await app.get(TemplateThumbnailProcessor, { strict: false }).worker.close();
   const dataSource = app.get(DataSource);
 
   const store: MarketplaceTemplateSeedStore = {
