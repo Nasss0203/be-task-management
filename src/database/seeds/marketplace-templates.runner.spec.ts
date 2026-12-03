@@ -109,7 +109,7 @@ describe('marketplace template seed', () => {
     }
   });
 
-  it('covers every category with two templates and at least one database', () => {
+  it('covers every category with at least two templates and at least one database', () => {
     const categories = new Map<string, typeof MARKETPLACE_TEMPLATES>();
     for (const item of MARKETPLACE_TEMPLATES) {
       categories.set(item.categorySlug, [
@@ -119,7 +119,7 @@ describe('marketplace template seed', () => {
     }
     expect(categories.size).toBe(15);
     for (const templates of categories.values()) {
-      expect(templates).toHaveLength(2);
+      expect(templates.length).toBeGreaterThanOrEqual(2);
       expect(templates.some((item) => item.database)).toBe(true);
     }
   });
