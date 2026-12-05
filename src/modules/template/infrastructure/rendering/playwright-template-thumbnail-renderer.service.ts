@@ -10,6 +10,8 @@ import {
 
 const THUMBNAIL_WIDTH = 1440;
 const THUMBNAIL_HEIGHT = 900;
+const RENDER_READY_SELECTOR = '[data-template-render="ready"]';
+const RENDER_READY_TIMEOUT_MS = 15_000;
 
 @Injectable()
 export class PlaywrightTemplateThumbnailRendererService implements TemplateThumbnailRenderer {
@@ -70,6 +72,16 @@ export class PlaywrightTemplateThumbnailRendererService implements TemplateThumb
       if (!response || !response.ok()) {
         throw new Error(
           `Template render page failed with status ${response?.status() ?? 'unknown'}`,
+        );
+      }
+
+      try {
+        await page
+          .locator(RENDER_READY_SELECTOR)
+          .waitFor({ state: 'attached', timeout: RENDER_READY_TIMEOUT_MS });
+      } catch {
+        throw new Error(
+          'Template render page did not finish rendering the template',
         );
       }
 
