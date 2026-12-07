@@ -26,7 +26,7 @@ export class ApplyGenerationHandler {
       throw new NotFoundException('AI generation not found');
     }
 
-    generation.apply(new Date(), command.appliedResult);
+    generation.apply();
     const saved = await this.generationRepository.save(generation, context);
     return AiGenerationResponseDto.fromDomain(saved);
   }

@@ -8,13 +8,11 @@ export type FollowUpVerb =
   | 'UNTICK'
   | 'UNDO'
   | 'MORE'
-  | 'ADD_ROWS'
   | 'DISCARD';
 
 export interface FollowUp {
   verb: FollowUpVerb;
   newText?: string;
-  count?: number;
 }
 
 const PRONOUN =
@@ -45,10 +43,6 @@ const PATTERNS: [FollowUpVerb, RegExp][] = [
     /^(?:(?:doi|tra|lam|quay|de) lai nhu cu|hoan tac|undo|quay lai|revert)$/u,
   ],
   [
-    'ADD_ROWS',
-    /^(?:tao them|them|bo sung|dien them|dien|ghi them)(?: (\d+|hai|ba|bon|nam|mot vai|vai|mot so|mot it))?(?: (?:dong|hang|du lieu|data|muc|ban ghi))+(?: (?:mau|nua|moi))?(?: (?:vao|cho|trong|o))*(?: (?:cai|cac))? bang(?: (?:nay|do|vua tao|moi tao|tren))?(?: (?:nua|di|nhe|voi|giup (?:toi|minh)))*$/u,
-  ],
-  [
     'MORE',
     /^(?:them|add)(?: (?:\d+|mot vai|vai|mot it|mot so|some))?(?: (?:viec|cai|to-do|todo|dong|muc|items?|tasks?))? (?:nua|more|khac)(?: di)?$/u,
   ],
@@ -57,8 +51,6 @@ const PATTERNS: [FollowUpVerb, RegExp][] = [
     /^(?:thoi|thoi khoi|khong can nua|khong can|huy|huy ban nhap|bo ban nhap|cancel|never mind)$/u,
   ],
 ];
-
-const COUNT_WORDS: Record<string, number> = { hai: 2, ba: 3, bon: 4, nam: 5 };
 
 const NEW_TEXT = /\s(?:thành|thanh|sang|to)\s+(.+)$/iu;
 
@@ -69,12 +61,7 @@ export function detectFollowUp(instruction: string): FollowUp | null {
       .replace(/[.!?]+$/u, ''),
   );
   for (const [verb, pattern] of PATTERNS) {
-    const match = pattern.exec(folded);
-    if (!match) continue;
-    if (verb === 'ADD_ROWS') {
-      const count = Number(match[1]) || COUNT_WORDS[match[1] ?? ''];
-      return count ? { verb, count } : { verb };
-    }
+    if (!pattern.test(folded)) continue;
     if (verb !== 'EDIT') return { verb };
     const newText = NEW_TEXT.exec(
       instruction.trim().replace(/[.!]+$/u, ''),
@@ -118,20 +105,16 @@ export type FollowUpResolution =
       instruction: string;
       understood: string;
       replaces?: string;
-      pageId?: string;
     }
   | { kind: 'DISCARD'; generationId: string; message: string }
   | { kind: 'ASK'; message: string };
 
 const ASK_WHICH =
   'Mình chưa biết "nó" là block nào. Hãy ghi rõ tên block, ví dụ: xoá to-do Gọi khách.';
-export const DRAFT_NOT_APPLIED =
-  'Bản nháp trước chưa được áp dụng. Hãy bấm Apply trước, hoặc ghi rõ việc cần làm.';
 const APPLY_TOLERANCE_MS = 60_000;
 
-export const quote = (text: string): string => `"${text.replace(/"/gu, '')}"`;
-export const listed = (texts: string[]): string =>
-  texts.map(quote).join(' và ');
+const quote = (text: string): string => `"${text.replace(/"/gu, '')}"`;
+const listed = (texts: string[]): string => texts.map(quote).join(' và ');
 
 function targets(
   turn: PreviousTurn,
@@ -217,7 +200,11 @@ export function resolveFollowUp(
           replaces: turn.generationId,
         };
     }
-    return { kind: 'ASK', message: DRAFT_NOT_APPLIED };
+    return {
+      kind: 'ASK',
+      message:
+        'Bản nháp trước chưa được áp dụng. Hãy bấm Apply trước, hoặc ghi rõ việc cần làm.',
+    };
   }
 
   if (followUp.verb === 'DISCARD') return { kind: 'ASK', message: ASK_WHICH };
