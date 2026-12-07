@@ -7,10 +7,11 @@ export function buildAttachmentStorageKey(input: {
   pageBlockId?: string;
   fileName: string;
 }): string {
-  const ext = extname(input.fileName).toLowerCase();
+  const originalExt = extname(input.fileName);
+  const ext = originalExt.toLowerCase();
 
   const safeName = input.fileName
-    .replace(ext, '')
+    .slice(0, input.fileName.length - originalExt.length)
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-zA-Z0-9._-]/g, '-')

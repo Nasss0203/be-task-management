@@ -16,6 +16,17 @@ describe('buildAttachmentStorageKey', () => {
     );
   });
 
+  it.each([
+    ['Báo cáo Q4.PDF', 'bao-cao-q4.pdf'],
+    ['report.pdf.backup.pdf', 'report.pdf.backup.pdf'],
+    ['README', 'readme'],
+  ])('keeps a single lower-case extension for %s', (fileName, expected) => {
+    const key = buildAttachmentStorageKey({ workspaceId: 'ws-1', fileName });
+
+    expect(key).toMatch(new RegExp(`^workspaces/ws-1/files/${UUID}-`));
+    expect(key.slice(key.length - expected.length - 1)).toBe(`-${expected}`);
+  });
+
   it('stores page block files under the block', () => {
     expect(
       buildAttachmentStorageKey({
