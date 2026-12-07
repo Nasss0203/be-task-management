@@ -354,6 +354,7 @@ export class AiAskService {
     const followUp = await this.followUps?.resolve(
       input.instruction,
       conversation,
+      input.shareToken,
     );
     if (followUp?.kind === 'ASK' || followUp?.kind === 'DISCARD') {
       if (followUp.kind === 'DISCARD')
@@ -372,7 +373,11 @@ export class AiAskService {
         capability: null,
       };
     }
-    if (followUp?.kind === 'SENTENCE' && conversation?.getPageId()) {
+    const followUpPageId =
+      followUp?.kind === 'SENTENCE'
+        ? (followUp.pageId ?? conversation?.getPageId())
+        : null;
+    if (followUp?.kind === 'SENTENCE' && followUpPageId) {
       if (followUp.replaces)
         await this.followUps?.discard(
           input.userId,
@@ -382,12 +387,12 @@ export class AiAskService {
       input = {
         ...input,
         instruction: followUp.instruction,
-        currentPageId: conversation.getPageId(),
+        currentPageId: followUpPageId,
       };
       payload = {
         ...payload,
         instruction: followUp.instruction,
-        currentPageId: conversation.getPageId(),
+        currentPageId: followUpPageId,
       };
     }
 

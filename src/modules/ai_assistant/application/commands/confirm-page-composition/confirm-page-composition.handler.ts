@@ -209,7 +209,9 @@ export class ConfirmPageCompositionHandler {
        * nên APPLIED và toàn bộ resource vừa tạo commit/rollback cùng nhau.
        */
       const appliedGeneration = await this.applyGenerationHandler.execute(
-        new ApplyGenerationCommand(command.userId, command.generationId),
+        new ApplyGenerationCommand(command.userId, command.generationId, {
+          createdPageId: execution.pageId,
+        }),
         context,
       );
 

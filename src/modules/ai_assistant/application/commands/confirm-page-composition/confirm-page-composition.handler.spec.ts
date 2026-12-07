@@ -862,6 +862,7 @@ describe('ConfirmPageCompositionHandler', () => {
 
     expect(applyCommand.userId).toBe('user-1');
     expect(applyCommand.generationId).toBe('generation-1');
+    expect(applyCommand.appliedResult).toEqual({ createdPageId: 'page-1' });
 
     expect(applyContext).toBe(fixture.context);
 
