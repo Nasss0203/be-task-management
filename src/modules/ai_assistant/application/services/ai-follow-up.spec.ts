@@ -74,6 +74,28 @@ describe('detecting a sentence about the previous turn', () => {
   ])('%s is a sentence of its own', (sentence) => {
     expect(detectFollowUp(sentence)).toBeNull();
   });
+
+  it.each([
+    ['tạo thêm dữ liệu cho bảng đi', undefined],
+    ['tạo thêm data vào trong bảng đi', undefined],
+    ['thêm 3 dòng vào bảng', 3],
+    ['Thêm ba dòng vào bảng nhé', 3],
+    ['bổ sung dữ liệu mẫu cho bảng', undefined],
+    ['điền thêm 2 hàng vào bảng vừa tạo', 2],
+  ])('%s → ADD_ROWS (%s)', (sentence, count) => {
+    expect(detectFollowUp(sentence)).toEqual(
+      count ? { verb: 'ADD_ROWS', count } : { verb: 'ADD_ROWS' },
+    );
+  });
+
+  it.each([
+    'thêm 3 dòng vào bảng Công việc',
+    'thêm 2 dòng vào bảng ở trang Họp tuần',
+    'thêm 3 dòng nữa',
+    'tạo bảng Công việc',
+  ])('%s is not about the created table', (sentence) => {
+    expect(detectFollowUp(sentence)?.verb).not.toBe('ADD_ROWS');
+  });
 });
 
 describe('resolving it from the latest turn', () => {

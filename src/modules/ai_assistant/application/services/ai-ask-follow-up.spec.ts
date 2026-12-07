@@ -75,6 +75,27 @@ describe('Ask with a sentence about the previous turn', () => {
     );
   });
 
+  it('plans the sentence on the Page the previous turn created', async () => {
+    const f = fixture({
+      kind: 'SENTENCE',
+      instruction: 'thêm dòng vào bảng "Kênh" ở trang "Ngành Marketing"',
+      understood: 'Kênh',
+      pageId: 'page-new',
+    });
+    await f.service.ask({ ...f.input, shareToken: 'share' });
+    expect(f.followUps.resolve).toHaveBeenCalledWith(
+      'xoá nó đi',
+      expect.anything(),
+      'share',
+    );
+    expect(f.classify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instruction: 'thêm dòng vào bảng "Kênh" ở trang "Ngành Marketing"',
+        currentPageId: 'page-new',
+      }),
+    );
+  });
+
   it('drops a pending draft and says so', async () => {
     const f = fixture({
       kind: 'DISCARD',

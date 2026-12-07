@@ -27,6 +27,18 @@ describe('AiGeneration', () => {
     );
   });
 
+  it('keeps what applying produced next to the output', () => {
+    const generation = createGeneration();
+    generation.complete({ outputData: { title: 'Ngành Marketing' } });
+
+    generation.apply(new Date(), { createdPageId: 'page-1' });
+
+    expect(generation.getOutputData()).toEqual({
+      title: 'Ngành Marketing',
+      createdPageId: 'page-1',
+    });
+  });
+
   it('transitions PROCESSING to FAILED', () => {
     const generation = createGeneration();
     generation.fail('RUNTIME_ERROR', 'Runtime failed');

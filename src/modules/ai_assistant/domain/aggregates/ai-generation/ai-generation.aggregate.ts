@@ -210,11 +210,18 @@ export class AiGeneration {
     this.updatedAt = new Date();
   }
 
-  apply(appliedAt = new Date()): void {
+  apply(appliedAt = new Date(), appliedResult?: Record<string, unknown>): void {
     this.assertTransition(AiGenerationStatus.APPLIED, [
       AiGenerationStatus.COMPLETED,
     ]);
 
+    if (
+      appliedResult &&
+      this.outputData !== null &&
+      typeof this.outputData === 'object' &&
+      !Array.isArray(this.outputData)
+    )
+      this.outputData = { ...this.outputData, ...appliedResult };
     this.status = AiGenerationStatus.APPLIED;
     this.appliedAt = appliedAt;
     this.updatedAt = appliedAt;
