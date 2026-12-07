@@ -225,6 +225,7 @@ check "does not touch the app" not_called "stop\|start\|migrate\|dump"
 
 for change in \
   "JWT_ACCESS_TOKEN_SECRET=REMOVE" \
+  "TEMPLATE_RENDER_INTERNAL_KEY=REMOVE" \
   "JWT_ACCESS_TOKEN_SECRET= " \
   "EXTRA=firstNEWLINEsecond" \
   "lower=value" \
