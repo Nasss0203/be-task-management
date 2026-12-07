@@ -2,6 +2,7 @@ import {
   BadGatewayException,
   Inject,
   Injectable,
+  Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { MAIL_TYPES } from '../../mail.types';
@@ -18,10 +19,17 @@ export type SendEmailTemplateInput = {
 
 type MailTransportError = {
   code?: string;
+  command?: string;
+  responseCode?: number;
+  message?: string;
 };
+
+const MAX_LOGGED_ERROR_MESSAGE_LENGTH = 300;
 
 @Injectable()
 export class MailService {
+  private readonly logger = new Logger(MailService.name);
+
   constructor(
     @Inject(MAIL_TYPES.providers.MailSender)
     private readonly mailSender: MailSender,
@@ -58,7 +66,16 @@ export class MailService {
         context,
       });
     } catch (error) {
-      const code = (error as MailTransportError)?.code;
+      const transportError = (error ?? {}) as MailTransportError;
+      const code = transportError.code;
+      const message = String(transportError.message ?? '')
+        .split(to)
+        .join('<recipient>')
+        .slice(0, MAX_LOGGED_ERROR_MESSAGE_LENGTH);
+
+      this.logger.warn(
+        `Mail send failed: template=${template} code=${code ?? 'none'} command=${transportError.command ?? 'none'} responseCode=${transportError.responseCode ?? 'none'} message=${message}`,
+      );
 
       if (code === 'EAUTH') {
         throw new BadGatewayException({
