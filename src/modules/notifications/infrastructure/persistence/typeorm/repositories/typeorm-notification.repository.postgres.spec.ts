@@ -59,20 +59,26 @@ describePostgres('TypeOrmNotificationRepository with real PostgreSQL', () => {
   async function seed(
     receiverId: string,
     createdAt: string,
-    options: { read?: boolean; archived?: boolean } = {},
+    options: {
+      read?: boolean;
+      archived?: boolean;
+      workspaceId?: string;
+      type?: NotificationType;
+    } = {},
   ): Promise<string> {
     const id = randomUUID();
     await db.query(
       `INSERT INTO pg_temp.notifications
-        (id, receiver_id, type, title, created_at, read_at, archived_at)
-       VALUES ($1, $2, $3, 'Title', $4, $5, $6)`,
+        (id, receiver_id, type, title, created_at, read_at, archived_at, workspace_id)
+       VALUES ($1, $2, $3, 'Title', $4, $5, $6, $7)`,
       [
         id,
         receiverId,
-        NotificationType.SYSTEM_ANNOUNCEMENT,
+        options.type ?? NotificationType.SYSTEM_ANNOUNCEMENT,
         createdAt,
         options.read ? createdAt : null,
         options.archived ? createdAt : null,
+        options.workspaceId ?? null,
       ],
     );
     return id;
@@ -182,6 +188,38 @@ describePostgres('TypeOrmNotificationRepository with real PostgreSQL', () => {
     await expect(repository.markAllAsRead(alice)).resolves.toBe(2);
     await expect(repository.countUnread(alice)).resolves.toBe(0);
     await expect(repository.countUnread(bob)).resolves.toBe(1);
+  });
+
+  it('scopes list, unread count and read-all to one workspace, keeping invites and unscoped rows', async () => {
+    const workspaceA = randomUUID();
+    const workspaceB = randomUUID();
+    const inA = await seed(alice, '2026-10-24 10:00:01', {
+      workspaceId: workspaceA,
+    });
+    const inB = await seed(alice, '2026-10-24 10:00:02', {
+      workspaceId: workspaceB,
+    });
+    const inviteToB = await seed(alice, '2026-10-24 10:00:03', {
+      workspaceId: workspaceB,
+      type: NotificationType.WORKSPACE_INVITE,
+    });
+    const unscoped = await seed(alice, '2026-10-24 10:00:04');
+
+    const page = await repository.findMyNotifications({
+      receiverId: alice,
+      workspaceId: workspaceA,
+    });
+    expect(page.map((row) => row.id)).toEqual([unscoped, inviteToB, inA]);
+    await expect(repository.countUnread(alice, workspaceA)).resolves.toBe(3);
+    await expect(repository.countUnread(alice)).resolves.toBe(4);
+
+    await expect(repository.markAllAsRead(alice, workspaceA)).resolves.toBe(3);
+    await expect(repository.countUnread(alice, workspaceB)).resolves.toBe(1);
+    const remaining = await repository.findMyNotifications({
+      receiverId: alice,
+      unreadOnly: true,
+    });
+    expect(remaining.map((row) => row.id)).toEqual([inB]);
   });
 
   it('inserts a delivery notification once and ignores the retry', async () => {

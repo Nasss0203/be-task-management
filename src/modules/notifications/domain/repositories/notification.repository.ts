@@ -75,6 +75,7 @@ export interface NotificationRepository {
 
   countUnread(
     receiverId: string,
+    workspaceId?: string,
     context?: PersistenceContext,
   ): Promise<number>;
 
@@ -95,6 +96,7 @@ export interface NotificationRepository {
 
   markAllAsRead(
     receiverId: string,
+    workspaceId?: string,
     context?: PersistenceContext,
   ): Promise<number>;
 

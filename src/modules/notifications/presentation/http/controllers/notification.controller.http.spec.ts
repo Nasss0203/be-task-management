@@ -154,9 +154,50 @@ describe('NotificationsController (HTTP)', () => {
       .expect(200);
 
     expect(response.body).toEqual({ updated: 3 });
-    expect(updateNotifications.markAllAsRead).toHaveBeenCalledWith(USER_ID);
+    expect(updateNotifications.markAllAsRead).toHaveBeenCalledWith(
+      USER_ID,
+      undefined,
+    );
     expect(updateNotifications.markAsRead).not.toHaveBeenCalled();
   });
+
+  it('counts unread notifications of the given workspace', async () => {
+    getUnreadCount.execute.mockResolvedValue({ count: 2 });
+
+    await request(app.getHttpServer())
+      .get(`/notifications/unread-count?workspaceId=${WORKSPACE_ID}`)
+      .expect(200);
+
+    expect(getUnreadCount.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: USER_ID, workspaceId: WORKSPACE_ID }),
+    );
+  });
+
+  it('marks all as read only in the given workspace', async () => {
+    updateNotifications.markAllAsRead.mockResolvedValue(1);
+
+    await request(app.getHttpServer())
+      .patch(`/notifications/read-all?workspaceId=${WORKSPACE_ID}`)
+      .expect(200);
+
+    expect(updateNotifications.markAllAsRead).toHaveBeenCalledWith(
+      USER_ID,
+      WORKSPACE_ID,
+    );
+  });
+
+  it.each([
+    ['get', '/notifications/unread-count?workspaceId=not-a-uuid'],
+    ['patch', '/notifications/read-all?workspaceId=not-a-uuid'],
+  ] as const)(
+    'rejects a non-UUID workspaceId on %s %s',
+    async (method, url) => {
+      await request(app.getHttpServer())[method](url).expect(400);
+
+      expect(getUnreadCount.execute).not.toHaveBeenCalled();
+      expect(updateNotifications.markAllAsRead).not.toHaveBeenCalled();
+    },
+  );
 
   it('marks one notification as read scoped to the caller', async () => {
     updateNotifications.markAsRead.mockResolvedValue(1);

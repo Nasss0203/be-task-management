@@ -1,7 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PersistenceContext } from 'src/shared/infrastructure/persistence/persistence-context';
-import { EntityManager, In, IsNull, Repository } from 'typeorm';
+import {
+  EntityManager,
+  In,
+  IsNull,
+  Repository,
+  UpdateQueryBuilder,
+  WhereExpressionBuilder,
+} from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import {
   NotificationModel,
@@ -18,6 +25,24 @@ import {
 } from '../../../../domain/repositories/notification.repository';
 import { Notification } from '../entities/notification.orm-entity';
 import { NotificationMapper } from '../mappers/notification.mapper';
+
+function applyWorkspaceScope<T extends WhereExpressionBuilder>(
+  qb: T,
+  columnPrefix: string,
+  workspaceId?: string,
+): T {
+  if (!workspaceId) return qb;
+
+  qb.andWhere(
+    `(${columnPrefix}workspace_id = :workspaceId OR ${columnPrefix}workspace_id IS NULL OR ${columnPrefix}type = :workspaceInviteType)`,
+    {
+      workspaceId,
+      workspaceInviteType: NotificationType.WORKSPACE_INVITE,
+    },
+  );
+
+  return qb;
+}
 
 @Injectable()
 export class TypeOrmNotificationRepository implements NotificationRepository {
@@ -133,11 +158,7 @@ export class TypeOrmNotificationRepository implements NotificationRepository {
       });
     }
 
-    if (input.workspaceId) {
-      qb.andWhere('notification.workspaceId = :workspaceId', {
-        workspaceId: input.workspaceId,
-      });
-    }
+    applyWorkspaceScope(qb, 'notification.', input.workspaceId);
 
     if (input.cursorId) {
       // Compare against the stored µs timestamp; a JS Date cursor is truncated to ms and can skip rows.
@@ -170,17 +191,16 @@ export class TypeOrmNotificationRepository implements NotificationRepository {
 
   async countUnread(
     receiverId: string,
+    workspaceId?: string,
     context?: PersistenceContext,
   ): Promise<number> {
-    const repo = this.getRepo(context);
+    const qb = this.getRepo(context)
+      .createQueryBuilder('notification')
+      .where('notification.receiverId = :receiverId', { receiverId })
+      .andWhere('notification.readAt IS NULL')
+      .andWhere('notification.archivedAt IS NULL');
 
-    return repo.count({
-      where: {
-        receiverId,
-        readAt: IsNull(),
-        archivedAt: IsNull(),
-      },
-    });
+    return applyWorkspaceScope(qb, 'notification.', workspaceId).getCount();
   }
 
   async updateInviteNotificationStatus(
@@ -285,11 +305,12 @@ export class TypeOrmNotificationRepository implements NotificationRepository {
 
   async markAllAsRead(
     receiverId: string,
+    workspaceId?: string,
     context?: PersistenceContext,
   ): Promise<number> {
     const repo = this.getRepo(context);
 
-    const result = await repo
+    const qb: UpdateQueryBuilder<Notification> = repo
       .createQueryBuilder()
       .update(Notification)
       .set({
@@ -297,8 +318,9 @@ export class TypeOrmNotificationRepository implements NotificationRepository {
       })
       .where('receiver_id = :receiverId', { receiverId })
       .andWhere('read_at IS NULL')
-      .andWhere('archived_at IS NULL')
-      .execute();
+      .andWhere('archived_at IS NULL');
+
+    const result = await applyWorkspaceScope(qb, '', workspaceId).execute();
 
     return result.affected ?? 0;
   }

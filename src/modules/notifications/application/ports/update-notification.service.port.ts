@@ -13,7 +13,11 @@ export interface UpdateNotificationService {
     context?: PersistenceContext,
   ): Promise<number>;
 
-  markAllAsRead(userId: string, context?: PersistenceContext): Promise<number>;
+  markAllAsRead(
+    userId: string,
+    workspaceId?: string,
+    context?: PersistenceContext,
+  ): Promise<number>;
 
   markAsRead(
     notificationId: string,

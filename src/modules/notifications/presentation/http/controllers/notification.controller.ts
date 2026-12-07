@@ -49,15 +49,28 @@ export class NotificationsController {
 
   @Get('unread-count')
   @ResponseMessage('Count unread notifications successfully')
-  async countUnread(@Auth() auth: IAuth) {
-    return this.getUnreadCountHandler.execute(new GetUnreadCountQuery(auth.id));
+  async countUnread(
+    @Auth() auth: IAuth,
+    @Query('workspaceId', new ParseUUIDPipe({ optional: true }))
+    workspaceId?: string,
+  ) {
+    return this.getUnreadCountHandler.execute(
+      new GetUnreadCountQuery(auth.id, workspaceId),
+    );
   }
 
   @Patch('read-all')
   @WriteRateLimit()
   @ResponseMessage('Mark all notifications as read successfully')
-  async markAllAsRead(@Auth() auth: IAuth) {
-    const updated = await this.updateNotificationService.markAllAsRead(auth.id);
+  async markAllAsRead(
+    @Auth() auth: IAuth,
+    @Query('workspaceId', new ParseUUIDPipe({ optional: true }))
+    workspaceId?: string,
+  ) {
+    const updated = await this.updateNotificationService.markAllAsRead(
+      auth.id,
+      workspaceId,
+    );
 
     return { updated };
   }

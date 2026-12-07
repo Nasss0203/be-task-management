@@ -35,13 +35,18 @@ export class UpdateNotificationServiceImpl implements UpdateNotificationService 
 
   async markAllAsRead(
     userId: string,
+    workspaceId?: string,
     context?: PersistenceContext,
   ): Promise<number> {
     if (!userId) {
       throw new BadRequestException('userId is required');
     }
 
-    return this.notificationRepository.markAllAsRead(userId, context);
+    return this.notificationRepository.markAllAsRead(
+      userId,
+      workspaceId,
+      context,
+    );
   }
 
   async markAsRead(

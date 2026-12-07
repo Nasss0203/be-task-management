@@ -15,7 +15,10 @@ export class GetUnreadCountHandler {
       throw new BadRequestException('userId is required');
     }
 
-    const count = await this.notificationRepository.countUnread(query.userId);
+    const count = await this.notificationRepository.countUnread(
+      query.userId,
+      query.workspaceId,
+    );
     return { count };
   }
 }
