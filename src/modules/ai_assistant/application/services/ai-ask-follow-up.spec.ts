@@ -73,6 +73,10 @@ describe('Ask with a sentence about the previous turn', () => {
         currentPageId: 'page-1',
       }),
     );
+    const [plan] = f.planner.generate.mock.calls[0] as [
+      { selectedPageId?: string },
+    ];
+    expect(plan.selectedPageId).toBeUndefined();
   });
 
   it('plans the sentence on the Page the previous turn created', async () => {
@@ -92,6 +96,12 @@ describe('Ask with a sentence about the previous turn', () => {
       expect.objectContaining({
         instruction: 'thêm dòng vào bảng "Kênh" ở trang "Ngành Marketing"',
         currentPageId: 'page-new',
+      }),
+    );
+    expect(f.planner.generate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        currentPageId: 'page-new',
+        selectedPageId: 'page-new',
       }),
     );
   });

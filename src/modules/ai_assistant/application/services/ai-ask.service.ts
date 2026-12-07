@@ -388,6 +388,7 @@ export class AiAskService {
         ...input,
         instruction: followUp.instruction,
         currentPageId: followUpPageId,
+        ...(followUp.pageId ? { selectedPageId: followUp.pageId } : {}),
       };
       payload = {
         ...payload,
