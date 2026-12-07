@@ -54,5 +54,5 @@ export function workspaceExportFileKey(
   workspaceId: string,
   exportId: string,
 ): string {
-  return `exports/${workspaceId}/${exportId}.zip`;
+  return `private/exports/${workspaceId}/${exportId}.zip`;
 }

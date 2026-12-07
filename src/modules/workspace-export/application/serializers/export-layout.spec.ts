@@ -70,7 +70,7 @@ describe('planAttachments', () => {
   const file = (
     id: string,
     size: number,
-    provider = AttachmentProvider.R2,
+    provider = AttachmentProvider.S3,
   ) => ({
     id,
     fileName: `${id}.bin`,
@@ -85,6 +85,7 @@ describe('planAttachments', () => {
         file('a', 90 * MB),
         file('b', 101 * MB),
         file('c', 1, AttachmentProvider.CLOUDINARY),
+        file('r', 1, AttachmentProvider.R2),
         file('d', 90 * MB, AttachmentProvider.S3),
         file('e', 90 * MB),
         file('f', 90 * MB),
@@ -98,6 +99,7 @@ describe('planAttachments', () => {
     expect(skipped).toEqual([
       { fileName: 'b.bin', reason: 'Lớn hơn 100 MB' },
       { fileName: 'c.bin', reason: 'Lưu ở dịch vụ ngoài, không tải kèm được' },
+      { fileName: 'r.bin', reason: 'Lưu ở dịch vụ ngoài, không tải kèm được' },
       { fileName: 'h.bin', reason: 'Vượt tổng 500 MB của bản export' },
     ]);
   });

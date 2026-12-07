@@ -4,9 +4,13 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import type { Readable } from 'stream';
 import type { ObjectStoragePort } from 'src/shared/application/ports/object-storage.port';
-import { StorageService } from 'src/shared/infrastructure/storage/storage.service';
 import { AttachmentProvider } from '../../domain/enums/attachment-provider.enum';
+import { buildAttachmentStorageKey } from './attachment-storage-key';
 import { S3AttachmentStorageAdapter } from './s3-attachment-storage.adapter';
+
+jest.mock('./attachment-storage-key', () => ({
+  buildAttachmentStorageKey: jest.fn(),
+}));
 
 describe('S3AttachmentStorageAdapter', () => {
   const objectStorage = {
@@ -14,10 +18,9 @@ describe('S3AttachmentStorageAdapter', () => {
     delete: jest.fn(),
     getSignedDownloadUrl: jest.fn(),
   };
-  const buildStorageKey = jest.fn();
+  const buildStorageKey = jest.mocked(buildAttachmentStorageKey);
   const adapter = new S3AttachmentStorageAdapter(
     objectStorage as ObjectStoragePort,
-    { buildStorageKey } as unknown as StorageService,
     {
       getOrThrow: () => 'https://cdn.example.com/',
     } as unknown as ConfigService,

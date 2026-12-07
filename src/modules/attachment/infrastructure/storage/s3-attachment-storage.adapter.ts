@@ -2,13 +2,13 @@ import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createReadStream } from 'fs';
 import type { ObjectStoragePort } from 'src/shared/application/ports/object-storage.port';
-import { StorageService } from 'src/shared/infrastructure/storage/storage.service';
 import { STORAGE_TYPES } from 'src/shared/infrastructure/storage/storage.types';
 import type {
   AttachmentStorageUploadResult,
   UploadAttachmentStorageInput,
 } from '../../application/ports/attachment-storage.port';
 import { AttachmentProvider } from '../../domain/enums/attachment-provider.enum';
+import { buildAttachmentStorageKey } from './attachment-storage-key';
 
 const PUBLIC_IMAGE_MIME_TYPES = [
   'image/png',
@@ -25,7 +25,6 @@ export class S3AttachmentStorageAdapter {
   constructor(
     @Inject(STORAGE_TYPES.ObjectStorage)
     private readonly objectStorage: ObjectStoragePort,
-    private readonly storageService: StorageService,
     configService: ConfigService,
   ) {
     this.publicBaseUrl = configService
@@ -37,7 +36,7 @@ export class S3AttachmentStorageAdapter {
     input: UploadAttachmentStorageInput,
   ): Promise<AttachmentStorageUploadResult> {
     const isPublic = PUBLIC_IMAGE_MIME_TYPES.includes(input.mimeType);
-    const storageKey = `${isPublic ? 'public' : 'private'}/${this.storageService.buildStorageKey(
+    const storageKey = `${isPublic ? 'public' : 'private'}/${buildAttachmentStorageKey(
       {
         workspaceId: input.workspaceId,
         commentId: input.commentId ?? undefined,

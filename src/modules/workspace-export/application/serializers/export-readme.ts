@@ -10,7 +10,6 @@ export type AttachmentLimits = {
 };
 
 const DOWNLOADABLE_PROVIDERS = new Set<AttachmentProvider>([
-  AttachmentProvider.R2,
   AttachmentProvider.S3,
 ]);
 

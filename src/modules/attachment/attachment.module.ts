@@ -22,7 +22,6 @@ import { SqlWorkspaceStorageReader } from './infrastructure/persistence/typeorm/
 import { AttachmentOrmEntity } from './infrastructure/persistence/typeorm/entities/attachment.orm-entity';
 import { TypeOrmAttachmentRepository } from './infrastructure/persistence/typeorm/repositories/typeorm-attachment.repository';
 import { AttachmentStorageRouterAdapter } from './infrastructure/storage/attachment-storage-router.adapter';
-import { R2AttachmentStorageAdapter } from './infrastructure/storage/r2-attachment-storage.adapter';
 import { S3AttachmentStorageAdapter } from './infrastructure/storage/s3-attachment-storage.adapter';
 import { AttachmentFileValidatorAdapter } from './infrastructure/validation/attachment-file-validator.adapter';
 import { AttachmentController } from './presentation/http/controllers/attachment.controller';
@@ -70,7 +69,6 @@ const handlers = [
       useClass: SqlWorkspaceStorageReader,
     },
 
-    R2AttachmentStorageAdapter,
     S3AttachmentStorageAdapter,
     ...handlers,
     MulterConfigService,

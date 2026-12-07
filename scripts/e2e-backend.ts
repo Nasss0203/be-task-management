@@ -55,7 +55,6 @@ function applyTestEnvironment(): void {
     STRIPE_WEBHOOK_SECRET: 'disabled',
     STRIPE_CHECKOUT_SUCCESS_URL: FRONTEND_URL,
     STRIPE_CHECKOUT_CANCEL_URL: FRONTEND_URL,
-    R2_ENDPOINT: `http://${CLOSED_HOST}:${CLOSED_PORT}`,
     AWS_REGION: 'us-east-1',
   };
   const envFile = join(process.cwd(), '.env');
@@ -77,9 +76,6 @@ function applyTestEnvironment(): void {
     'GOOGLE_CALLBACK_URL',
     'GOOGLE_CLIENT_ID',
     'GOOGLE_CLIENT_SECRET',
-    'R2_ACCESS_KEY_ID',
-    'R2_BUCKET_NAME',
-    'R2_SECRET_ACCESS_KEY',
     'SLACK_CLIENT_ID',
     'SLACK_CLIENT_SECRET',
     'SLACK_REDIRECT_URI',

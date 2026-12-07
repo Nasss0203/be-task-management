@@ -1,23 +1,17 @@
+import { ConflictException } from '@nestjs/common';
 import { AttachmentProvider } from '../../domain/enums/attachment-provider.enum';
 import { AttachmentStorageRouterAdapter } from './attachment-storage-router.adapter';
-import { R2AttachmentStorageAdapter } from './r2-attachment-storage.adapter';
 import { S3AttachmentStorageAdapter } from './s3-attachment-storage.adapter';
 
 describe('AttachmentStorageRouterAdapter', () => {
   const s3Upload = jest.fn();
   const s3CreateDownloadUrl = jest.fn();
   const s3Delete = jest.fn();
-  const r2CreateDownloadUrl = jest.fn();
-  const adapter = new AttachmentStorageRouterAdapter(
-    {
-      upload: s3Upload,
-      createDownloadUrl: s3CreateDownloadUrl,
-      delete: s3Delete,
-    } as unknown as S3AttachmentStorageAdapter,
-    {
-      createDownloadUrl: r2CreateDownloadUrl,
-    } as unknown as R2AttachmentStorageAdapter,
-  );
+  const adapter = new AttachmentStorageRouterAdapter({
+    upload: s3Upload,
+    createDownloadUrl: s3CreateDownloadUrl,
+    delete: s3Delete,
+  } as unknown as S3AttachmentStorageAdapter);
   const input = {
     filePath: '/tmp/upload',
     size: 4,
@@ -60,27 +54,24 @@ describe('AttachmentStorageRouterAdapter', () => {
       key: 'private/key',
       fileName: 'test.pdf',
     });
-    expect(r2CreateDownloadUrl).not.toHaveBeenCalled();
   });
 
-  it('keeps signing legacy R2 download URLs with R2', async () => {
-    r2CreateDownloadUrl.mockResolvedValue({
-      downloadUrl: 'https://r2.example/file',
-      expiresIn: 300,
-    });
+  it.each([AttachmentProvider.R2, AttachmentProvider.CLOUDINARY])(
+    'rejects %s download URLs because that storage is gone',
+    async (provider) => {
+      const result = adapter.createDownloadUrl({
+        provider,
+        key: 'key',
+        fileName: 'test.pdf',
+      });
 
-    await adapter.createDownloadUrl({
-      provider: AttachmentProvider.R2,
-      key: 'key',
-      fileName: 'test.pdf',
-    });
-
-    expect(r2CreateDownloadUrl).toHaveBeenCalledWith({
-      key: 'key',
-      fileName: 'test.pdf',
-    });
-    expect(s3CreateDownloadUrl).not.toHaveBeenCalled();
-  });
+      await expect(result).rejects.toBeInstanceOf(ConflictException);
+      await expect(result).rejects.toMatchObject({
+        response: { code: 'ATTACHMENT_FILE_UNAVAILABLE' },
+      });
+      expect(s3CreateDownloadUrl).not.toHaveBeenCalled();
+    },
+  );
 
   it('deletes only S3 objects', async () => {
     await adapter.delete({ provider: AttachmentProvider.S3, key: 'k1' });

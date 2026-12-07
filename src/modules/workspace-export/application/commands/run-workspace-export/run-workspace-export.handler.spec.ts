@@ -87,7 +87,7 @@ function setup(overrides: { record?: WorkspaceExport | null } = {}) {
         id: 'f1',
         fileName: 'a.png',
         size: 10,
-        provider: 'R2',
+        provider: 'S3',
         storageKey: 'k1',
       },
       {
@@ -163,7 +163,7 @@ describe('RunWorkspaceExportHandler', () => {
     ]);
     expect(entries['README.md']).toContain('| b.png | Không đọc được file |');
     expect(files.uploadZip).toHaveBeenCalledWith(
-      `exports/${WORKSPACE_ID}/${EXPORT_ID}.zip`,
+      `private/exports/${WORKSPACE_ID}/${EXPORT_ID}.zip`,
       TEMP_FILE,
       1234,
     );
@@ -248,11 +248,11 @@ describe('RunWorkspaceExportHandler', () => {
 
   it('rethrows for BullMQ to retry while attempts remain, without failing the export', async () => {
     const { handler, files, exports, notifications, writer } = setup();
-    files.uploadZip.mockRejectedValue(new Error('R2 down'));
+    files.uploadZip.mockRejectedValue(new Error('S3 down'));
 
     await expect(
       handler.execute(new RunWorkspaceExportCommand(EXPORT_ID, false)),
-    ).rejects.toThrow('R2 down');
+    ).rejects.toThrow('S3 down');
 
     expect(exports.markFailed).not.toHaveBeenCalled();
     expect(notifications.createNotificationOnce).not.toHaveBeenCalled();
