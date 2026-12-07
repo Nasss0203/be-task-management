@@ -8,6 +8,7 @@ import { MailController } from './presentation/http/controllers/mail.controller'
 import { MailService } from './application/services/mail.service';
 import { MAIL_TYPES } from './mail.types';
 import { SmtpMailSender } from './infrastructure/providers/smtp-mail.sender';
+import { buildSmtpTransportOptions } from './infrastructure/smtp-transport-options';
 
 @Module({
   imports: [
@@ -15,20 +16,7 @@ import { SmtpMailSender } from './infrastructure/providers/smtp-mail.sender';
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        transport: {
-          host: configService.get<string>('HOST_EMAIL') || 'smtp.gmail.com',
-          port: Number(configService.get('PORT_EMAIL')) || 465,
-          secure: Number(configService.get('PORT_EMAIL')) === 465,
-          connectionTimeout: 15_000,
-          greetingTimeout: 15_000,
-          socketTimeout: 30_000,
-          auth: {
-            user: configService.get<string>('USER_EMAIL'),
-            pass: configService
-              .get<string>('PASSWORD_EMAIL')
-              ?.replace(/\s/g, ''),
-          },
-        },
+        transport: buildSmtpTransportOptions(configService),
         defaults: {
           from: '"No Reply" <noreply@example.com>',
         },
