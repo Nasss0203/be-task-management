@@ -543,9 +543,8 @@ describe('AiModificationPlannerService', () => {
     });
     expect(result.conversationId).toBe('global-thread');
     expect(f.conversationRepository.save).not.toHaveBeenCalled();
-    const generation = (f.generationRepository.save as jest.Mock).mock
-      .calls[0][0];
-    expect(generation.getInputData().pageId).toBe('page-1');
+    const [[generation]] = jest.mocked(f.generationRepository).save.mock.calls;
+    expect(generation.getInputData()).toMatchObject({ pageId: 'page-1' });
   });
 
   it.each([
@@ -575,9 +574,11 @@ describe('AiModificationPlannerService', () => {
           shareToken,
         }),
       ).rejects.toThrow();
-      expect(f.runtime.execute).not.toHaveBeenCalled();
+      expect(jest.mocked(f.runtime).execute.mock.calls).toHaveLength(0);
       expect(f.messageRepository.save).not.toHaveBeenCalled();
-      expect(f.generationRepository.save).not.toHaveBeenCalled();
+      expect(jest.mocked(f.generationRepository).save.mock.calls).toHaveLength(
+        0,
+      );
     },
   );
 
