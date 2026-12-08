@@ -2,9 +2,12 @@ export const REALTIME_NAMESPACE = '/realtime';
 export const REALTIME_EVENT = 'event';
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-const JOINABLE_ROOM = new RegExp(`^(workspace|page):(${UUID})$`, 'i');
+const JOINABLE_ROOM = new RegExp(`^(workspace|page|presence):(${UUID})$`, 'i');
 
-export type JoinableRoom = { type: 'workspace' | 'page'; id: string };
+export type JoinableRoom = {
+  type: 'workspace' | 'page' | 'presence';
+  id: string;
+};
 
 export function parseJoinableRoom(room: unknown): JoinableRoom | null {
   if (typeof room !== 'string') {

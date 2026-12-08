@@ -36,13 +36,14 @@ export type RealtimeAck =
         | 'REALTIME_FORBIDDEN';
     };
 
-type RealtimeSocketData = { userId?: string };
+type RealtimeSocketData = { userId?: string; username?: string };
 
 const socketData = (socket: Socket) => socket.data as RealtimeSocketData;
 
-const ROOM_PERMISSION = {
-  workspace: PERMISSIONS.WORKSPACE_READ,
-  page: PERMISSIONS.PAGE_READ,
+const ROOM_ACCESS = {
+  workspace: { permission: PERMISSIONS.WORKSPACE_READ, target: 'workspace' },
+  page: { permission: PERMISSIONS.PAGE_READ, target: 'page' },
+  presence: { permission: PERMISSIONS.PAGE_READ, target: 'page' },
 } as const;
 
 @WebSocketGateway({ namespace: REALTIME_NAMESPACE, transports: ['websocket'] })
@@ -62,13 +63,13 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
   afterInit(server: Namespace): void {
     server.use((socket, next) => {
       this.authenticate(socket)
-        .then((userId) => {
-          if (!userId) {
+        .then((viewer) => {
+          if (!viewer) {
             next(new Error('REALTIME_UNAUTHENTICATED'));
             return;
           }
 
-          socketData(socket).userId = userId;
+          Object.assign(socketData(socket), viewer);
           next();
         })
         .catch(() => next(new Error('REALTIME_UNAUTHENTICATED')));
@@ -82,6 +83,14 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
       socket.disconnect(true);
       return;
     }
+
+    socket.on('disconnecting', () => {
+      for (const room of socket.rooms) {
+        if (room.startsWith('presence:')) {
+          void this.publishViewers(room, socket.id);
+        }
+      }
+    });
 
     await socket.join(userRoom(userId));
   }
@@ -105,17 +114,20 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
       return { ok: false, code: 'REALTIME_INVALID_ROOM' };
     }
 
+    const access = ROOM_ACCESS[room.type];
     const allowed = await this.authorizationService.authorize({
       userId,
-      permissions: [ROOM_PERMISSION[room.type]],
-      target: { type: room.type, id: room.id },
+      permissions: [access.permission],
+      target: { type: access.target, id: room.id },
     });
 
     if (!allowed) {
       return { ok: false, code: 'REALTIME_FORBIDDEN' };
     }
 
-    await socket.join(`${room.type}:${room.id}`);
+    const name = room.type + ':' + room.id;
+    await socket.join(name);
+    if (room.type === 'presence') await this.publishViewers(name);
 
     return { ok: true };
   }
@@ -133,7 +145,11 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
       return { ok: false, code: 'REALTIME_INVALID_ROOM' };
     }
 
-    await socket.leave(`${room.type}:${room.id}`);
+    const name = room.type + ':' + room.id;
+    if (!socket.rooms.has(name)) return { ok: true };
+
+    await socket.leave(name);
+    if (room.type === 'presence') await this.publishViewers(name);
 
     return { ok: true };
   }
@@ -146,7 +162,36 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     target.emit(REALTIME_EVENT, { room, ...event });
   }
 
-  private async authenticate(socket: Socket): Promise<string | null> {
+  private async publishViewers(
+    room: string,
+    departingSocketId?: string,
+  ): Promise<void> {
+    try {
+      const sockets = await this.server.in(room).fetchSockets();
+      const viewers = new Map<string, { id: string; username: string }>();
+      for (const socket of sockets) {
+        if (socket.id === departingSocketId) continue;
+        const { userId, username } = socket.data as RealtimeSocketData;
+        if (userId && username) {
+          viewers.set(userId, { id: userId, username });
+        }
+      }
+
+      this.emitToRoom(room, {
+        type: 'page.viewers',
+        payload: { viewers: [...viewers.values()] },
+      });
+    } catch (error) {
+      this.logger.debug(
+        'Realtime presence update failed: ' +
+          (error instanceof Error ? error.message : String(error)),
+      );
+    }
+  }
+
+  private async authenticate(
+    socket: Socket,
+  ): Promise<RealtimeSocketData | null> {
     const token = (socket.handshake.auth as { token?: unknown } | undefined)
       ?.token;
 
@@ -164,7 +209,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
 
       const user = await this.findUserService.findUserById(userId);
 
-      return user?.isActive ? userId : null;
+      return user?.isActive ? { userId, username: user.username } : null;
     } catch (error) {
       this.logger.debug(
         `Realtime handshake rejected: ${error instanceof Error ? error.message : String(error)}`,

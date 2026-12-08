@@ -22,7 +22,7 @@ describe('RealtimeGateway', () => {
   let jwt: JwtService;
   let gateway: RealtimeGateway;
   const sockets: Socket[] = [];
-  const users = new Map<string, { isActive: boolean }>();
+  const users = new Map<string, { isActive: boolean; username: string }>();
   const authorize = jest.fn();
   const afterCommitCallbacks: Array<() => void> = [];
 
@@ -61,9 +61,9 @@ describe('RealtimeGateway', () => {
 
   beforeEach(() => {
     users.clear();
-    users.set('user-a', { isActive: true });
-    users.set('user-b', { isActive: true });
-    users.set('user-off', { isActive: false });
+    users.set('user-a', { isActive: true, username: 'Alice' });
+    users.set('user-b', { isActive: true, username: 'Bob' });
+    users.set('user-off', { isActive: false, username: 'Inactive' });
     authorize.mockReset();
     authorize.mockResolvedValue(true);
     afterCommitCallbacks.length = 0;
@@ -218,6 +218,94 @@ describe('RealtimeGateway', () => {
 
     const envelope = { room: 'user:user-a', ...event };
     await expect(both).resolves.toEqual([envelope, envelope]);
+  });
+
+  it('checks presence rooms with the page read permission', async () => {
+    const socket = await connect(await tokenFor('user-a'));
+
+    await join(socket, 'presence:' + PAGE_ID);
+
+    expect(authorize).toHaveBeenCalledWith({
+      userId: 'user-a',
+      permissions: ['page.read'],
+      target: { type: 'page', id: PAGE_ID },
+    });
+  });
+
+  it('deduplicates users and broadcasts page presence on join, disconnect and leave', async () => {
+    const alice = await connect(await tokenFor('user-a'));
+    const bob = await connect(await tokenFor('user-b'));
+    const secondBob = await connect(await tokenFor('user-b'));
+    const room = 'presence:' + PAGE_ID;
+    const first = { id: 'user-a', username: 'Alice' };
+    const second = { id: 'user-b', username: 'Bob' };
+    const envelope = (viewers: Array<typeof first>) => ({
+      room,
+      type: 'page.viewers',
+      payload: { viewers },
+    });
+
+    await join(alice, room);
+    const joined = nextEvent(alice);
+    await join(bob, room);
+    await expect(joined).resolves.toEqual(envelope([first, second]));
+
+    const duplicated = nextEvent(alice);
+    await join(secondBob, room);
+    await expect(duplicated).resolves.toEqual(envelope([first, second]));
+
+    const disconnected = nextEvent(alice);
+    secondBob.disconnect();
+    await expect(disconnected).resolves.toEqual(envelope([first, second]));
+
+    const left = nextEvent(alice);
+    await bob.emitWithAck('leave', { room });
+    await expect(left).resolves.toEqual(envelope([first]));
+  });
+
+  it('broadcasts to each presence room on disconnect and ignores data rooms', async () => {
+    const alice = await connect(await tokenFor('user-a'));
+    const bob = await connect(await tokenFor('user-b'));
+    const firstRoom = 'presence:' + PAGE_ID;
+    const secondRoom = 'presence:' + OTHER_PAGE_ID;
+    const workspace = 'workspace:' + PAGE_ID;
+    const dataRoom = 'page:' + PAGE_ID;
+    const broadcasts = jest.spyOn(gateway, 'emitToRoom');
+    try {
+      await join(alice, workspace);
+      await join(bob, workspace);
+      await join(alice, dataRoom);
+      await join(bob, dataRoom);
+      authorize.mockResolvedValueOnce(false);
+      await join(bob, firstRoom);
+      expect(broadcasts).not.toHaveBeenCalled();
+
+      await join(alice, firstRoom);
+      await join(alice, secondRoom);
+      await join(bob, firstRoom);
+      await join(bob, secondRoom);
+      broadcasts.mockClear();
+
+      const updated = new Promise<unknown[]>((resolve) => {
+        const events: unknown[] = [];
+        alice.on(REALTIME_EVENT, (event: unknown) => {
+          events.push(event);
+          if (events.length === 2) resolve(events);
+        });
+      });
+      bob.disconnect();
+
+      await expect(updated).resolves.toEqual(
+        [firstRoom, secondRoom].map((room) => ({
+          room,
+          type: 'page.viewers',
+          payload: { viewers: [{ id: 'user-a', username: 'Alice' }] },
+        })),
+      );
+      expect(broadcasts).toHaveBeenCalledTimes(2);
+    } finally {
+      broadcasts.mockRestore();
+    }
   });
 
   it('cannot leave its own user room', async () => {
