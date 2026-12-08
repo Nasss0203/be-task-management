@@ -74,9 +74,20 @@ describe('Ask with a sentence about the previous turn', () => {
       }),
     );
     const [plan] = f.planner.generate.mock.calls[0] as [
-      { selectedPageId?: string },
+      { selectedPageId?: string; typedInstruction?: string },
     ];
     expect(plan.selectedPageId).toBeUndefined();
+    expect(plan.typedInstruction).toBe('xoá nó đi');
+  });
+
+  it('sends no typed sentence when nothing was rewritten', async () => {
+    const f = fixture(null);
+    await f.service.ask({ ...f.input, instruction: 'Thêm to-do Gọi khách' });
+    const [plan] = f.planner.generate.mock.calls[0] as [
+      { instruction: string; typedInstruction?: string },
+    ];
+    expect(plan.instruction).toBe('Thêm to-do Gọi khách');
+    expect(plan.typedInstruction).toBeUndefined();
   });
 
   it('plans the sentence on the Page the previous turn created', async () => {

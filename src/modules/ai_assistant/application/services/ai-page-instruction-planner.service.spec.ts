@@ -80,6 +80,19 @@ describe('AiPageInstructionPlannerService', () => {
     });
   });
 
+  it('keeps the typed sentence for the history when a follow-up was rewritten', async () => {
+    await service.generate({
+      ...input,
+      typedInstruction: 'thêm 2 dòng vào bảng này',
+    });
+    expect(plan).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instruction: 'Thêm checklist',
+        originalInstruction: 'thêm 2 dòng vào bảng này',
+      }),
+    );
+  });
+
   describe('A4c: sentences admitted only by the A4 additions', () => {
     const natural = {
       ...input,

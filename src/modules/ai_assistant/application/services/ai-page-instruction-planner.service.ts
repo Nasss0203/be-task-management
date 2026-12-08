@@ -93,6 +93,7 @@ export interface PlanPageInstructionInput {
    * "dựa trên <nguồn>"; then a checklist's items may come from the source.
    */
   sourceSentence?: string;
+  typedInstruction?: string;
   /** D-87: admitted only through the command made of the sentence's words. */
   commandFromSentence?: boolean;
 }
@@ -772,7 +773,7 @@ export class AiPageInstructionPlannerService {
         requestId: input.requestId,
         pageId: page.pageId,
         instruction: intent.instruction,
-        originalInstruction: original,
+        originalInstruction: input.typedInstruction ?? original,
         // A conversation of another Page is not reused: the planner opens a new
         // PAGE conversation, so the old one is never written to.
         conversationId:

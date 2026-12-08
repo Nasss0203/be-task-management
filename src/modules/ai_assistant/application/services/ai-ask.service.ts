@@ -377,6 +377,10 @@ export class AiAskService {
       followUp?.kind === 'SENTENCE'
         ? (followUp.pageId ?? conversation?.getPageId())
         : null;
+    const typedInstruction =
+      followUp?.kind === 'SENTENCE' && followUpPageId
+        ? input.instruction
+        : undefined;
     if (followUp?.kind === 'SENTENCE' && followUpPageId) {
       if (followUp.replaces)
         await this.followUps?.discard(
@@ -530,6 +534,7 @@ export class AiAskService {
           ...input,
           currentPageId: input.currentPageId ?? undefined,
           selectedPageId: input.selectedPageId ?? undefined,
+          typedInstruction,
           // A GLOBAL conversation keeps the draft; a PAGE conversation of
           // another Page makes the planner open a PAGE conversation.
           conversationId: draftConversation?.getId(),
