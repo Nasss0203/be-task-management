@@ -12,6 +12,12 @@ import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persist
 
 import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-work.interface';
 import { DuplicatePageBlockCommand } from './duplicate-page-block.command';
+import { pageBlocksChanged } from 'src/modules/content/application/realtime/page-block-realtime.events';
+import {
+  pageRoom,
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+} from 'src/shared/application/ports/realtime-publisher.port';
 
 @Injectable()
 export class DuplicatePageBlockHandler {
@@ -21,6 +27,8 @@ export class DuplicatePageBlockHandler {
 
     @Inject(PERSISTENCE_TYPES.UnitOfWork)
     private readonly uow: UnitOfWork,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -103,6 +111,8 @@ export class DuplicatePageBlockHandler {
       };
 
       const copy = await cloneBlock(source, parentBlockId, orderIndex);
+
+      this.realtime.publish(pageRoom(pageId), pageBlocksChanged(rowId));
 
       return PageBlockResponseDto.fromDomain(copy);
     });

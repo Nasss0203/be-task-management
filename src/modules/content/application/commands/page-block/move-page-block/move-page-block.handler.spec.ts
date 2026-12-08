@@ -102,6 +102,7 @@ describe('MovePageBlockHandler across parents', () => {
       { touch: jest.fn() } as never,
       { record: jest.fn() } as never,
       new PageBlockColumnCleanupService(typed, ordering),
+      { publish: jest.fn() } as never,
     );
 
     await handler.execute(

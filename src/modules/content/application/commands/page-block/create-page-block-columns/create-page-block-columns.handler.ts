@@ -16,6 +16,12 @@ import type { PersistenceContext } from 'src/shared/infrastructure/persistence/p
 import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
 import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-work.interface';
 import { CreatePageBlockColumnsCommand } from './create-page-block-columns.command';
+import { pageBlocksChanged } from 'src/modules/content/application/realtime/page-block-realtime.events';
+import {
+  pageRoom,
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+} from 'src/shared/application/ports/realtime-publisher.port';
 
 const PAGE_BLOCK_HIERARCHY_GUARD_LIMIT = 1000;
 
@@ -28,6 +34,8 @@ export class CreatePageBlockColumnsHandler {
     private readonly uow: UnitOfWork,
     private readonly ordering: PageBlockOrderingService,
     private readonly columnCleanup: PageBlockColumnCleanupService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -112,6 +120,8 @@ export class CreatePageBlockColumnsHandler {
           await this.columnCleanup.tidy(oldParentId, command.userId, context);
         }
       }
+
+      this.realtime.publish(pageRoom(command.pageId), pageBlocksChanged(rowId));
 
       return PageBlockResponseDto.fromDomain(row);
     });

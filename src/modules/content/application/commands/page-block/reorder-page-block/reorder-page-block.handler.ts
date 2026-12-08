@@ -18,6 +18,12 @@ import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persist
 import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-work.interface';
 import { ReorderPageBlockCommand } from './reorder-page-block.command';
 import type { PageActivityRecorder } from 'src/modules/content/application/ports/page-activity-recorder.port';
+import { pageBlocksChanged } from 'src/modules/content/application/realtime/page-block-realtime.events';
+import {
+  pageRoom,
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+} from 'src/shared/application/ports/realtime-publisher.port';
 
 @Injectable()
 export class ReorderPageBlockHandler {
@@ -32,6 +38,8 @@ export class ReorderPageBlockHandler {
     @Inject(CONTENT_TYPES.ports.PageActivityRecorder)
     private readonly activity: PageActivityRecorder,
     private readonly rowScope: PageBlockRowScopeService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -83,6 +91,10 @@ export class ReorderPageBlockHandler {
           action: 'PAGE_BLOCK_REORDERED',
         },
         context,
+      );
+      this.realtime.publish(
+        pageRoom(command.dto.page_id),
+        pageBlocksChanged(rowId),
       );
       return updatedBlocks.map((block) =>
         PageBlockResponseDto.fromDomain(block),

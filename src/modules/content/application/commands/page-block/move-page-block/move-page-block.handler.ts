@@ -21,6 +21,12 @@ import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persist
 import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-work.interface';
 import { MovePageBlockCommand } from './move-page-block.command';
 import type { PageActivityRecorder } from 'src/modules/content/application/ports/page-activity-recorder.port';
+import { pageBlocksChanged } from 'src/modules/content/application/realtime/page-block-realtime.events';
+import {
+  pageRoom,
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+} from 'src/shared/application/ports/realtime-publisher.port';
 
 const PAGE_BLOCK_HIERARCHY_GUARD_LIMIT = 1000;
 
@@ -37,6 +43,8 @@ export class MovePageBlockHandler {
     @Inject(CONTENT_TYPES.ports.PageActivityRecorder)
     private readonly activity: PageActivityRecorder,
     private readonly columnCleanup: PageBlockColumnCleanupService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: MovePageBlockCommand): Promise<PageBlockResponseDto> {
@@ -88,6 +96,10 @@ export class MovePageBlockHandler {
           },
           context,
         );
+        this.realtime.publish(
+          pageRoom(source.getPageId()),
+          pageBlocksChanged(source.getRowId()),
+        );
         return PageBlockResponseDto.fromDomain(
           this.pickUpdatedSource(updatedBlocks, source.getId()),
         );
@@ -115,6 +127,11 @@ export class MovePageBlockHandler {
         currentParentBlockId,
         command.userId,
         context,
+      );
+
+      this.realtime.publish(
+        pageRoom(source.getPageId()),
+        pageBlocksChanged(source.getRowId()),
       );
 
       return PageBlockResponseDto.fromDomain(

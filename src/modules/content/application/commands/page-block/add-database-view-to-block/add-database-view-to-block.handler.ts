@@ -13,6 +13,12 @@ import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persist
 import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-work.interface';
 import { AddDatabaseViewToBlockCommand } from './add-database-view-to-block.command';
 import type { PageActivityRecorder } from 'src/modules/content/application/ports/page-activity-recorder.port';
+import { pageBlocksChanged } from 'src/modules/content/application/realtime/page-block-realtime.events';
+import {
+  pageRoom,
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+} from 'src/shared/application/ports/realtime-publisher.port';
 
 @Injectable()
 export class AddDatabaseViewToBlockHandler {
@@ -26,6 +32,8 @@ export class AddDatabaseViewToBlockHandler {
     private readonly pageRepo: PageRepository,
     @Inject(CONTENT_TYPES.ports.PageActivityRecorder)
     private readonly activity: PageActivityRecorder,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -63,6 +71,10 @@ export class AddDatabaseViewToBlockHandler {
           action: 'PAGE_BLOCK_CREATED',
         },
         context,
+      );
+      this.realtime.publish(
+        pageRoom(block.getPageId()),
+        pageBlocksChanged(block.getRowId()),
       );
       return PageBlockResponseDto.fromDomain(updatedBlock);
     });

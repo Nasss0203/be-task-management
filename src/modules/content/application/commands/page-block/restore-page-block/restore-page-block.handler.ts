@@ -11,6 +11,12 @@ import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persist
 import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-work.interface';
 import { RestorePageBlockCommand } from './restore-page-block.command';
 import type { PageActivityRecorder } from 'src/modules/content/application/ports/page-activity-recorder.port';
+import { pageBlocksChanged } from 'src/modules/content/application/realtime/page-block-realtime.events';
+import {
+  pageRoom,
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+} from 'src/shared/application/ports/realtime-publisher.port';
 
 @Injectable()
 export class RestorePageBlockHandler {
@@ -24,6 +30,8 @@ export class RestorePageBlockHandler {
     private readonly pageRepo: PageRepository,
     @Inject(CONTENT_TYPES.ports.PageActivityRecorder)
     private readonly activity: PageActivityRecorder,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: RestorePageBlockCommand): Promise<void> {
@@ -65,6 +73,10 @@ export class RestorePageBlockHandler {
           kind: 'RESTORED',
         },
         context,
+      );
+      this.realtime.publish(
+        pageRoom(block.getPageId()),
+        pageBlocksChanged(block.getRowId()),
       );
     });
   }

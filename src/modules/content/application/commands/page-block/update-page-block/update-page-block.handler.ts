@@ -25,6 +25,12 @@ import {
 import { PageBlockMentionService } from 'src/modules/content/application/services/page-block-mention.service';
 import { UpdatePageBlockCommand } from './update-page-block.command';
 import type { PageActivityRecorder } from 'src/modules/content/application/ports/page-activity-recorder.port';
+import { pageBlocksChanged } from 'src/modules/content/application/realtime/page-block-realtime.events';
+import {
+  pageRoom,
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+} from 'src/shared/application/ports/realtime-publisher.port';
 
 @Injectable()
 export class UpdatePageBlockHandler {
@@ -39,6 +45,8 @@ export class UpdatePageBlockHandler {
     @Inject(CONTENT_TYPES.ports.PageActivityRecorder)
     private readonly activity: PageActivityRecorder,
     private readonly mentions: PageBlockMentionService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -146,6 +154,10 @@ export class UpdatePageBlockHandler {
           action: 'PAGE_BLOCK_UPDATED',
         },
         context,
+      );
+      this.realtime.publish(
+        pageRoom(block.getPageId()),
+        pageBlocksChanged(block.getRowId()),
       );
       return updatedBlock;
     });

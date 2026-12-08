@@ -60,6 +60,7 @@ describe('page block commands mark the Page edited', () => {
   let pageRepository: { touch: jest.Mock };
   let activity: { record: jest.Mock };
   let uow: UnitOfWork;
+  let realtime: { publish: jest.Mock };
 
   beforeEach(() => {
     blocks = [block('a', 0), block('b', 1)];
@@ -83,6 +84,7 @@ describe('page block commands mark the Page edited', () => {
     };
     pageRepository = { touch: jest.fn(() => Promise.resolve()) };
     activity = { record: jest.fn(() => Promise.resolve()) };
+    realtime = { publish: jest.fn() };
     uow = {
       runInTransaction: jest.fn(
         (fn: (context: PersistenceContext) => Promise<unknown>) => fn(context),
@@ -97,6 +99,7 @@ describe('page block commands mark the Page edited', () => {
   const rowScope = () =>
     ({ assertTypeAllowed: jest.fn(), assertRowOnPage: jest.fn() }) as never;
   const columnCleanup = () => ({ tidy: jest.fn() }) as never;
+  const publisher = () => realtime as never;
   const mentions = () =>
     ({ afterSave: jest.fn(), afterDelete: jest.fn() }) as never;
 
@@ -121,6 +124,7 @@ describe('page block commands mark the Page edited', () => {
           recorder(),
           rowScope(),
           mentions(),
+          publisher(),
         ).execute(
           new CreatePageBlockCommand({
             pageId: 'page-1',
@@ -139,6 +143,7 @@ describe('page block commands mark the Page edited', () => {
           pages(),
           recorder(),
           mentions(),
+          publisher(),
         ).execute(
           new UpdatePageBlockCommand(
             'a',
@@ -157,6 +162,7 @@ describe('page block commands mark the Page edited', () => {
           recorder(),
           columnCleanup(),
           mentions(),
+          publisher(),
         ).execute(new DeletePageBlockCommand('a', 'user-1')),
     ],
     [
@@ -168,6 +174,7 @@ describe('page block commands mark the Page edited', () => {
           uow,
           pages(),
           recorder(),
+          publisher(),
         ).execute(new RestorePageBlockCommand('gone', 'user-1'));
       },
     ],
@@ -181,6 +188,7 @@ describe('page block commands mark the Page edited', () => {
           pages(),
           recorder(),
           columnCleanup(),
+          publisher(),
         ).execute(
           new MovePageBlockCommand(
             'b',
@@ -202,6 +210,7 @@ describe('page block commands mark the Page edited', () => {
           pages(),
           recorder(),
           rowScope(),
+          publisher(),
         ).execute(
           new ReorderPageBlockCommand(
             {
@@ -225,6 +234,7 @@ describe('page block commands mark the Page edited', () => {
           uow,
           pages(),
           recorder(),
+          publisher(),
         ).execute(
           new AddDatabaseViewToBlockCommand(
             'view',
@@ -252,6 +262,11 @@ describe('page block commands mark the Page edited', () => {
       }),
       context,
     );
+    expect(realtime.publish).toHaveBeenCalledTimes(1);
+    expect(realtime.publish).toHaveBeenCalledWith('page:page-1', {
+      type: 'page.blocks-changed',
+      payload: { rowId: null },
+    });
   });
 
   it('does not mark the Page edited when the change fails', async () => {
@@ -262,6 +277,7 @@ describe('page block commands mark the Page edited', () => {
         pages(),
         recorder(),
         mentions(),
+        publisher(),
       ).execute(
         new UpdatePageBlockCommand(
           'missing',
@@ -272,6 +288,7 @@ describe('page block commands mark the Page edited', () => {
     ).rejects.toThrow(NotFoundException);
     expect(pageRepository.touch).not.toHaveBeenCalled();
     expect(activity.record).not.toHaveBeenCalled();
+    expect(realtime.publish).not.toHaveBeenCalled();
   });
 
   it('hands saved and deleted blocks to mentions once the change is stored', async () => {
@@ -283,6 +300,7 @@ describe('page block commands mark the Page edited', () => {
       recorder(),
       rowScope(),
       createMentions as never,
+      publisher(),
     ).execute(
       new CreatePageBlockCommand({
         pageId: 'page-1',
@@ -308,6 +326,7 @@ describe('page block commands mark the Page edited', () => {
       recorder(),
       columnCleanup(),
       deleteMentions as never,
+      publisher(),
     ).execute(new DeletePageBlockCommand('a', 'user-1'));
 
     expect(deleteMentions.afterDelete).toHaveBeenCalledWith(['a']);
@@ -324,6 +343,7 @@ describe('page block commands mark the Page edited', () => {
         recorder(),
         columnCleanup(),
         deleteMentions as never,
+        publisher(),
       ).execute(new DeletePageBlockCommand('missing', 'user-1')),
     ).rejects.toThrow();
     expect(deleteMentions.afterDelete).not.toHaveBeenCalled();

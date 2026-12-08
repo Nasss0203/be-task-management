@@ -33,6 +33,12 @@ import type {
 } from '../../types/ai-modification-plan';
 
 import { UndoAiModificationPlanCommand } from './undo-ai-modification-plan.command';
+import { pageBlocksChanged } from 'src/modules/content/application/realtime/page-block-realtime.events';
+import {
+  pageRoom,
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+} from 'src/shared/application/ports/realtime-publisher.port';
 
 /** How long after Apply a delete can be undone (kế hoạch xoá block, D5). */
 export const AI_DELETE_UNDO_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -72,6 +78,9 @@ export class UndoAiModificationPlanHandler {
     private readonly activity: PageActivityRecorder,
 
     private readonly askLog: AiAskEventRecorder,
+
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -249,5 +258,9 @@ export class UndoAiModificationPlanHandler {
     }
     root.restoreDeleted();
     await this.pageBlockRepository.save(root, context);
+    this.realtime.publish(
+      pageRoom(root.getPageId()),
+      pageBlocksChanged(root.getRowId()),
+    );
   }
 }

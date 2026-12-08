@@ -85,10 +85,18 @@ function setup(blocks: PageBlock[]) {
   const uow = {
     runInTransaction: (fn: (context: unknown) => Promise<unknown>) => fn('ctx'),
   } as unknown as UnitOfWork;
+  const realtime = { publish: jest.fn() };
   return {
     repo,
     cleanup,
-    handler: new CreatePageBlockColumnsHandler(typed, uow, ordering, cleanup),
+    realtime,
+    handler: new CreatePageBlockColumnsHandler(
+      typed,
+      uow,
+      ordering,
+      cleanup,
+      realtime as never,
+    ),
   };
 }
 
@@ -97,7 +105,7 @@ const columns = (ids: string[]) =>
 
 describe('CreatePageBlockColumnsHandler', () => {
   it('puts the blocks side by side where the first one was', async () => {
-    const { handler, repo } = setup([
+    const { handler, repo, realtime } = setup([
       text('a', 0),
       text('b', 1),
       text('c', 2),
@@ -116,14 +124,19 @@ describe('CreatePageBlockColumnsHandler', () => {
       (column) => column.getStyleConfig()?.width_ratio,
     );
     expect(widths).toEqual([0.5, 0.5]);
+    expect(realtime.publish).toHaveBeenCalledWith('page:page-1', {
+      type: 'page.blocks-changed',
+      payload: { rowId: null },
+    });
   });
 
   it('refuses a block beside the block that contains it', async () => {
-    const { handler } = setup([text('t', 0), text('child', 0, 't')]);
+    const { handler, realtime } = setup([text('t', 0), text('child', 0, 't')]);
 
     await expect(
       handler.execute(columns(['t', 'child'])),
     ).rejects.toBeInstanceOf(BadRequestException);
+    expect(realtime.publish).not.toHaveBeenCalled();
   });
 
   it('unwraps the row once a column is all that is left', async () => {

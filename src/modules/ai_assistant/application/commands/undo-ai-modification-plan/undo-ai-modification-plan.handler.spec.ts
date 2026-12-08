@@ -68,6 +68,7 @@ describe('UndoAiModificationPlanHandler', () => {
   let touch: jest.Mock;
   let record: jest.Mock;
   let askLog: { recordUndo: jest.Mock };
+  let realtime: { publish: jest.Mock };
   let handler: UndoAiModificationPlanHandler;
 
   const plan = (...blockIds: string[]) => ({
@@ -124,6 +125,7 @@ describe('UndoAiModificationPlanHandler', () => {
     touch = jest.fn(() => Promise.resolve());
     record = jest.fn(() => Promise.resolve());
     askLog = { recordUndo: jest.fn(() => Promise.resolve()) };
+    realtime = { publish: jest.fn() };
     handler = new UndoAiModificationPlanHandler(
       {
         findByIdAndUserIdForUpdate: jest.fn(() => Promise.resolve(generation)),
@@ -140,6 +142,7 @@ describe('UndoAiModificationPlanHandler', () => {
       } as unknown as AiPageContextTransactionLocker,
       { record } as unknown as PageActivityRecorder,
       askLog as unknown as AiAskEventRecorder,
+      realtime as never,
     );
   });
 
@@ -174,6 +177,10 @@ describe('UndoAiModificationPlanHandler', () => {
       context,
     );
     expect(repo.shiftSiblingOrderIndexes).not.toHaveBeenCalled();
+    expect(realtime.publish).toHaveBeenCalledWith('page:page-1', {
+      type: 'page.blocks-changed',
+      payload: { rowId: null },
+    });
     // Kế hoạch ghi log Ask (L5): one UNDO row after the restore.
     expect(askLog.recordUndo).toHaveBeenCalledTimes(1);
     expect(askLog.recordUndo).toHaveBeenCalledWith(
@@ -262,6 +269,7 @@ describe('UndoAiModificationPlanHandler', () => {
     authorize.mockResolvedValue(false);
     await expect(undo()).rejects.toBeInstanceOf(ForbiddenException);
     expect(repo.save).not.toHaveBeenCalled();
+    expect(realtime.publish).not.toHaveBeenCalled();
   });
 
   it('refuses an unknown generation', async () => {
@@ -279,6 +287,7 @@ describe('UndoAiModificationPlanHandler', () => {
       { lock: jest.fn() } as unknown as AiPageContextTransactionLocker,
       { record } as unknown as PageActivityRecorder,
       askLog as unknown as AiAskEventRecorder,
+      realtime as never,
     );
     await expect(undo()).rejects.toBeInstanceOf(NotFoundException);
     expect(askLog.recordUndo).not.toHaveBeenCalled();

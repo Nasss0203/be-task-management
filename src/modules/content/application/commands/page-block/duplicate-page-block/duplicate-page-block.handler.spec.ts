@@ -61,15 +61,17 @@ function setup(source: PageBlock | null) {
     save: jest.fn((saved: PageBlock) => Promise.resolve(saved)),
   };
 
+  const realtime = { publish: jest.fn() };
   const handler = new DuplicatePageBlockHandler(
     pageBlockRepo as unknown as PageBlockRepository,
     {
       runInTransaction: (fn: (context: unknown) => Promise<unknown>) =>
         fn('ctx'),
     } as unknown as UnitOfWork,
+    realtime as never,
   );
 
-  return { handler, pageBlockRepo };
+  return { handler, pageBlockRepo, realtime };
 }
 
 function savedBlocks(save: jest.Mock): PageBlock[] {
@@ -135,7 +137,7 @@ describe('DuplicatePageBlockHandler', () => {
       id: 'task-text',
       rowId: 'row-1',
     });
-    const { handler, pageBlockRepo } = setup(taskBlock);
+    const { handler, pageBlockRepo, realtime } = setup(taskBlock);
     const findByRowId = jest.fn().mockResolvedValue([taskBlock]);
     Object.assign(pageBlockRepo, { findByRowId });
 
@@ -151,15 +153,20 @@ describe('DuplicatePageBlockHandler', () => {
       'ctx',
     );
     expect(savedBlocks(pageBlockRepo.save)[0].getRowId()).toBe('row-1');
+    expect(realtime.publish).toHaveBeenCalledWith('page:page-1', {
+      type: 'page.blocks-changed',
+      payload: { rowId: 'row-1' },
+    });
   });
 
   it('throws when the block does not exist', async () => {
-    const { handler, pageBlockRepo } = setup(null);
+    const { handler, pageBlockRepo, realtime } = setup(null);
 
     await expect(
       handler.execute(new DuplicatePageBlockCommand('missing', 'user-2')),
     ).rejects.toBeInstanceOf(NotFoundException);
 
     expect(pageBlockRepo.save).not.toHaveBeenCalled();
+    expect(realtime.publish).not.toHaveBeenCalled();
   });
 });

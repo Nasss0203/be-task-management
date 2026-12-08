@@ -43,6 +43,7 @@ describe('UpdatePageBlockHandler for database views', () => {
       { touch: jest.fn() } as never,
       { record: jest.fn() } as never,
       mentions as unknown as PageBlockMentionService,
+      { publish: jest.fn() } as never,
     );
 
     return { handler, repo, mentions };
@@ -102,6 +103,7 @@ describe('UpdatePageBlockHandler mentions', () => {
       { touch: jest.fn() } as never,
       { record: jest.fn() } as never,
       mentions as unknown as PageBlockMentionService,
+      { publish: jest.fn() } as never,
     );
 
     return { handler, block, mentions };
@@ -163,6 +165,7 @@ describe('UpdatePageBlockHandler embeds', () => {
       { touch: jest.fn() } as never,
       { record: jest.fn() } as never,
       { afterSave: jest.fn() } as unknown as PageBlockMentionService,
+      { publish: jest.fn() } as never,
     );
 
     return { handler, block, repo };

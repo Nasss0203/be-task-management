@@ -30,6 +30,12 @@ import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persist
 import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-work.interface';
 import { CreatePageBlockCommand } from './create-page-block.command';
 import type { PageActivityRecorder } from 'src/modules/content/application/ports/page-activity-recorder.port';
+import { pageBlocksChanged } from 'src/modules/content/application/realtime/page-block-realtime.events';
+import {
+  pageRoom,
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+} from 'src/shared/application/ports/realtime-publisher.port';
 
 @Injectable()
 export class CreatePageBlockHandler {
@@ -45,6 +51,8 @@ export class CreatePageBlockHandler {
     private readonly activity: PageActivityRecorder,
     private readonly rowScope: PageBlockRowScopeService,
     private readonly mentions: PageBlockMentionService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -215,6 +223,7 @@ export class CreatePageBlockHandler {
         },
         context,
       );
+      this.realtime.publish(pageRoom(pageId), pageBlocksChanged(rowId));
       return savedBlock;
     });
 
