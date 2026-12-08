@@ -523,15 +523,16 @@ export class AiAskService {
         throw new BadRequestException(
           'Page modification requires a PAGE conversation',
         );
+      const draftConversation = pageConversation ?? conversation;
       let planning: PageInstructionPlanningResult;
       try {
         planning = await this.pagePlanner.generate({
           ...input,
           currentPageId: input.currentPageId ?? undefined,
           selectedPageId: input.selectedPageId ?? undefined,
-          // A GLOBAL conversation never holds Page drafts: the planner opens a
-          // PAGE conversation, also when the PAGE conversation is for another Page.
-          conversationId: pageConversation?.getId(),
+          // A GLOBAL conversation keeps the draft; a PAGE conversation of
+          // another Page makes the planner open a PAGE conversation.
+          conversationId: draftConversation?.getId(),
           conversationPageId: input.shareToken
             ? undefined
             : (pageConversation?.getPageId() ?? undefined),

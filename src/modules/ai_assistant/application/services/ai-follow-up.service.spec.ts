@@ -11,12 +11,13 @@ const generation = (
   status: AiGenerationStatus,
   outputData: unknown,
   createdAt = new Date('2026-12-07T10:00:00Z'),
+  inputData: Record<string, unknown> = {},
 ) => ({
   getId: () => `gen-${capability}`,
   getCapability: () => capability,
   getStatus: () => status,
   getOutputData: () => outputData,
-  getInputData: () => ({}),
+  getInputData: () => inputData,
   getAppliedAt: () => null,
   getCreatedAt: () => createdAt,
 });
@@ -29,13 +30,21 @@ const createdPage = (createdPageId = 'page-new') =>
 
 function fixture(
   turns: unknown[],
-  options: { tables?: string[]; pageError?: Error; workspaceId?: string } = {},
+  options: {
+    tables?: string[];
+    pageError?: Error;
+    workspaceId?: string;
+    pageId?: string;
+  } = {},
 ) {
   const conversation = AiConversation.create({
     id: 'conv-1',
     userId: 'actor',
     workspaceId: 'workspace-1',
-    scope: AiConversationScope.GLOBAL,
+    scope: options.pageId
+      ? AiConversationScope.PAGE
+      : AiConversationScope.GLOBAL,
+    pageId: options.pageId ?? null,
   });
   const getReadablePage = options.pageError
     ? jest.fn().mockRejectedValue(options.pageError)
@@ -189,10 +198,88 @@ describe('adding rows to the table the previous turn created', () => {
     ).resolves.toMatchObject({ kind: 'SENTENCE', pageId: 'page-new' });
   });
 
+  it('follows the Page of the latest draft in a GLOBAL conversation', async () => {
+    const f = fixture([
+      createdPage(),
+      generation(
+        AI_MODIFICATION_PLAN_CAPABILITY,
+        AiGenerationStatus.APPLIED,
+        {},
+        new Date('2026-12-07T11:00:00Z'),
+        { pageId: 'page-edited' },
+      ),
+    ]);
+    await expect(
+      f.service.resolve('thêm 2 dòng nữa', f.conversation),
+    ).resolves.toEqual({
+      kind: 'SENTENCE',
+      instruction:
+        'thêm 2 dòng vào bảng "Marketing Activities" ở trang "Ngành Marketing"',
+      understood: 'Marketing Activities',
+      pageId: 'page-edited',
+    });
+    expect(f.findByPageId).toHaveBeenCalledWith('page-edited');
+  });
+
+  it('follows the Page of a PAGE conversation after an edit', async () => {
+    const f = fixture(
+      [
+        generation(
+          AI_MODIFICATION_PLAN_CAPABILITY,
+          AiGenerationStatus.APPLIED,
+          {},
+        ),
+      ],
+      { pageId: 'page-open' },
+    );
+    await expect(
+      f.service.resolve('thêm 2 dòng nữa', f.conversation),
+    ).resolves.toMatchObject({ kind: 'SENTENCE', pageId: 'page-open' });
+  });
+
   it('needs a conversation', async () => {
     const f = fixture([createdPage()]);
     await expect(
       f.service.resolve('thêm 2 dòng vào bảng', null),
     ).resolves.toBeNull();
   });
+});
+
+describe('other follow-ups in a GLOBAL conversation', () => {
+  const pendingDraft = generation(
+    AI_MODIFICATION_PLAN_CAPABILITY,
+    AiGenerationStatus.COMPLETED,
+    { status: 'PLAN_READY', summary: 'Thêm 2 dòng', operations: [] },
+    new Date('2026-12-07T11:00:00Z'),
+    { pageId: 'page-edited', instruction: 'thêm 2 dòng vào bảng X' },
+  );
+
+  it('discards the pending draft of the latest edit', async () => {
+    const f = fixture([createdPage(), pendingDraft]);
+    await expect(f.service.resolve('huỷ', f.conversation)).resolves.toEqual({
+      kind: 'DISCARD',
+      generationId: `gen-${AI_MODIFICATION_PLAN_CAPABILITY}`,
+      message: 'Đã bỏ bản nháp: Thêm 2 dòng',
+    });
+    expect(f.getReadablePage).toHaveBeenCalledWith('actor', 'page-edited');
+  });
+
+  it.each([
+    ['no edit was drafted', [createdPage()], undefined, undefined],
+    ['a share token is used', [pendingDraft], 'share', undefined],
+    [
+      'the Page cannot be read',
+      [pendingDraft],
+      undefined,
+      new ForbiddenException('Page access denied'),
+    ],
+  ])(
+    'leaves the sentence alone when %s',
+    async (_case, turns, token, error) => {
+      const f = fixture(turns, { pageError: error });
+      await expect(
+        f.service.resolve('huỷ', f.conversation, token),
+      ).resolves.toBeNull();
+    },
+  );
 });

@@ -49,6 +49,10 @@ const PATTERNS: [FollowUpVerb, RegExp][] = [
     /^(?:tao them|them|bo sung|dien them|dien|ghi them)(?: (\d+|hai|ba|bon|nam|mot vai|vai|mot so|mot it))?(?: (?:dong|hang|du lieu|data|muc|ban ghi))+(?: (?:mau|nua|moi))?(?: (?:vao|cho|trong|o))*(?: (?:cai|cac))? bang(?: (?:nay|do|vua tao|moi tao|tren))?(?: (?:nua|di|nhe|voi|giup (?:toi|minh)))*$/u,
   ],
   [
+    'ADD_ROWS',
+    /^(?:tao them|them|bo sung|dien them|ghi them)(?: (\d+|hai|ba|bon|nam|mot vai|vai|mot so|mot it))? (?:dong|hang|ban ghi)(?: (?:mau|moi))? nua(?: (?:di|nhe))?$/u,
+  ],
+  [
     'MORE',
     /^(?:them|add)(?: (?:\d+|mot vai|vai|mot it|mot so|some))?(?: (?:viec|cai|to-do|todo|dong|muc|items?|tasks?))? (?:nua|more|khac)(?: di)?$/u,
   ],

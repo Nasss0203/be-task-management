@@ -11,6 +11,7 @@ import type { DatabaseRepository } from 'src/modules/database/domain/repositorie
 
 import { AI_ASSISTANT_TYPES } from '../../ai-assistant.types';
 import type { AiConversation } from '../../domain/aggregates/ai-conversation/ai-conversation.aggregate';
+import type { AiGeneration } from '../../domain/aggregates/ai-generation/ai-generation.aggregate';
 import { AiConversationScope } from '../../domain/enums/ai-conversation-scope.enum';
 import { AiGenerationStatus } from '../../domain/enums/ai-generation-status.enum';
 import type { AiGenerationRepository } from '../../domain/repositories/ai-generation.repository';
@@ -29,6 +30,11 @@ import {
   type PreviousTurn,
 } from './ai-follow-up';
 import type { AiConversationAccessService } from './ai-conversation-access.service';
+
+function draftPageId(generation: AiGeneration | undefined): string | null {
+  const input = generation?.getInputData() as Record<string, unknown> | null;
+  return typeof input?.pageId === 'string' ? input.pageId : null;
+}
 
 const CREATED_PAGE_GONE =
   'Mình không mở được trang vừa tạo (đã bị xoá hoặc bạn không còn quyền xem). Hãy ghi rõ tên trang và tên bảng.';
@@ -57,22 +63,17 @@ export class AiFollowUpService {
     if (!followUp) return null;
     if (followUp.verb === 'ADD_ROWS')
       return this.addRowsToCreatedPage(followUp, conversation, shareToken);
-    const pageId = conversation.getPageId();
-    if (conversation.getScope() !== AiConversationScope.PAGE || !pageId)
+    const global =
+      conversation.getScope() === AiConversationScope.GLOBAL && !shareToken;
+    if (conversation.getScope() !== AiConversationScope.PAGE && !global)
       return null;
 
-    const latest = (
-      await this.generations.findByConversationId(conversation.getId())
-    )
-      .filter(
-        (g) =>
-          g.getCapability() === AI_MODIFICATION_PLAN_CAPABILITY &&
-          g.getStatus() !== AiGenerationStatus.DISCARDED &&
-          g.getStatus() !== AiGenerationStatus.FAILED,
-      )
-      .sort(
-        (a, b) => b.getCreatedAt().getTime() - a.getCreatedAt().getTime(),
-      )[0];
+    const latest = await this.latestGeneration(conversation, [
+      AI_MODIFICATION_PLAN_CAPABILITY,
+    ]);
+    const pageId = global ? draftPageId(latest) : conversation.getPageId();
+    if (!pageId) return null;
+    if (global && !(await this.canReadPage(conversation, pageId))) return null;
     const output = (latest?.getOutputData() ?? {}) as Record<string, unknown>;
     const input = (latest?.getInputData() ?? {}) as Record<string, unknown>;
     const status = latest?.getStatus();
@@ -104,7 +105,46 @@ export class AiFollowUpService {
         createdAt: block.getCreatedAt(),
       };
     });
-    return resolveFollowUp(followUp, turn, blocks);
+    const resolution = resolveFollowUp(followUp, turn, blocks);
+    return global && resolution.kind === 'SENTENCE'
+      ? { ...resolution, pageId }
+      : resolution;
+  }
+
+  private async latestGeneration(
+    conversation: AiConversation,
+    capabilities: string[],
+  ): Promise<AiGeneration | undefined> {
+    return (await this.generations.findByConversationId(conversation.getId()))
+      .filter(
+        (g) =>
+          capabilities.includes(g.getCapability()) &&
+          g.getStatus() !== AiGenerationStatus.DISCARDED &&
+          g.getStatus() !== AiGenerationStatus.FAILED,
+      )
+      .sort(
+        (a, b) => b.getCreatedAt().getTime() - a.getCreatedAt().getTime(),
+      )[0];
+  }
+
+  private async canReadPage(
+    conversation: AiConversation,
+    pageId: string,
+  ): Promise<boolean> {
+    try {
+      const page = await this.access.getReadablePage(
+        conversation.getUserId(),
+        pageId,
+      );
+      return page.getWorkspaceId() === conversation.getWorkspaceId();
+    } catch (error) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof ForbiddenException
+      )
+        return false;
+      throw error;
+    }
   }
 
   private async addRowsToCreatedPage(
@@ -112,31 +152,30 @@ export class AiFollowUpService {
     conversation: AiConversation,
     shareToken?: string,
   ): Promise<FollowUpResolution | null> {
-    const latest = (
-      await this.generations.findByConversationId(conversation.getId())
-    )
-      .filter(
-        (g) =>
-          (g.getCapability() === PAGE_COMPOSITION_CAPABILITY ||
-            g.getCapability() === AI_MODIFICATION_PLAN_CAPABILITY) &&
-          g.getStatus() !== AiGenerationStatus.DISCARDED &&
-          g.getStatus() !== AiGenerationStatus.FAILED,
-      )
-      .sort(
-        (a, b) => b.getCreatedAt().getTime() - a.getCreatedAt().getTime(),
-      )[0];
-    if (latest?.getCapability() !== PAGE_COMPOSITION_CAPABILITY) return null;
-    if (latest.getStatus() === AiGenerationStatus.COMPLETED)
-      return { kind: 'ASK', message: DRAFT_NOT_APPLIED };
-    const output = latest.getOutputData();
-    const pageId =
-      latest.getStatus() === AiGenerationStatus.APPLIED &&
-      output !== null &&
-      typeof output === 'object' &&
-      !Array.isArray(output) &&
-      typeof output.createdPageId === 'string'
-        ? output.createdPageId
-        : null;
+    const latest = await this.latestGeneration(conversation, [
+      PAGE_COMPOSITION_CAPABILITY,
+      AI_MODIFICATION_PLAN_CAPABILITY,
+    ]);
+    if (!latest) return null;
+    let pageId: string | null;
+    if (latest.getCapability() === PAGE_COMPOSITION_CAPABILITY) {
+      if (latest.getStatus() === AiGenerationStatus.COMPLETED)
+        return { kind: 'ASK', message: DRAFT_NOT_APPLIED };
+      const output = latest.getOutputData();
+      pageId =
+        latest.getStatus() === AiGenerationStatus.APPLIED &&
+        output !== null &&
+        typeof output === 'object' &&
+        !Array.isArray(output) &&
+        typeof output.createdPageId === 'string'
+          ? output.createdPageId
+          : null;
+    } else {
+      pageId =
+        conversation.getScope() === AiConversationScope.GLOBAL
+          ? draftPageId(latest)
+          : conversation.getPageId();
+    }
     if (!pageId) return null;
 
     let title: string;

@@ -82,6 +82,8 @@ describe('detecting a sentence about the previous turn', () => {
     ['Thêm ba dòng vào bảng nhé', 3],
     ['bổ sung dữ liệu mẫu cho bảng', undefined],
     ['điền thêm 2 hàng vào bảng vừa tạo', 2],
+    ['thêm 3 dòng nữa', 3],
+    ['thêm dòng nữa đi', undefined],
   ])('%s → ADD_ROWS (%s)', (sentence, count) => {
     expect(detectFollowUp(sentence)).toEqual(
       count ? { verb: 'ADD_ROWS', count } : { verb: 'ADD_ROWS' },
@@ -91,7 +93,7 @@ describe('detecting a sentence about the previous turn', () => {
   it.each([
     'thêm 3 dòng vào bảng Công việc',
     'thêm 2 dòng vào bảng ở trang Họp tuần',
-    'thêm 3 dòng nữa',
+    'thêm việc nữa',
     'tạo bảng Công việc',
   ])('%s is not about the created table', (sentence) => {
     expect(detectFollowUp(sentence)?.verb).not.toBe('ADD_ROWS');

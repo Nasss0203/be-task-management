@@ -523,6 +523,64 @@ describe('AiModificationPlannerService', () => {
     expect(f.messageRepository.save).not.toHaveBeenCalled();
   });
 
+  it('keeps the draft in a GLOBAL conversation of the same workspace', async () => {
+    const f = createService();
+    f.setConversation(
+      AiConversation.create({
+        id: 'global-thread',
+        userId: 'user-1',
+        workspaceId: 'workspace-1',
+        scope: AiConversationScope.GLOBAL,
+        pageId: null,
+      }),
+    );
+    const result = await f.service.generate({
+      requestId: 'global-1',
+      userId: 'user-1',
+      pageId: 'page-1',
+      instruction: 'Add tasks',
+      conversationId: 'global-thread',
+    });
+    expect(result.conversationId).toBe('global-thread');
+    expect(f.conversationRepository.save).not.toHaveBeenCalled();
+    const generation = (f.generationRepository.save as jest.Mock).mock
+      .calls[0][0];
+    expect(generation.getInputData().pageId).toBe('page-1');
+  });
+
+  it.each([
+    ['another workspace', 'other-workspace', false, undefined],
+    ['an archived one', 'workspace-1', true, undefined],
+    ['a share token', 'workspace-1', false, 'token'],
+  ])(
+    'refuses a GLOBAL conversation of %s before persisting history',
+    async (_label, workspaceId, archived, shareToken) => {
+      const f = createService();
+      const conversation = AiConversation.create({
+        id: 'global-thread',
+        userId: 'user-1',
+        workspaceId,
+        scope: AiConversationScope.GLOBAL,
+        pageId: null,
+      });
+      if (archived) conversation.archive();
+      f.setConversation(conversation);
+      await expect(
+        f.service.generate({
+          requestId: 'global-2',
+          userId: 'user-1',
+          pageId: 'page-1',
+          instruction: 'Add tasks',
+          conversationId: 'global-thread',
+          shareToken,
+        }),
+      ).rejects.toThrow();
+      expect(f.runtime.execute).not.toHaveBeenCalled();
+      expect(f.messageRepository.save).not.toHaveBeenCalled();
+      expect(f.generationRepository.save).not.toHaveBeenCalled();
+    },
+  );
+
   it('persists a failed generation and user message when runtime fails', async () => {
     const f = createService();
     (f.runtime.execute as jest.Mock).mockRejectedValue(

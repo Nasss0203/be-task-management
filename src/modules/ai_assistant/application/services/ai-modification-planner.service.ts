@@ -152,10 +152,14 @@ export class AiModificationPlannerService {
             params.userId,
             context,
           );
+          const holdsDraft =
+            existing?.getScope() === AiConversationScope.PAGE
+              ? existing.getPageId() === pageContext.page.id
+              : existing?.getScope() === AiConversationScope.GLOBAL &&
+                !params.shareToken;
           if (
             !existing ||
-            existing.getScope() !== AiConversationScope.PAGE ||
-            existing.getPageId() !== pageContext.page.id ||
+            !holdsDraft ||
             existing.getWorkspaceId() !== workspaceId
           ) {
             throw new NotFoundException('AI page conversation not found');

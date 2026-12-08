@@ -775,11 +775,11 @@ describe('AiAskService', () => {
       expect(result).not.toHaveProperty('conversationSwitched');
     });
 
-    it('lets the planner open a PAGE conversation for an edit sent from a GLOBAL one', async () => {
+    it('keeps an edit sent from a GLOBAL conversation in that conversation', async () => {
       const f = fixture();
       f.intent('MODIFY_PAGE');
       f.repository.findByIdAndUserId.mockResolvedValue(globalConversation());
-      f.planner.generate.mockResolvedValue(plan('new-page-conv'));
+      f.planner.generate.mockResolvedValue(plan('global-conv'));
       const result = await f.service.ask({
         ...f.input,
         instruction: 'Thêm checklist vào trang "QA"',
@@ -787,13 +787,13 @@ describe('AiAskService', () => {
       });
       expect(result).toMatchObject({
         status: 'PLAN_GENERATED',
-        conversationId: 'new-page-conv',
-        conversationSwitched: true,
+        conversationId: 'global-conv',
       });
+      expect(result).not.toHaveProperty('conversationSwitched');
       const [planning] = f.planner.generate.mock.calls[0] as [
         Record<string, unknown>,
       ];
-      expect(planning.conversationId).toBeUndefined();
+      expect(planning.conversationId).toBe('global-conv');
       expect(planning.conversationPageId).toBeUndefined();
     });
 

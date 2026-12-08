@@ -160,34 +160,60 @@ describe('Ask -> Page Intent -> authorized resolver -> draft planner', () => {
     const dashboard = (f: ReturnType<typeof fixture>, conversationId: string) =>
       f.service.ask({ ...f.input, currentPageId: undefined, conversationId });
 
-    it.each([
-      [
-        'a PAGE conversation of another Page (Q3)',
-        AiConversationScope.PAGE,
-        'q3',
-      ],
-      ['a GLOBAL conversation', AiConversationScope.GLOBAL, null],
-    ])(
-      'opens a PAGE conversation for Q4 instead of failing in %s',
-      async (_label, scope, pageId) => {
-        const f = fixture();
-        const sent = conversation(scope, pageId);
-        f.findConversation.mockResolvedValue(sent);
-        echoConversation(f);
-        expect(await dashboard(f, sent.getId())).toMatchObject({
-          status: 'PLAN_GENERATED',
-          conversationId: 'new-page-conversation',
-          conversationSwitched: true,
-          planning: { page: { pageId: 'q4' } },
-        });
-        // The sent conversation is never written to.
-        expect(f.generate).toHaveBeenCalledTimes(1);
-        expect(
-          (f.generate.mock.calls[0] as [{ conversationId?: string }])[0]
-            .conversationId,
-        ).toBeUndefined();
-      },
-    );
+    it('opens a PAGE conversation for Q4 instead of failing in a PAGE conversation of another Page (Q3)', async () => {
+      const f = fixture();
+      const sent = conversation(AiConversationScope.PAGE, 'q3');
+      f.findConversation.mockResolvedValue(sent);
+      echoConversation(f);
+      expect(await dashboard(f, sent.getId())).toMatchObject({
+        status: 'PLAN_GENERATED',
+        conversationId: 'new-page-conversation',
+        conversationSwitched: true,
+        planning: { page: { pageId: 'q4' } },
+      });
+      expect(f.generate).toHaveBeenCalledTimes(1);
+      expect(
+        (f.generate.mock.calls[0] as [{ conversationId?: string }])[0]
+          .conversationId,
+      ).toBeUndefined();
+    });
+
+    it('keeps the draft for Q4 in the GLOBAL conversation it was asked in', async () => {
+      const f = fixture();
+      f.findConversation.mockResolvedValue(
+        conversation(AiConversationScope.GLOBAL, null),
+      );
+      echoConversation(f);
+      const result = await dashboard(f, 'conv-global');
+      expect(result).toMatchObject({
+        status: 'PLAN_GENERATED',
+        conversationId: 'conv-global',
+        planning: { page: { pageId: 'q4' } },
+      });
+      expect(result).not.toHaveProperty('conversationSwitched');
+      expect(f.generate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          pageId: 'q4',
+          conversationId: 'conv-global',
+        }),
+      );
+    });
+
+    it('still refuses a GLOBAL conversation for an edit asked with a share token', async () => {
+      const f = fixture();
+      f.findConversation.mockResolvedValue(
+        conversation(AiConversationScope.GLOBAL, null),
+      );
+      await expect(
+        f.service.ask({
+          ...f.input,
+          currentPageId: undefined,
+          conversationId: 'conv-global',
+          shareToken: 'token',
+        }),
+      ).rejects.toThrow();
+      expect(f.generate).not.toHaveBeenCalled();
+    });
 
     it('keeps the PAGE conversation of the same Page', async () => {
       const f = fixture();
