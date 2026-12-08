@@ -552,19 +552,9 @@
       "count": 15
     }
   },
-  "src/modules/database/application/commands/set-view-filters/set-view-filters.handler.ts": {
-    "prettier/prettier": {
-      "count": 1
-    }
-  },
   "src/modules/database/application/commands/set-view-group/set-view-group.handler.spec.ts": {
     "prettier/prettier": {
       "count": 6
-    }
-  },
-  "src/modules/database/application/commands/set-view-sorts/set-view-sorts.handler.ts": {
-    "prettier/prettier": {
-      "count": 1
     }
   },
   "src/modules/database/application/dto/database-view-detail.dto.ts": {
