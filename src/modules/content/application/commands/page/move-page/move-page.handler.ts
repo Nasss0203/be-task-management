@@ -21,6 +21,13 @@ import { PublicSubdomainAllocatorService } from '../../../services/public-subdom
 import { PublicationHierarchySynchronizerService } from '../../../services/publication-hierarchy-synchronizer.service';
 import type { PageActivityRecorder } from 'src/modules/content/application/ports/page-activity-recorder.port';
 
+import { PAGE_TREE_CHANGED } from 'src/modules/content/application/realtime/page-tree-realtime.events';
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+
 @Injectable()
 export class MovePageHandler {
   constructor(
@@ -35,6 +42,8 @@ export class MovePageHandler {
     private readonly publicationHierarchy: PublicationHierarchySynchronizerService,
     @Inject(CONTENT_TYPES.ports.PageActivityRecorder)
     private readonly activity: PageActivityRecorder,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: MovePageCommand): Promise<void> {
@@ -258,6 +267,10 @@ export class MovePageHandler {
           kind: 'MOVED',
         },
         manager,
+      );
+      this.realtime.publish(
+        workspaceRoom(command.workspaceId),
+        PAGE_TREE_CHANGED,
       );
     });
   }

@@ -47,6 +47,7 @@ import { PublicSubdomainAllocatorService } from './services/public-subdomain-all
 import { PublicationAvailabilityService } from './services/publication-availability.service';
 import { PublicationHierarchySynchronizerService } from './services/publication-hierarchy-synchronizer.service';
 import { PublishedSiteThemeService } from './services/published-site-theme.service';
+import type { RealtimePublisher } from 'src/shared/application/ports/realtime-publisher.port';
 
 const siteTheme = new PublishedSiteThemeService({
   findReadyImages: () => Promise.resolve([]),
@@ -72,7 +73,12 @@ describe('root-owned public sites', () => {
   let visibility: UpdatePageVisibilityHandler;
   const authorize = jest.fn().mockResolvedValue(true);
   const auth = { authorize } as unknown as AuthorizationService;
-  const uow: UnitOfWork = { runInTransaction: (fn) => fn(context) };
+  const uow: UnitOfWork = {
+    runInTransaction: (fn) => fn(context),
+    afterCommit: (callback) => callback(),
+  };
+  const realtime = { publish: jest.fn() };
+  const realtimePublisher = realtime as unknown as RealtimePublisher;
   const assertWithinLimit = jest.fn();
   const entitlements = {
     assertWithinLimit,
@@ -111,6 +117,7 @@ describe('root-owned public sites', () => {
     sites = new Map();
     publications = new Map();
     authorize.mockReset().mockResolvedValue(true);
+    realtime.publish.mockClear();
     pageRepo = {
       lockWorkspaceHierarchy: async () => undefined,
       lockGlobalSubdomainAllocation: async () => undefined,
@@ -237,6 +244,7 @@ describe('root-owned public sites', () => {
       tree,
       allocator,
       activity,
+      realtimePublisher,
     );
     duplicate = new DuplicatePageHandler(
       pageRepo,
@@ -249,6 +257,7 @@ describe('root-owned public sites', () => {
       allocator,
       activity,
       auth,
+      realtimePublisher,
     );
     move = new MovePageHandler(
       pageRepo,
@@ -257,6 +266,7 @@ describe('root-owned public sites', () => {
       allocator,
       hierarchy,
       activity,
+      realtimePublisher,
     );
     publish = new PublishSiteHandler(
       pageRepo,
@@ -275,6 +285,28 @@ describe('root-owned public sites', () => {
       tree,
       entitlements,
     );
+  });
+
+  it('tells the workspace room after creating, duplicating and moving a Page, not after a rejected move', async () => {
+    const home = await createPage('Home');
+    const about = await createPage('About');
+    await duplicate.execute(
+      new DuplicatePageCommand('user', workspace, home.getId()),
+    );
+    await movePage(about, home);
+
+    expect(realtime.publish).toHaveBeenCalledTimes(4);
+    expect(realtime.publish).toHaveBeenCalledWith(`workspace:${workspace}`, {
+      type: 'page.tree-changed',
+      payload: {},
+    });
+
+    realtime.publish.mockClear();
+    authorize.mockResolvedValue(false);
+    await expect(movePage(about, null)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(realtime.publish).not.toHaveBeenCalled();
   });
 
   it('does not publish when the plan has no public pages', async () => {
@@ -966,6 +998,7 @@ describe('root-owned public sites', () => {
       updatedAt: original.getUpdatedAt(),
     });
     const rollback: UnitOfWork = {
+      afterCommit: (callback) => callback(),
       runInTransaction: async (fn) => {
         try {
           return await fn(context);
@@ -997,6 +1030,7 @@ describe('root-owned public sites', () => {
       allocator,
       hierarchy,
       { record: async () => undefined } as unknown as PageActivityRecorder,
+      realtimePublisher,
     );
     await expect(
       moveWithRollback.execute(

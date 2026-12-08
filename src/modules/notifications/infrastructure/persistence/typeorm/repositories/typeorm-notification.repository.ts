@@ -3,8 +3,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { PersistenceContext } from 'src/shared/infrastructure/persistence/persistence-context';
 import {
   EntityManager,
-  In,
-  IsNull,
   Repository,
   UpdateQueryBuilder,
   WhereExpressionBuilder,
@@ -206,7 +204,7 @@ export class TypeOrmNotificationRepository implements NotificationRepository {
   async updateInviteNotificationStatus(
     input: UpdateInviteNotificationStatusRepositoryInput,
     context?: PersistenceContext,
-  ): Promise<number> {
+  ): Promise<string[]> {
     const repo = this.getRepo(context);
 
     const notifications = await repo
@@ -220,7 +218,7 @@ export class TypeOrmNotificationRepository implements NotificationRepository {
       .getMany();
 
     if (notifications.length === 0) {
-      return 0;
+      return [];
     }
 
     const updatedNotifications = notifications.map((notification) => {
@@ -234,7 +232,7 @@ export class TypeOrmNotificationRepository implements NotificationRepository {
 
     const savedNotifications = await repo.save(updatedNotifications);
 
-    return savedNotifications.length;
+    return savedNotifications.map((notification) => notification.receiverId);
   }
 
   async updatePageAccessRequestNotificationStatus(
@@ -351,14 +349,21 @@ export class TypeOrmNotificationRepository implements NotificationRepository {
     sourceType: NotificationSourceType,
     sourceIds: string[],
     context?: PersistenceContext,
-  ): Promise<number> {
-    if (sourceIds.length === 0) return 0;
+  ): Promise<string[]> {
+    if (sourceIds.length === 0) return [];
 
-    const result = await this.getRepo(context).update(
-      { sourceType, sourceId: In(sourceIds), archivedAt: IsNull() },
-      { archivedAt: () => 'CURRENT_TIMESTAMP' },
+    const result = await this.getRepo(context)
+      .createQueryBuilder()
+      .update(Notification)
+      .set({ archivedAt: () => 'CURRENT_TIMESTAMP' })
+      .where('source_type = :sourceType', { sourceType })
+      .andWhere('source_id IN (:...sourceIds)', { sourceIds })
+      .andWhere('archived_at IS NULL')
+      .returning('receiver_id')
+      .execute();
+
+    return (result.raw as Array<{ receiver_id: string }>).map(
+      (row) => row.receiver_id,
     );
-
-    return result.affected ?? 0;
   }
 }

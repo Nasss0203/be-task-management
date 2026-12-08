@@ -129,6 +129,7 @@ describe('UseTemplateHandler Regression Tests', () => {
     });
 
   let freeClaims: { claim: jest.Mock };
+  let realtime: { publish: jest.Mock };
 
   beforeEach(() => {
     freeClaims = {
@@ -193,6 +194,7 @@ describe('UseTemplateHandler Regression Tests', () => {
     } as unknown as jest.Mocked<DatabaseProvisioningPort>;
 
     uow = {
+      afterCommit: jest.fn(),
       runInTransaction: jest
         .fn()
         .mockImplementation((fn: (ctx: PersistenceContext) => unknown) =>
@@ -209,6 +211,8 @@ describe('UseTemplateHandler Regression Tests', () => {
       findById: jest.fn(),
     } as unknown as jest.Mocked<TemplateAnalyticsEventRepository>;
 
+    realtime = { publish: jest.fn() };
+
     handler = new UseTemplateHandler(
       pageTemplateRepository,
       templateVersionRepository,
@@ -223,6 +227,7 @@ describe('UseTemplateHandler Regression Tests', () => {
       releaseRepository,
       freeClaims,
       analyticsEvents,
+      realtime as never,
     );
 
     // Default setups for blocks and databases
@@ -303,6 +308,10 @@ describe('UseTemplateHandler Regression Tests', () => {
         }),
         mockContext,
       );
+      expect(realtime.publish).toHaveBeenCalledWith(
+        `workspace:${destinationWorkspaceId}`,
+        { type: 'page.tree-changed', payload: {} },
+      );
     });
   });
 
@@ -329,6 +338,7 @@ describe('UseTemplateHandler Regression Tests', () => {
         new ForbiddenException('This template is not available on the marketplace'),
       );
       expect(freeClaims.claim).not.toHaveBeenCalled();
+      expect(realtime.publish).not.toHaveBeenCalled();
     });
   });
 

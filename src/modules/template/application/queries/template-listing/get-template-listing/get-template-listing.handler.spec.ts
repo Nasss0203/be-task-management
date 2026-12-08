@@ -37,7 +37,10 @@ describe('Listing management category responses', () => {
   const templatePort = templates as unknown as PageTemplateRepository;
   const listingPort = listings as unknown as TemplateListingRepository;
   const auth = authorization as unknown as AuthorizationService;
-  const uow: UnitOfWork = { runInTransaction: (fn) => fn(context) };
+  const uow: UnitOfWork = {
+    runInTransaction: (fn) => fn(context),
+    afterCommit: (callback) => callback(),
+  };
   const handler = new GetTemplateListingHandler(
     templatePort,
     listingPort,

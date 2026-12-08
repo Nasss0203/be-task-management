@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { DATABASE_ENTITIES } from 'src/database/entities';
-import { NotificationType } from '../../../../domain/entities/notification.entity';
+import {
+  NotificationSourceType,
+  NotificationType,
+} from '../../../../domain/entities/notification.entity';
 import { Notification } from '../entities/notification.orm-entity';
 import { TypeOrmNotificationRepository } from './typeorm-notification.repository';
 
@@ -244,5 +247,42 @@ describePostgres('TypeOrmNotificationRepository with real PostgreSQL', () => {
       [deliveryId],
     );
     expect(rows).toEqual([{ title: 'Lời mời tham gia Teamspace' }]);
+  });
+
+  it('archives notifications of the given sources once and returns their receivers', async () => {
+    const commentId = randomUUID();
+    const otherCommentId = randomUUID();
+    for (const [receiverId, sourceId] of [
+      [alice, commentId],
+      [bob, commentId],
+      [alice, otherCommentId],
+    ]) {
+      await db.query(
+        `INSERT INTO pg_temp.notifications (id, receiver_id, source_type, source_id, type, title)
+         VALUES ($1, $2, 'comment', $3, $4, 'Title')`,
+        [
+          randomUUID(),
+          receiverId,
+          sourceId,
+          NotificationType.COMMENT_MENTIONED,
+        ],
+      );
+    }
+
+    const receivers = await repository.archiveBySources(
+      NotificationSourceType.COMMENT,
+      [commentId],
+    );
+    const retry = await repository.archiveBySources(
+      NotificationSourceType.COMMENT,
+      [commentId],
+    );
+
+    expect([...receivers].sort()).toEqual([alice, bob].sort());
+    expect(retry).toEqual([]);
+    const active = await db.query<Array<{ source_id: string }>>(
+      `SELECT source_id FROM pg_temp.notifications WHERE archived_at IS NULL`,
+    );
+    expect(active).toEqual([{ source_id: otherCommentId }]);
   });
 });

@@ -54,6 +54,13 @@ export type UseTemplateResult = {
   pageId: string;
 };
 
+import { PAGE_TREE_CHANGED } from 'src/modules/content/application/realtime/page-tree-realtime.events';
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+
 @Injectable()
 export class UseTemplateHandler {
   constructor(
@@ -94,6 +101,9 @@ export class UseTemplateHandler {
 
     @Inject(MARKETPLACE_TYPES.repositories.TemplateAnalyticsEventRepository)
     private readonly analyticsEvents: TemplateAnalyticsEventRepository,
+
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: UseTemplateCommand): Promise<UseTemplateResult> {
@@ -298,6 +308,10 @@ export class UseTemplateHandler {
           coverUrl: template.getCoverUrl(),
         },
         context,
+      );
+      this.realtime.publish(
+        workspaceRoom(command.workspaceId),
+        PAGE_TREE_CHANGED,
       );
 
       const provisioningResult =

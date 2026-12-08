@@ -7,6 +7,7 @@ import {
   NotificationType,
 } from '../../domain/entities/notification.entity';
 import type { NotificationRepository } from '../../domain/repositories/notification.repository';
+import type { RealtimePublisher } from 'src/shared/application/ports/realtime-publisher.port';
 import { CreateNotificationServiceImpl } from './create-notification.service';
 
 const DELIVERY_ID = '22222222-2222-4222-8222-222222222222';
@@ -39,9 +40,11 @@ describe('CreateNotificationServiceImpl.createNotificationOnce', () => {
     Parameters<NotificationRepository['insertNotificationIfAbsent']>
   >();
   const emit = jest.fn();
+  const publish = jest.fn();
   const service = new CreateNotificationServiceImpl(
     { insertNotificationIfAbsent } as unknown as NotificationRepository,
     { emit } as unknown as EventEmitter2,
+    { publish } as RealtimePublisher,
   );
 
   const input = {
@@ -71,6 +74,11 @@ describe('CreateNotificationServiceImpl.createNotificationOnce', () => {
       'notification.created',
       expect.objectContaining({ recipientUserId: RECEIVER_ID }),
     );
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(publish).toHaveBeenCalledWith(`user:${RECEIVER_ID}`, {
+      type: 'notification.created',
+      payload: { notificationId: DELIVERY_ID, workspaceId: null },
+    });
   });
 
   it('does not emit again when a retry finds the notification already stored', async () => {
@@ -81,6 +89,7 @@ describe('CreateNotificationServiceImpl.createNotificationOnce', () => {
     ).resolves.toBeNull();
 
     expect(emit).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
   });
 
   it('rejects a missing recipient or blank title without writing', async () => {

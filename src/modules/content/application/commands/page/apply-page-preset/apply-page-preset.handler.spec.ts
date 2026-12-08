@@ -21,11 +21,20 @@ describe('ApplyPagePresetHandler', () => {
     ),
   };
 
+  const pageRepo = {
+    findById: jest
+      .fn()
+      .mockResolvedValue({ getWorkspaceId: () => 'workspace-1' }),
+  };
+  const realtime = { publish: jest.fn() };
+
   const handler = new ApplyPagePresetHandler(
     pageBlockRepo as never,
     pageProvisioning as never,
     uow as never,
     { record: jest.fn(() => Promise.resolve()) } as never,
+    pageRepo as never,
+    realtime as never,
   );
 
   beforeEach(() => jest.clearAllMocks());
@@ -43,6 +52,23 @@ describe('ApplyPagePresetHandler', () => {
     const [input] = pageProvisioning.createBlocksFromSnapshot.mock.calls[0];
     expect(input.pageId).toBe('page-1');
     expect(input.blocks.length).toBeGreaterThan(0);
+    expect(realtime.publish).toHaveBeenCalledWith('workspace:workspace-1', {
+      type: 'page.tree-changed',
+      payload: {},
+    });
+  });
+
+  it('rejects a missing page without touching blocks or telling the workspace', async () => {
+    pageRepo.findById.mockResolvedValueOnce(null);
+
+    await expect(
+      handler.execute(
+        new ApplyPagePresetCommand('page-1', PagePreset.TODO_LIST, 'user-1'),
+      ),
+    ).rejects.toThrow('Page not found');
+
+    expect(pageBlockRepo.saveMany).not.toHaveBeenCalled();
+    expect(realtime.publish).not.toHaveBeenCalled();
   });
 
   it('passes the preset database along with the blocks', async () => {

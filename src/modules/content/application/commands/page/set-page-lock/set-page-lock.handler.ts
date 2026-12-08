@@ -11,11 +11,20 @@ export interface PageLockState {
   lockedBy: string | null;
 }
 
+import { PAGE_TREE_CHANGED } from 'src/modules/content/application/realtime/page-tree-realtime.events';
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+
 @Injectable()
 export class SetPageLockHandler {
   constructor(
     @Inject(CONTENT_TYPES.repositories.PageRepository)
     private readonly pageRepo: PageRepository,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: SetPageLockCommand): Promise<PageLockState> {
@@ -29,6 +38,11 @@ export class SetPageLockHandler {
     if (!page) {
       throw new NotFoundException('Page not found');
     }
+
+    this.realtime.publish(
+      workspaceRoom(page.getWorkspaceId()),
+      PAGE_TREE_CHANGED,
+    );
 
     return {
       isLocked: page.isLocked(),

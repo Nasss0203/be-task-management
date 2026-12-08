@@ -12,6 +12,7 @@ describe('PermanentlyDeletePageHandler teamspace access', () => {
     deletePermanently: jest.Mock;
   };
   let authorization: { authorize: jest.Mock };
+  let realtime: { publish: jest.Mock };
   let handler: PermanentlyDeletePageHandler;
 
   const command = new PermanentlyDeletePageCommand('workspace', 'page', 'user');
@@ -29,12 +30,14 @@ describe('PermanentlyDeletePageHandler teamspace access', () => {
       deletePermanently: jest.fn().mockResolvedValue(undefined),
     };
     authorization = { authorize: jest.fn().mockResolvedValue(true) };
+    realtime = { publish: jest.fn() };
     handler = new PermanentlyDeletePageHandler(
       pageRepo as never,
       {
         runInTransaction: jest.fn((fn: (m: unknown) => unknown) => fn(manager)),
       } as never,
       authorization as never,
+      realtime as never,
     );
   });
 
@@ -50,12 +53,17 @@ describe('PermanentlyDeletePageHandler teamspace access', () => {
       target: { type: 'teamspace', id: 'teamspace', workspaceId: 'workspace' },
     });
     expect(pageRepo.deletePermanently).not.toHaveBeenCalled();
+    expect(realtime.publish).not.toHaveBeenCalled();
   });
 
   it('deletes a page in a teamspace the user can see', async () => {
     await handler.execute(command);
 
     expect(pageRepo.deletePermanently).toHaveBeenCalledWith('page', manager);
+    expect(realtime.publish).toHaveBeenCalledWith('workspace:workspace', {
+      type: 'page.tree-changed',
+      payload: {},
+    });
   });
 
   it('skips the teamspace check for a page outside any teamspace', async () => {

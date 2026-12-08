@@ -1,0 +1,230 @@
+import { INestApplication } from '@nestjs/common';
+import { JwtModule, JwtService } from '@nestjs/jwt';
+import { Test } from '@nestjs/testing';
+import type { Server } from 'http';
+import type { AddressInfo } from 'net';
+import { io, type Socket } from 'socket.io-client';
+import { IDENTITY_TYPES } from 'src/modules/identity/identity.types';
+import { AuthorizationService } from 'src/modules/permission/application/services/authorization.service';
+import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
+
+import { RealtimeGateway } from './realtime.gateway';
+import { REALTIME_EVENT, REALTIME_NAMESPACE } from './realtime-rooms';
+import { SocketIoRealtimePublisher } from './socket-io-realtime.publisher';
+
+const SECRET = 'realtime-test-secret';
+const PAGE_ID = '11111111-1111-4111-8111-111111111111';
+const OTHER_PAGE_ID = '22222222-2222-4222-8222-222222222222';
+
+describe('RealtimeGateway', () => {
+  let app: INestApplication;
+  let url: string;
+  let jwt: JwtService;
+  let gateway: RealtimeGateway;
+  const sockets: Socket[] = [];
+  const users = new Map<string, { isActive: boolean }>();
+  const authorize = jest.fn();
+  const afterCommitCallbacks: Array<() => void> = [];
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [JwtModule.register({ secret: SECRET })],
+      providers: [
+        RealtimeGateway,
+        SocketIoRealtimePublisher,
+        {
+          provide: IDENTITY_TYPES.services.FindUserService,
+          useValue: {
+            findUserById: (id: string) =>
+              Promise.resolve(users.get(id) ?? null),
+          },
+        },
+        { provide: AuthorizationService, useValue: { authorize } },
+        {
+          provide: PERSISTENCE_TYPES.UnitOfWork,
+          useValue: {
+            afterCommit: (callback: () => void) =>
+              afterCommitCallbacks.push(callback),
+          },
+        },
+      ],
+    }).compile();
+
+    app = moduleRef.createNestApplication();
+    await app.listen(0);
+    const server = app.getHttpServer() as Server;
+    const { port } = server.address() as AddressInfo;
+    url = `http://127.0.0.1:${port}${REALTIME_NAMESPACE}`;
+    jwt = moduleRef.get(JwtService);
+    gateway = moduleRef.get(RealtimeGateway);
+  });
+
+  beforeEach(() => {
+    users.clear();
+    users.set('user-a', { isActive: true });
+    users.set('user-b', { isActive: true });
+    users.set('user-off', { isActive: false });
+    authorize.mockReset();
+    authorize.mockResolvedValue(true);
+    afterCommitCallbacks.length = 0;
+  });
+
+  afterEach(() => {
+    sockets.splice(0).forEach((socket) => socket.disconnect());
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  const connect = (token?: string) => {
+    const socket = io(url, {
+      transports: ['websocket'],
+      auth: token === undefined ? {} : { token },
+      reconnection: false,
+      forceNew: true,
+    });
+    sockets.push(socket);
+    return new Promise<Socket>((resolve, reject) => {
+      socket.once('connect', () => resolve(socket));
+      socket.once('connect_error', reject);
+    });
+  };
+
+  const tokenFor = (userId: string) => jwt.signAsync({ id: userId });
+
+  const join = (socket: Socket, room: unknown) =>
+    socket.emitWithAck('join', { room }) as Promise<{
+      ok: boolean;
+      code?: string;
+    }>;
+
+  const nextEvent = (socket: Socket) =>
+    new Promise<unknown>((resolve) => socket.once(REALTIME_EVENT, resolve));
+
+  it.each([
+    ['no token', undefined],
+    ['a malformed token', 'not-a-jwt'],
+  ])('rejects a handshake with %s', async (_label, token) => {
+    await expect(connect(token)).rejects.toThrow('REALTIME_UNAUTHENTICATED');
+  });
+
+  it('rejects a token signed with another secret', async () => {
+    const forged = await new JwtService({ secret: 'other' }).signAsync({
+      id: 'user-a',
+    });
+
+    await expect(connect(forged)).rejects.toThrow('REALTIME_UNAUTHENTICATED');
+  });
+
+  it('rejects an inactive or unknown user', async () => {
+    await expect(connect(await tokenFor('user-off'))).rejects.toThrow(
+      'REALTIME_UNAUTHENTICATED',
+    );
+    await expect(connect(await tokenFor('ghost'))).rejects.toThrow(
+      'REALTIME_UNAUTHENTICATED',
+    );
+  });
+
+  it('joins a page room only after the read permission check passes', async () => {
+    const socket = await connect(await tokenFor('user-a'));
+
+    await expect(join(socket, `page:${PAGE_ID}`)).resolves.toEqual({
+      ok: true,
+    });
+    expect(authorize).toHaveBeenCalledWith({
+      userId: 'user-a',
+      permissions: ['page.read'],
+      target: { type: 'page', id: PAGE_ID },
+    });
+
+    authorize.mockResolvedValueOnce(false);
+    await expect(join(socket, `page:${OTHER_PAGE_ID}`)).resolves.toEqual({
+      ok: false,
+      code: 'REALTIME_FORBIDDEN',
+    });
+  });
+
+  it('checks workspace rooms with the workspace read permission', async () => {
+    const socket = await connect(await tokenFor('user-a'));
+
+    await join(socket, `workspace:${PAGE_ID}`);
+
+    expect(authorize).toHaveBeenCalledWith(
+      expect.objectContaining({
+        permissions: ['workspace.read'],
+        target: { type: 'workspace', id: PAGE_ID },
+      }),
+    );
+  });
+
+  it.each([
+    [`user:user-b`],
+    ['page:not-a-uuid'],
+    [`teamspace:${PAGE_ID}`],
+    [42],
+  ])('refuses to join %p', async (room) => {
+    const socket = await connect(await tokenFor('user-a'));
+
+    await expect(join(socket, room)).resolves.toEqual({
+      ok: false,
+      code: 'REALTIME_INVALID_ROOM',
+    });
+    expect(authorize).not.toHaveBeenCalled();
+  });
+
+  it('delivers to the room only after commit and skips the sending socket', async () => {
+    const sender = await connect(await tokenFor('user-a'));
+    const viewer = await connect(await tokenFor('user-b'));
+    const outsider = await connect(await tokenFor('user-b'));
+    await join(sender, `page:${PAGE_ID}`);
+    await join(viewer, `page:${PAGE_ID}`);
+
+    const senderGot = jest.fn();
+    const outsiderGot = jest.fn();
+    sender.on(REALTIME_EVENT, senderGot);
+    outsider.on(REALTIME_EVENT, outsiderGot);
+
+    const publisher = app.get(SocketIoRealtimePublisher);
+    const event = { type: 'page-block.changed', payload: { pageId: PAGE_ID } };
+    gateway.emitToRoom(`page:${PAGE_ID}`, event, sender.id);
+    await expect(nextEvent(viewer)).resolves.toEqual({
+      room: `page:${PAGE_ID}`,
+      ...event,
+    });
+
+    publisher.publish(`page:${PAGE_ID}`, event);
+    expect(afterCommitCallbacks).toHaveLength(1);
+
+    const received = nextEvent(viewer);
+    afterCommitCallbacks[0]();
+    await expect(received).resolves.toEqual({
+      room: `page:${PAGE_ID}`,
+      ...event,
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(senderGot).toHaveBeenCalledTimes(1);
+    expect(outsiderGot).not.toHaveBeenCalled();
+  });
+
+  it('puts every socket of a user in its user room', async () => {
+    const first = await connect(await tokenFor('user-a'));
+    const second = await connect(await tokenFor('user-a'));
+    const event = { type: 'notification.created', payload: {} };
+
+    const both = Promise.all([nextEvent(first), nextEvent(second)]);
+    gateway.emitToRoom('user:user-a', event);
+
+    const envelope = { room: 'user:user-a', ...event };
+    await expect(both).resolves.toEqual([envelope, envelope]);
+  });
+
+  it('cannot leave its own user room', async () => {
+    const socket = await connect(await tokenFor('user-a'));
+
+    await expect(
+      socket.emitWithAck('leave', { room: 'user:user-a' }),
+    ).resolves.toEqual({ ok: false, code: 'REALTIME_INVALID_ROOM' });
+  });
+});

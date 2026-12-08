@@ -1,0 +1,27 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type {
+  RealtimeEvent,
+  RealtimePublisher,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
+import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-work.interface';
+
+import { RealtimeGateway } from './realtime.gateway';
+import { currentSocketId } from './socket-id.middleware';
+
+@Injectable()
+export class SocketIoRealtimePublisher implements RealtimePublisher {
+  constructor(
+    private readonly gateway: RealtimeGateway,
+    @Inject(PERSISTENCE_TYPES.UnitOfWork)
+    private readonly unitOfWork: UnitOfWork,
+  ) {}
+
+  publish(room: string, event: RealtimeEvent): void {
+    const exceptSocketId = currentSocketId();
+
+    this.unitOfWork.afterCommit(() =>
+      this.gateway.emitToRoom(room, event, exceptSocketId),
+    );
+  }
+}

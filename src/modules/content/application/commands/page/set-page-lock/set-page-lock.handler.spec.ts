@@ -32,11 +32,18 @@ describe('SetPageLockHandler', () => {
       setLocked: jest.fn().mockResolvedValue(undefined),
       findById: jest.fn().mockResolvedValue(found),
     };
-    return { repo, handler: new SetPageLockHandler(repo as never) };
+    const realtime = { publish: jest.fn() };
+    return {
+      repo,
+      realtime,
+      handler: new SetPageLockHandler(repo as never, realtime as never),
+    };
   };
 
   it('locks the page as the actor and returns who holds the lock', async () => {
-    const { repo, handler } = setup(page({ at: lockedAt, by: 'first-locker' }));
+    const { repo, realtime, handler } = setup(
+      page({ at: lockedAt, by: 'first-locker' }),
+    );
 
     await expect(
       handler.execute(new SetPageLockCommand('page', true, 'actor')),
@@ -46,6 +53,10 @@ describe('SetPageLockHandler', () => {
       lockedBy: 'first-locker',
     });
     expect(repo.setLocked).toHaveBeenCalledWith('page', 'actor');
+    expect(realtime.publish).toHaveBeenCalledWith('workspace:workspace', {
+      type: 'page.tree-changed',
+      payload: {},
+    });
   });
 
   it('unlocks by clearing the lock owner', async () => {
@@ -58,10 +69,11 @@ describe('SetPageLockHandler', () => {
   });
 
   it('fails when the page is gone', async () => {
-    const { handler } = setup(null);
+    const { realtime, handler } = setup(null);
 
     await expect(
       handler.execute(new SetPageLockCommand('page', true, 'actor')),
     ).rejects.toBeInstanceOf(NotFoundException);
+    expect(realtime.publish).not.toHaveBeenCalled();
   });
 });

@@ -100,6 +100,7 @@ describe('AI generation Confirm concurrency', () => {
       save,
     } as unknown as AiGenerationRepository;
     const unitOfWork: UnitOfWork = {
+      afterCommit: (callback) => callback(),
       runInTransaction: async (fn) => {
         const context = { unlock: () => undefined };
         try {

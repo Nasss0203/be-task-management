@@ -82,7 +82,7 @@ export interface NotificationRepository {
   updateInviteNotificationStatus(
     input: UpdateInviteNotificationStatusRepositoryInput,
     context?: PersistenceContext,
-  ): Promise<number>;
+  ): Promise<string[]>;
 
   updatePageAccessRequestNotificationStatus(
     input: UpdatePageAccessRequestNotificationStatusRepositoryInput,
@@ -111,5 +111,5 @@ export interface NotificationRepository {
     sourceType: NotificationSourceType,
     sourceIds: string[],
     context?: PersistenceContext,
-  ): Promise<number>;
+  ): Promise<string[]>;
 }

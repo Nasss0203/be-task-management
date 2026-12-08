@@ -111,6 +111,7 @@ describe('ClaimFreeTemplateHandler Regression Tests', () => {
     } as unknown as jest.Mocked<TemplateEntitlementRepository>;
 
     unitOfWork = {
+      afterCommit: jest.fn(),
       runInTransaction: jest
         .fn()
         .mockImplementation((fn: (ctx: PersistenceContext) => unknown) =>

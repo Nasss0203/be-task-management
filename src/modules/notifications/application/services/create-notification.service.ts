@@ -1,5 +1,10 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  userRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
 import { PersistenceContext } from 'src/shared/domain/persistence-context';
 import {
   NotificationModel,
@@ -13,6 +18,7 @@ import {
   CreateNotificationServiceInput,
 } from '../ports/create-notification.service.port';
 import { NOTIFICATION_CREATED_EVENT } from './notification-created.event';
+import { NOTIFICATION_REALTIME_EVENTS } from './notification-realtime.events';
 
 @Injectable()
 export class CreateNotificationServiceImpl implements CreateNotificationService {
@@ -21,6 +27,9 @@ export class CreateNotificationServiceImpl implements CreateNotificationService 
     private readonly notificationRepository: NotificationRepository,
 
     private readonly eventEmitter: EventEmitter2,
+
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtimePublisher: RealtimePublisher,
   ) {}
 
   async createNotification(
@@ -97,6 +106,14 @@ export class CreateNotificationServiceImpl implements CreateNotificationService 
   }
 
   private emitCreated(notification: NotificationModel): void {
+    this.realtimePublisher.publish(userRoom(notification.receiverId), {
+      type: NOTIFICATION_REALTIME_EVENTS.created,
+      payload: {
+        notificationId: notification.id,
+        workspaceId: notification.workspaceId,
+      },
+    });
+
     this.eventEmitter.emit(NOTIFICATION_CREATED_EVENT, {
       recipientUserId: notification.receiverId,
       notification: {

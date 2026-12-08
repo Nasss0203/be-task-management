@@ -1,4 +1,4 @@
-import { type Provider } from '@nestjs/common';
+import { Global, Module, type Provider } from '@nestjs/common';
 import {
   MODULE_METADATA,
   SELF_DECLARED_DEPS_METADATA,
@@ -8,9 +8,19 @@ import { getDataSourceToken } from '@nestjs/typeorm';
 import { ConfigModule } from '@nestjs/config';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { TeamspaceModule } from 'src/modules/teamspace/teamspace.module';
+import { REALTIME_PUBLISHER } from 'src/shared/application/ports/realtime-publisher.port';
 import { CreateDefaultWorkspaceHandler } from './application/commands/workspace/create-default-workspace/create-default-workspace.handler';
 import { WorkspaceModule } from './workspace.module';
 import { WORKSPACE_TYPES } from './workspace.types';
+
+@Global()
+@Module({
+  providers: [
+    { provide: REALTIME_PUBLISHER, useValue: { publish: () => undefined } },
+  ],
+  exports: [REALTIME_PUBLISHER],
+})
+class RealtimePublisherTestModule {}
 
 describe('Workspace application DI', () => {
   it('compiles WorkspaceModule and TeamspaceModule with an inert data source', async () => {
@@ -42,6 +52,7 @@ describe('Workspace application DI', () => {
           ],
         }),
         EventEmitterModule.forRoot(),
+        RealtimePublisherTestModule,
         WorkspaceModule,
         TeamspaceModule,
       ],

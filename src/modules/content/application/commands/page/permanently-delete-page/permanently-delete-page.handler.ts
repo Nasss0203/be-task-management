@@ -12,6 +12,13 @@ import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persist
 import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-work.interface';
 import { PermanentlyDeletePageCommand } from './permanently-delete-page.command';
 
+import { PAGE_TREE_CHANGED } from 'src/modules/content/application/realtime/page-tree-realtime.events';
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+
 @Injectable()
 export class PermanentlyDeletePageHandler {
   constructor(
@@ -22,6 +29,8 @@ export class PermanentlyDeletePageHandler {
     private readonly uow: UnitOfWork,
 
     private readonly authorizationService: AuthorizationService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: PermanentlyDeletePageCommand): Promise<void> {
@@ -56,6 +65,10 @@ export class PermanentlyDeletePageHandler {
       }
 
       await this.pageRepo.deletePermanently(command.pageId, manager);
+      this.realtime.publish(
+        workspaceRoom(command.workspaceId),
+        PAGE_TREE_CHANGED,
+      );
     });
   }
 }

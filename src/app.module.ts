@@ -35,6 +35,7 @@ import { TemplateModule } from './modules/template/template.module';
 import { WorkspaceModule } from './modules/workspace/workspace.module';
 import { OutboxModule } from './shared/infrastructure/outbox/outbox.module';
 import { QueueModule } from './shared/infrastructure/queue/queue.module';
+import { RealtimeModule } from './shared/infrastructure/realtime/realtime.module';
 import { WorkspaceExportModule } from './modules/workspace-export/workspace-export.module';
 
 @Module({
@@ -86,6 +87,7 @@ import { WorkspaceExportModule } from './modules/workspace-export/workspace-expo
     WorkspaceExportModule,
 
     QueueModule,
+    RealtimeModule,
     OutboxModule,
     StripeWebhookModule,
   ],

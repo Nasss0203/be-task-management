@@ -9,6 +9,13 @@ import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-w
 import { UpdatePageCommand } from './update-page.command';
 import type { PageActivityRecorder } from 'src/modules/content/application/ports/page-activity-recorder.port';
 
+import { PAGE_TREE_CHANGED } from 'src/modules/content/application/realtime/page-tree-realtime.events';
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+
 @Injectable()
 export class UpdatePageHandler {
   constructor(
@@ -19,6 +26,8 @@ export class UpdatePageHandler {
     private readonly uow: UnitOfWork,
     @Inject(CONTENT_TYPES.ports.PageActivityRecorder)
     private readonly activity: PageActivityRecorder,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: UpdatePageCommand): Promise<PageResponseDto> {
@@ -51,6 +60,11 @@ export class UpdatePageHandler {
           action: 'PAGE_UPDATED',
         },
         manager,
+      );
+
+      this.realtime.publish(
+        workspaceRoom(updatedPage.getWorkspaceId()),
+        PAGE_TREE_CHANGED,
       );
 
       return PageResponseDto.fromDomain(updatedPage);

@@ -46,6 +46,7 @@ describe('page trash and duplicate access', () => {
         uow as never,
         { record: jest.fn() } as never,
         { authorize } as never,
+        { publish: jest.fn() } as never,
       ).execute(new RestorePageCommand('workspace', 'page', 'member'));
 
     it('rejects a page in a teamspace the user cannot delete from', async () => {
@@ -91,6 +92,7 @@ describe('page trash and duplicate access', () => {
         {} as never,
         { record: jest.fn() } as never,
         { authorize } as never,
+        { publish: jest.fn() } as never,
       ).execute(new DuplicatePageCommand('member', 'workspace', 'page')),
     ).rejects.toBeInstanceOf(ForbiddenException);
     expect(pageRepo.save).not.toHaveBeenCalled();
