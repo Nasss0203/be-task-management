@@ -19,6 +19,13 @@ import { CommentAuthorService } from '../../../services/comment-author.service';
 import { CommentNotificationService } from '../../../services/comment-notification.service';
 import { CreateCommentCommand } from './create-comment.command';
 
+import {
+  REALTIME_PUBLISHER,
+  pageRoom,
+  type RealtimePublisher,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { commentChanged } from '../../../realtime/comment-realtime.events';
+
 @Injectable()
 export class CreateCommentHandler {
   constructor(
@@ -30,6 +37,8 @@ export class CreateCommentHandler {
     private readonly commentNotifications: CommentNotificationService,
     @Inject(ACTIVITY_TYPES.services.CreateActivityService)
     private readonly createActivityService: CreateActivityService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: CreateCommentCommand): Promise<CommentResponseDto> {
@@ -91,6 +100,7 @@ export class CreateCommentHandler {
 
     const authors = await this.authors.findAuthors([command.authorId]);
 
+    this.realtime.publish(pageRoom(saved.getPageId()), commentChanged(saved));
     return CommentResponseDto.fromDomain(
       saved,
       authors.get(command.authorId) ?? null,

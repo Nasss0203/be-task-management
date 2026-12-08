@@ -16,6 +16,13 @@ import { CommentResponseDto } from '../../../dto/comment/response/comment.respon
 import { CommentAuthorService } from '../../../services/comment-author.service';
 import { ResolveCommentCommand } from './resolve-comment.command';
 
+import {
+  REALTIME_PUBLISHER,
+  pageRoom,
+  type RealtimePublisher,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { commentChanged } from '../../../realtime/comment-realtime.events';
+
 @Injectable()
 export class ResolveCommentHandler {
   constructor(
@@ -24,6 +31,8 @@ export class ResolveCommentHandler {
     private readonly authors: CommentAuthorService,
     @Inject(ACTIVITY_TYPES.services.CreateActivityService)
     private readonly createActivityService: CreateActivityService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   /** Ai comment được trên page thì resolve / mở lại được thread (như Notion). */
@@ -61,6 +70,7 @@ export class ResolveCommentHandler {
     const authorId = saved.getAuthorId();
     const authors = await this.authors.findAuthors([authorId]);
 
+    this.realtime.publish(pageRoom(saved.getPageId()), commentChanged(saved));
     return CommentResponseDto.fromDomain(saved, authors.get(authorId) ?? null);
   }
 }

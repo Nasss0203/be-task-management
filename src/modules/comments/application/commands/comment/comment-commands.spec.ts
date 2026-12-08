@@ -92,7 +92,10 @@ function setup(existing: Comment[] = []) {
   const activities = { create: jest.fn(() => Promise.resolve()) };
   const activityService = activities as unknown as CreateActivityService;
 
+  const realtime = { publish: jest.fn() };
+
   return {
+    realtime,
     commentRepo,
     notifier,
     activities,
@@ -102,26 +105,34 @@ function setup(existing: Comment[] = []) {
       authors,
       commentNotifications,
       activityService,
+      realtime,
     ),
     update: new UpdateCommentHandler(
       repo,
       authors,
       commentNotifications,
       activityService,
+      realtime,
     ),
     remove: new DeleteCommentHandler(
       repo,
       commentNotifications,
       activityService,
+      realtime,
     ),
-    resolve: new ResolveCommentHandler(repo, authors, activityService),
+    resolve: new ResolveCommentHandler(
+      repo,
+      authors,
+      activityService,
+      realtime,
+    ),
     list: new ListCommentsHandler(repo, authors),
   };
 }
 
 describe('comment commands', () => {
   it('creates a page comment in the page workspace with its author', async () => {
-    const { create, commentRepo } = setup();
+    const { create, commentRepo, realtime } = setup();
 
     const result = await create.execute(
       new CreateCommentCommand(
@@ -138,10 +149,15 @@ describe('comment commands', () => {
     expect(saved.getTargetId()).toBe('page-1');
     expect(result.author?.id).toBe('user-1');
     expect(result.body).toBe('Hello');
+    expect(realtime.publish).toHaveBeenCalledTimes(1);
+    expect(realtime.publish).toHaveBeenCalledWith('page:page-1', {
+      type: 'comment.changed',
+      payload: { targetType: 'PAGE', targetId: 'page-1' },
+    });
   });
 
   it('rejects a missing page', async () => {
-    const { create } = setup();
+    const { create, realtime } = setup();
 
     await expect(
       create.execute(
@@ -153,6 +169,7 @@ describe('comment commands', () => {
         ),
       ),
     ).rejects.toBeInstanceOf(NotFoundException);
+    expect(realtime.publish).not.toHaveBeenCalled();
   });
 
   it('stores a row comment under the page that holds the database', async () => {
@@ -239,7 +256,7 @@ describe('comment commands', () => {
 
   it('lets only the author edit and delete', async () => {
     const own = comment('c-1', { authorId: 'user-1' });
-    const { update, remove } = setup([own]);
+    const { update, remove, realtime } = setup([own]);
 
     await expect(
       update.execute(new UpdateCommentCommand('c-1', 'user-2', 'hack')),
@@ -247,6 +264,8 @@ describe('comment commands', () => {
     await expect(
       remove.execute(new DeleteCommentCommand('c-1', 'user-2')),
     ).rejects.toBeInstanceOf(ForbiddenException);
+
+    expect(realtime.publish).not.toHaveBeenCalled();
 
     const edited = await update.execute(
       new UpdateCommentCommand('c-1', 'user-1', 'fixed'),
@@ -256,23 +275,28 @@ describe('comment commands', () => {
 
     await remove.execute(new DeleteCommentCommand('c-1', 'user-1'));
     expect(own.isDeleted()).toBe(true);
+    expect(realtime.publish).toHaveBeenCalledTimes(2);
   });
 
   it('cleans up mentions and notifications of a deleted root and its replies', async () => {
     const root = comment('c-root');
     const reply = comment('c-reply', { parentCommentId: 'c-root' });
     const other = comment('c-other');
-    const { remove, notifier } = setup([root, reply, other]);
+    const { remove, notifier, realtime } = setup([root, reply, other]);
 
     await remove.execute(new DeleteCommentCommand('c-root', 'user-1'));
 
     expect(notifier.afterDelete).toHaveBeenCalledWith(['c-root', 'c-reply']);
+    expect(realtime.publish).toHaveBeenCalledWith('page:page-1', {
+      type: 'comment.changed',
+      payload: { targetType: 'PAGE', targetId: 'page-1' },
+    });
   });
 
   it('lets any commenter resolve and reopen a thread, but not a reply', async () => {
     const root = comment('c-root', { authorId: 'user-1' });
     const reply = comment('c-reply', { parentCommentId: 'c-root' });
-    const { resolve } = setup([root, reply]);
+    const { resolve, realtime } = setup([root, reply]);
 
     const resolved = await resolve.execute(
       new ResolveCommentCommand('c-root', 'user-2', true),
@@ -288,6 +312,10 @@ describe('comment commands', () => {
     await expect(
       resolve.execute(new ResolveCommentCommand('c-reply', 'user-1', true)),
     ).rejects.toBeInstanceOf(BadRequestException);
+    expect(realtime.publish).toHaveBeenCalledWith('page:page-1', {
+      type: 'comment.changed',
+      payload: { targetType: 'PAGE', targetId: 'page-1' },
+    });
   });
 
   it('hides replies whose root comment was deleted', async () => {
@@ -334,7 +362,7 @@ describe('comment commands', () => {
     });
 
     it('records an edit only when the body changes', async () => {
-      const { update, activities } = setup([comment('c-1')]);
+      const { update, activities, realtime } = setup([comment('c-1')]);
 
       await update.execute(
         new UpdateCommentCommand('c-1', 'user-1', 'body c-1'),
@@ -349,6 +377,10 @@ describe('comment commands', () => {
           action: ActivityAction.COMMENT_UPDATED,
         }),
       );
+      expect(realtime.publish).toHaveBeenCalledWith('page:page-1', {
+        type: 'comment.changed',
+        payload: { targetType: 'PAGE', targetId: 'page-1' },
+      });
     });
 
     it('records a delete, and nothing when the delete is refused', async () => {

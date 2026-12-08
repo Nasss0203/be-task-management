@@ -15,6 +15,13 @@ import type { CommentRepository } from 'src/modules/comments/domain/repositories
 import { CommentNotificationService } from '../../../services/comment-notification.service';
 import { DeleteCommentCommand } from './delete-comment.command';
 
+import {
+  REALTIME_PUBLISHER,
+  pageRoom,
+  type RealtimePublisher,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { commentChanged } from '../../../realtime/comment-realtime.events';
+
 @Injectable()
 export class DeleteCommentHandler {
   constructor(
@@ -23,6 +30,8 @@ export class DeleteCommentHandler {
     private readonly commentNotifications: CommentNotificationService,
     @Inject(ACTIVITY_TYPES.services.CreateActivityService)
     private readonly createActivityService: CreateActivityService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   /** Xóa mềm. Xóa comment gốc thì danh sách cũng ẩn luôn các trả lời của nó. */
@@ -67,5 +76,9 @@ export class DeleteCommentHandler {
           .map((item) => item.getId());
 
     await this.commentNotifications.afterDelete([comment.getId(), ...replyIds]);
+    this.realtime.publish(
+      pageRoom(comment.getPageId()),
+      commentChanged(comment),
+    );
   }
 }
