@@ -123,6 +123,7 @@ function setup() {
         rowRepository as never,
         activity as never,
         publisher as never,
+        databases as never,
       ).execute(new MoveDatabaseRowCommand(rowId, previous, next, ACTOR)),
     deleteOption: (
       propertyId: string,
@@ -133,6 +134,7 @@ function setup() {
         databases as never,
         rowRepository as never,
         activity as never,
+        publisher as never,
       ).execute(
         new DeletePropertyOptionCommand(
           databaseId,
@@ -146,9 +148,11 @@ function setup() {
       viewId = 'view-1',
       databaseId = DATABASE,
     ) =>
-      new SetViewSortsHandler(views as never, databases as never).execute(
-        new SetViewSortsCommand(databaseId, viewId, sorts),
-      ),
+      new SetViewSortsHandler(
+        views as never,
+        databases as never,
+        publisher as never,
+      ).execute(new SetViewSortsCommand(databaseId, viewId, sorts)),
   };
 }
 
@@ -174,7 +178,11 @@ describe('CreateDatabaseRowHandler', () => {
       },
       context,
     );
-    expect(s.publisher.publish).toHaveBeenCalledWith(DATABASE);
+    expect(s.publisher.publish).toHaveBeenCalledWith(
+      s.database,
+      { scope: 'rows', calendar: true },
+      context,
+    );
   });
 
   it('puts the first row of an empty database at position 1', async () => {
@@ -222,7 +230,10 @@ describe('MoveDatabaseRowHandler', () => {
       action: 'DATABASE_ROW_MOVED',
       rowId: 'row-3',
     });
-    expect(s.publisher.publish).toHaveBeenCalledWith(DATABASE);
+    expect(s.publisher.publish).toHaveBeenCalledWith(s.database, {
+      scope: 'rows',
+      calendar: true,
+    });
   });
 
   it('renumbers every row when there is no space left', async () => {

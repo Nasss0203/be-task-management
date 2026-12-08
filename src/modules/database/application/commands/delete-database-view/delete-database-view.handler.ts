@@ -11,11 +11,18 @@ import type { DatabaseViewRepository } from '../../../domain/repositories/databa
 
 import { DeleteDatabaseViewCommand } from './delete-database-view.command';
 
+import type { DatabaseRepository } from '../../../domain/repositories/database.repository';
+import type { DatabaseRowChangePublisher } from '../../ports/database-row-change-publisher.port';
+
 @Injectable()
 export class DeleteDatabaseViewHandler {
   constructor(
     @Inject(DATABASE_TYPES.repositories.DatabaseViewRepository)
     private readonly databaseViewRepository: DatabaseViewRepository,
+    @Inject(DATABASE_TYPES.ports.DatabaseRowChangePublisher)
+    private readonly rowChangePublisher: DatabaseRowChangePublisher,
+    @Inject(DATABASE_TYPES.repositories.DatabaseRepository)
+    private readonly databaseRepository: DatabaseRepository,
   ) {}
 
   async execute(command: DeleteDatabaseViewCommand): Promise<void> {
@@ -39,6 +46,12 @@ export class DeleteDatabaseViewHandler {
       throw new BadRequestException('Database must have at least one view');
     }
 
+    const database = await this.databaseRepository.findById(command.databaseId);
+    if (!database) {
+      throw new NotFoundException('Database not found');
+    }
+
     await this.databaseViewRepository.delete(command.viewId);
+    this.rowChangePublisher.publish(database, { scope: 'views' });
   }
 }

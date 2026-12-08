@@ -100,7 +100,11 @@ export class CreateDatabaseRowHandler {
       },
       context,
     );
-    this.rowChangePublisher.publish(database.getId());
+    this.rowChangePublisher.publish(
+      database,
+      { scope: 'rows', calendar: true },
+      context,
+    );
 
     return DatabaseRowDto.fromDomain(row);
   }

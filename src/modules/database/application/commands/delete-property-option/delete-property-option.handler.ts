@@ -17,6 +17,8 @@ import { type DatabaseRepository } from '../../../domain/repositories/database.r
 import { DeletePropertyOptionCommand } from './delete-property-option.command';
 import type { DatabaseActivityRecorder } from '../../ports/database-activity-recorder.port';
 
+import type { DatabaseRowChangePublisher } from '../../ports/database-row-change-publisher.port';
+
 @Injectable()
 export class DeletePropertyOptionHandler {
   constructor(
@@ -27,6 +29,8 @@ export class DeletePropertyOptionHandler {
     private readonly databaseRowRepository: DatabaseRowRepository,
     @Inject(DATABASE_TYPES.ports.DatabaseActivityRecorder)
     private readonly activityRecorder: DatabaseActivityRecorder,
+    @Inject(DATABASE_TYPES.ports.DatabaseRowChangePublisher)
+    private readonly rowChangePublisher: DatabaseRowChangePublisher,
   ) {}
 
   async execute(command: DeletePropertyOptionCommand): Promise<void> {
@@ -74,6 +78,7 @@ export class DeletePropertyOptionHandler {
         optionId: command.optionId,
         kind: 'OPTION_DELETED',
       });
+      this.rowChangePublisher.publish(database, { scope: 'schema' });
     } catch (error) {
       if (error instanceof DatabasePropertyNotFoundException) {
         throw new NotFoundException(error.message);

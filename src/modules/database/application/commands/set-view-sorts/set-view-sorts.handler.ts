@@ -30,6 +30,8 @@ export const SORTABLE_PROPERTY_TYPES: ReadonlySet<PropertyType> = new Set([
   PropertyType.PHONE,
 ]);
 
+import type { DatabaseRowChangePublisher } from '../../ports/database-row-change-publisher.port';
+
 @Injectable()
 export class SetViewSortsHandler {
   constructor(
@@ -38,6 +40,8 @@ export class SetViewSortsHandler {
 
     @Inject(DATABASE_TYPES.repositories.DatabaseRepository)
     private readonly databaseRepository: DatabaseRepository,
+    @Inject(DATABASE_TYPES.ports.DatabaseRowChangePublisher)
+    private readonly rowChangePublisher: DatabaseRowChangePublisher,
   ) {}
 
   async execute(command: SetViewSortsCommand): Promise<DatabaseViewDetailDto> {
@@ -53,9 +57,7 @@ export class SetViewSortsHandler {
       );
     }
 
-    const database = await this.databaseRepository.findById(
-      command.databaseId,
-    );
+    const database = await this.databaseRepository.findById(command.databaseId);
 
     if (!database) {
       throw new NotFoundException('Database not found');
@@ -90,6 +92,7 @@ export class SetViewSortsHandler {
     }
 
     await this.databaseViewRepository.save(view);
+    this.rowChangePublisher.publish(database, { scope: 'views' });
 
     return DatabaseViewDetailDto.fromDomain(view);
   }

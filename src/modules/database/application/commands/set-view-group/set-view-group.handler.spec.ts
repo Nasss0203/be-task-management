@@ -24,9 +24,11 @@ describe('SetViewGroupHandler', () => {
   const databaseRepository = {
     findById: jest.fn(() => Promise.resolve({ getProperties: () => properties })),
   };
+  const publisher = { publish: jest.fn() };
   const handler = new SetViewGroupHandler(
     viewRepository as never,
     databaseRepository as never,
+    publisher as never,
   );
   const run = (propertyId: string | null) =>
     handler.execute(new SetViewGroupCommand('db', 'view', propertyId));
@@ -47,11 +49,13 @@ describe('SetViewGroupHandler', () => {
     await expect(run('done')).resolves.toMatchObject({ groupBy: 'done' });
     await expect(run(null)).resolves.toMatchObject({ groupBy: null });
     expect(viewRepository.save).toHaveBeenCalledTimes(3);
+    expect(publisher.publish).toHaveBeenCalledTimes(3);
   });
 
   it('rejects ungroupable or foreign properties', async () => {
     await expect(run('name')).rejects.toBeInstanceOf(BadRequestException);
     await expect(run('ghost')).rejects.toBeInstanceOf(NotFoundException);
     expect(viewRepository.save).not.toHaveBeenCalled();
+    expect(publisher.publish).not.toHaveBeenCalled();
   });
 });

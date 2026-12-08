@@ -39,7 +39,11 @@ describe('RenamePropertyHandler', () => {
     await handler.execute(new RenamePropertyCommand('db', 'title', 'Task'));
 
     expect(databaseRepository.save).toHaveBeenCalled();
-    expect(publisher.publish).toHaveBeenCalledWith('db');
+    expect(publisher.publish).toHaveBeenCalledWith(
+      database,
+      { scope: 'schema', calendar: true },
+      undefined,
+    );
   });
 
   it('announces nothing when the name stays the same', async () => {

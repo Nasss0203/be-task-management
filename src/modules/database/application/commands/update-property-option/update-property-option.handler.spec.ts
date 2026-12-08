@@ -50,14 +50,20 @@ describe('UpdatePropertyOptionHandler', () => {
   it('announces the row change of its database when the option is renamed', async () => {
     await update('Cần làm', '#999999');
 
-    expect(publisher.publish).toHaveBeenCalledWith('db');
+    expect(publisher.publish).toHaveBeenCalledWith(database, {
+      scope: 'schema',
+      calendar: true,
+    });
   });
 
-  it('announces nothing when only the color changes', async () => {
+  it('announces a schema change without notifying Calendar when only the color changes', async () => {
     await update('Todo', '#ff0000');
 
     expect(recorder.record).toHaveBeenCalled();
-    expect(publisher.publish).not.toHaveBeenCalled();
+    expect(publisher.publish).toHaveBeenCalledWith(database, {
+      scope: 'schema',
+      calendar: false,
+    });
   });
 
   it('records and announces nothing when neither name nor color changes', async () => {

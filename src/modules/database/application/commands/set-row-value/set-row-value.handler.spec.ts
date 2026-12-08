@@ -55,7 +55,11 @@ describe('SetRowValueHandler activity', () => {
       },
       context,
     );
-    expect(publisher.publish).toHaveBeenCalledWith('db');
+    expect(publisher.publish).toHaveBeenCalledWith(
+      database,
+      { scope: 'rows', calendar: true },
+      context,
+    );
   });
 
   it('passes no actor for system writes, so the recorder skips them', async () => {

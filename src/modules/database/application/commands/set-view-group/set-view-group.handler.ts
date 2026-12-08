@@ -16,6 +16,8 @@ import { DatabaseViewDetailDto } from '../../dto/database-view-detail.dto';
 
 import { SetViewGroupCommand } from './set-view-group.command';
 
+import type { DatabaseRowChangePublisher } from '../../ports/database-row-change-publisher.port';
+
 export const GROUPABLE_PROPERTY_TYPES: ReadonlySet<PropertyType> = new Set([
   PropertyType.STATUS,
   PropertyType.SELECT,
@@ -30,6 +32,8 @@ export class SetViewGroupHandler {
 
     @Inject(DATABASE_TYPES.repositories.DatabaseRepository)
     private readonly databaseRepository: DatabaseRepository,
+    @Inject(DATABASE_TYPES.ports.DatabaseRowChangePublisher)
+    private readonly rowChangePublisher: DatabaseRowChangePublisher,
   ) {}
 
   async execute(command: SetViewGroupCommand): Promise<DatabaseViewDetailDto> {
@@ -45,15 +49,12 @@ export class SetViewGroupHandler {
       );
     }
 
+    const database = await this.databaseRepository.findById(command.databaseId);
+    if (!database) {
+      throw new NotFoundException('Database not found');
+    }
+
     if (command.propertyId !== null) {
-      const database = await this.databaseRepository.findById(
-        command.databaseId,
-      );
-
-      if (!database) {
-        throw new NotFoundException('Database not found');
-      }
-
       const property = database
         .getProperties()
         .find((item) => item.getId() === command.propertyId);
@@ -71,6 +72,7 @@ export class SetViewGroupHandler {
 
     view.setGroupBy(command.propertyId);
     await this.databaseViewRepository.save(view);
+    this.rowChangePublisher.publish(database, { scope: 'views' });
 
     return DatabaseViewDetailDto.fromDomain(view);
   }

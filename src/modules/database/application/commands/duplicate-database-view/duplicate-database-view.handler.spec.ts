@@ -12,7 +12,13 @@ describe('DuplicateDatabaseViewHandler', () => {
     findByDatabaseId: jest.fn(() => Promise.resolve([source, {}, {}])),
     save: jest.fn<Promise<void>, [DatabaseView]>(() => Promise.resolve()),
   };
-  const handler = new DuplicateDatabaseViewHandler(viewRepository as never);
+  const publisher = { publish: jest.fn() };
+  const databases = { findById: jest.fn().mockResolvedValue({}) };
+  const handler = new DuplicateDatabaseViewHandler(
+    viewRepository as never,
+    publisher as never,
+    databases as never,
+  );
   const run = (databaseId = 'db') =>
     handler.execute(new DuplicateDatabaseViewCommand(databaseId, 'board'));
 

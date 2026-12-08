@@ -60,9 +60,10 @@ export class UpdatePropertyOptionHandler {
           optionId: option.getId(),
           kind: 'OPTION_UPDATED',
         });
-      }
-      if (renamed) {
-        this.rowChangePublisher.publish(database.getId());
+        this.rowChangePublisher.publish(database, {
+          scope: 'schema',
+          calendar: renamed,
+        });
       }
 
       return {

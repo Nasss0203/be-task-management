@@ -119,7 +119,7 @@ export class ImportDatabaseRowsHandler {
       );
     }
 
-    const result = await this.uow.runInTransaction(async (context) =>
+    return this.uow.runInTransaction(async (context) =>
       this.run(
         command,
         records,
@@ -127,11 +127,6 @@ export class ImportDatabaseRowsHandler {
         context,
       ),
     );
-    if (result.createdRows > 0) {
-      this.rowChangePublisher.publish(command.databaseId);
-    }
-
-    return result;
   }
 
   importIntoDatabase(
@@ -238,6 +233,19 @@ export class ImportDatabaseRowsHandler {
 
     if (!command.dryRun) {
       await this.save(command, database, newOptions, validRows, context);
+      if (validRows.length > 0 || plan.newProperties.length > 0) {
+        this.rowChangePublisher.publish(
+          database,
+          {
+            scope:
+              plan.newProperties.length > 0 || newOptions.length > 0
+                ? 'schema'
+                : 'rows',
+            calendar: validRows.length > 0,
+          },
+          context,
+        );
+      }
     }
 
     return {

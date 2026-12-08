@@ -27,9 +27,11 @@ describe('SetViewFiltersHandler', () => {
   const databaseRepository = {
     findById: jest.fn(() => Promise.resolve({ getProperties: () => properties })),
   };
+  const publisher = { publish: jest.fn() };
   const handler = new SetViewFiltersHandler(
     viewRepository as never,
     databaseRepository as never,
+    publisher as never,
   );
   const run = (filters: SetViewFiltersCommand['filters']) =>
     handler.execute(new SetViewFiltersCommand('db', 'view', filters));
@@ -55,6 +57,9 @@ describe('SetViewFiltersHandler', () => {
 
     expect(result.filters).toHaveLength(4);
     expect(viewRepository.save).toHaveBeenCalledWith(view);
+    expect(publisher.publish).toHaveBeenCalledWith(expect.any(Object), {
+      scope: 'views',
+    });
   });
 
   it.each([
@@ -67,6 +72,7 @@ describe('SetViewFiltersHandler', () => {
   ])('rejects %s', async (_, filter) => {
     await expect(run([filter])).rejects.toBeInstanceOf(BadRequestException);
     expect(viewRepository.save).not.toHaveBeenCalled();
+    expect(publisher.publish).not.toHaveBeenCalled();
   });
 
   it('rejects a property outside the database', async () => {

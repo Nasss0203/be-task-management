@@ -13,6 +13,8 @@ import { wouldCreateCycle } from './row-tree';
 import type { DatabaseActivityRecorder } from '../../ports/database-activity-recorder.port';
 import type { DatabaseRowChangePublisher } from '../../ports/database-row-change-publisher.port';
 
+import type { DatabaseRepository } from '../../../domain/repositories/database.repository';
+
 @Injectable()
 export class ChangeDatabaseRowParentHandler {
   constructor(
@@ -22,6 +24,8 @@ export class ChangeDatabaseRowParentHandler {
     private readonly activityRecorder: DatabaseActivityRecorder,
     @Inject(DATABASE_TYPES.ports.DatabaseRowChangePublisher)
     private readonly rowChangePublisher: DatabaseRowChangePublisher,
+    @Inject(DATABASE_TYPES.repositories.DatabaseRepository)
+    private readonly databaseRepository: DatabaseRepository,
   ) {}
 
   async execute(
@@ -55,6 +59,13 @@ export class ChangeDatabaseRowParentHandler {
       }
     }
 
+    const database = await this.databaseRepository.findById(
+      row.getDatabaseId(),
+    );
+    if (!database) {
+      throw new NotFoundException('Database not found');
+    }
+
     const previousParentRowId = row.getParentRowId();
     row.changeParent(command.parentRowId);
     await this.databaseRowRepository.save(row);
@@ -66,7 +77,10 @@ export class ChangeDatabaseRowParentHandler {
         rowId: row.getId(),
         kind: 'PARENT_CHANGED',
       });
-      this.rowChangePublisher.publish(row.getDatabaseId());
+      this.rowChangePublisher.publish(database, {
+        scope: 'rows',
+        calendar: true,
+      });
     }
 
     return { id: row.getId(), parentRowId: row.getParentRowId() };

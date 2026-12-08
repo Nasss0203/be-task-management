@@ -63,6 +63,8 @@ function isValidFilterValue(
   return typeof value === 'string' && value.length <= 500;
 }
 
+import type { DatabaseRowChangePublisher } from '../../ports/database-row-change-publisher.port';
+
 @Injectable()
 export class SetViewFiltersHandler {
   constructor(
@@ -71,6 +73,8 @@ export class SetViewFiltersHandler {
 
     @Inject(DATABASE_TYPES.repositories.DatabaseRepository)
     private readonly databaseRepository: DatabaseRepository,
+    @Inject(DATABASE_TYPES.ports.DatabaseRowChangePublisher)
+    private readonly rowChangePublisher: DatabaseRowChangePublisher,
   ) {}
 
   async execute(
@@ -88,9 +92,7 @@ export class SetViewFiltersHandler {
       );
     }
 
-    const database = await this.databaseRepository.findById(
-      command.databaseId,
-    );
+    const database = await this.databaseRepository.findById(command.databaseId);
 
     if (!database) {
       throw new NotFoundException('Database not found');
@@ -134,6 +136,7 @@ export class SetViewFiltersHandler {
     }
 
     await this.databaseViewRepository.save(view);
+    this.rowChangePublisher.publish(database, { scope: 'views' });
 
     return DatabaseViewDetailDto.fromDomain(view);
   }

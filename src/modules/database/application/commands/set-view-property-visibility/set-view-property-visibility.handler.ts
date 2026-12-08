@@ -16,6 +16,8 @@ import { DatabaseViewDetailDto } from '../../dto/database-view-detail.dto';
 
 import { SetViewPropertyVisibilityCommand } from './set-view-property-visibility.command';
 
+import type { DatabaseRowChangePublisher } from '../../ports/database-row-change-publisher.port';
+
 @Injectable()
 export class SetViewPropertyVisibilityHandler {
   constructor(
@@ -24,6 +26,8 @@ export class SetViewPropertyVisibilityHandler {
 
     @Inject(DATABASE_TYPES.repositories.DatabaseRepository)
     private readonly databaseRepository: DatabaseRepository,
+    @Inject(DATABASE_TYPES.ports.DatabaseRowChangePublisher)
+    private readonly rowChangePublisher: DatabaseRowChangePublisher,
   ) {}
 
   async execute(
@@ -72,6 +76,7 @@ export class SetViewPropertyVisibilityHandler {
     }
 
     await this.databaseViewRepository.save(view);
+    this.rowChangePublisher.publish(database, { scope: 'views' });
 
     return DatabaseViewDetailDto.fromDomain(view);
   }

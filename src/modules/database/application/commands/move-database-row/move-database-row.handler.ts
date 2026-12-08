@@ -13,6 +13,8 @@ import { planRowMove } from './row-position';
 import type { DatabaseActivityRecorder } from '../../ports/database-activity-recorder.port';
 import type { DatabaseRowChangePublisher } from '../../ports/database-row-change-publisher.port';
 
+import type { DatabaseRepository } from '../../../domain/repositories/database.repository';
+
 @Injectable()
 export class MoveDatabaseRowHandler {
   constructor(
@@ -22,6 +24,8 @@ export class MoveDatabaseRowHandler {
     private readonly activityRecorder: DatabaseActivityRecorder,
     @Inject(DATABASE_TYPES.ports.DatabaseRowChangePublisher)
     private readonly rowChangePublisher: DatabaseRowChangePublisher,
+    @Inject(DATABASE_TYPES.repositories.DatabaseRepository)
+    private readonly databaseRepository: DatabaseRepository,
   ) {}
 
   async execute(
@@ -56,6 +60,13 @@ export class MoveDatabaseRowHandler {
       command.nextRowId,
     );
 
+    const database = await this.databaseRepository.findById(
+      row.getDatabaseId(),
+    );
+    if (!database) {
+      throw new NotFoundException('Database not found');
+    }
+
     if (plan.kind === 'single') {
       row.moveTo(plan.position);
       await this.databaseRowRepository.updatePositions([
@@ -67,7 +78,10 @@ export class MoveDatabaseRowHandler {
         action: 'DATABASE_ROW_MOVED',
         rowId: row.getId(),
       });
-      this.rowChangePublisher.publish(row.getDatabaseId());
+      this.rowChangePublisher.publish(database, {
+        scope: 'rows',
+        calendar: true,
+      });
       return { id: row.getId(), position: plan.position };
     }
 
@@ -78,7 +92,10 @@ export class MoveDatabaseRowHandler {
       action: 'DATABASE_ROW_MOVED',
       rowId: row.getId(),
     });
-    this.rowChangePublisher.publish(row.getDatabaseId());
+    this.rowChangePublisher.publish(database, {
+      scope: 'rows',
+      calendar: true,
+    });
 
     return {
       id: row.getId(),

@@ -55,6 +55,9 @@ export class ClearRowValueHandler {
       kind: 'CLEARED',
       newValue: null,
     });
-    this.rowChangePublisher.publish(database.getId());
+    this.rowChangePublisher.publish(database, {
+      scope: 'rows',
+      calendar: true,
+    });
   }
 }

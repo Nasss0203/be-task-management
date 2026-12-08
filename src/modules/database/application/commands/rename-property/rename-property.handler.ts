@@ -63,7 +63,11 @@ export class RenamePropertyHandler {
           },
           context,
         );
-        this.rowChangePublisher.publish(database.getId());
+        this.rowChangePublisher.publish(
+          database,
+          { scope: 'schema', calendar: true },
+          context,
+        );
       }
 
       return {

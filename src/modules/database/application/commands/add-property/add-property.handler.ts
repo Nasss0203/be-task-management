@@ -111,7 +111,6 @@ export class AddPropertyHandler {
         );
         await this.databaseRowRepository.save(row, context);
       }
-      this.rowChangePublisher.publish(database.getId());
     }
 
     const views = await this.databaseViewRepository.findByDatabaseId(
@@ -130,6 +129,12 @@ export class AddPropertyHandler {
 
       await this.databaseViewRepository.save(view, context);
     }
+
+    this.rowChangePublisher.publish(
+      database,
+      { scope: 'schema', calendar: Boolean(defaultOption) },
+      context,
+    );
 
     return {
       id: property.getId(),

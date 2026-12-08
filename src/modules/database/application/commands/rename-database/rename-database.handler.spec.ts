@@ -11,9 +11,11 @@ describe('RenameDatabaseHandler', () => {
     save: jest.fn(),
   };
   const recorder = { record: jest.fn(() => Promise.resolve()) };
+  const publisher = { publish: jest.fn() };
   const handler = new RenameDatabaseHandler(
     repository as never,
     recorder as never,
+    publisher as never,
   );
 
   beforeEach(() => {
@@ -33,6 +35,9 @@ describe('RenameDatabaseHandler', () => {
       handler.execute(new RenameDatabaseCommand('db', '  Sprint backlog ')),
     ).resolves.toEqual({ id: 'db', name: 'Sprint backlog' });
     expect(repository.save).toHaveBeenCalledWith(database);
+    expect(publisher.publish).toHaveBeenCalledWith(database, {
+      scope: 'schema',
+    });
   });
 
   it('records the rename by the actor without the names', async () => {

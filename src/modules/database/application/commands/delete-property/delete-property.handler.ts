@@ -44,7 +44,10 @@ export class DeletePropertyHandler {
         action: 'DATABASE_PROPERTY_DELETED',
         propertyId: command.propertyId,
       });
-      this.rowChangePublisher.publish(database.getId());
+      this.rowChangePublisher.publish(database, {
+        scope: 'schema',
+        calendar: true,
+      });
     } catch (error) {
       if (error instanceof DatabasePropertyNotFoundException) {
         throw new HttpException(error.message, HttpStatus.NOT_FOUND);

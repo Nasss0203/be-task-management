@@ -12,10 +12,13 @@ describe('DeleteDatabaseRowHandler', () => {
   };
   const recorder = { record: jest.fn(() => Promise.resolve()) };
   const publisher = { publish: jest.fn() };
+  const database = { getId: () => 'db', getPageId: () => 'page' };
+  const databases = { findById: jest.fn().mockResolvedValue(database) };
   const handler = new DeleteDatabaseRowHandler(
     rowRepository as never,
     recorder as never,
     publisher as never,
+    databases as never,
   );
 
   beforeEach(() => {
@@ -27,7 +30,10 @@ describe('DeleteDatabaseRowHandler', () => {
     await handler.execute(new DeleteDatabaseRowCommand('row', 'user-1'));
 
     expect(rowRepository.delete).toHaveBeenCalledWith('row');
-    expect(publisher.publish).toHaveBeenCalledWith('db');
+    expect(publisher.publish).toHaveBeenCalledWith(database, {
+      scope: 'rows',
+      calendar: true,
+    });
   });
 
   it('announces nothing when the row is missing or the delete fails', async () => {

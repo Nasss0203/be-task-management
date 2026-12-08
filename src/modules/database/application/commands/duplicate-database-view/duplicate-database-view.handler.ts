@@ -7,6 +7,9 @@ import { type DatabaseViewRepository } from '../../../domain/repositories/databa
 import { DatabaseViewDto } from '../../dto/database-view.dto';
 import { DuplicateDatabaseViewCommand } from './duplicate-database-view.command';
 
+import type { DatabaseRepository } from '../../../domain/repositories/database.repository';
+import type { DatabaseRowChangePublisher } from '../../ports/database-row-change-publisher.port';
+
 const MAX_VIEW_NAME_LENGTH = 255;
 const COPY_SUFFIX = ' (copy)';
 
@@ -15,6 +18,10 @@ export class DuplicateDatabaseViewHandler {
   constructor(
     @Inject(DATABASE_TYPES.repositories.DatabaseViewRepository)
     private readonly databaseViewRepository: DatabaseViewRepository,
+    @Inject(DATABASE_TYPES.ports.DatabaseRowChangePublisher)
+    private readonly rowChangePublisher: DatabaseRowChangePublisher,
+    @Inject(DATABASE_TYPES.repositories.DatabaseRepository)
+    private readonly databaseRepository: DatabaseRepository,
   ) {}
 
   async execute(
@@ -51,7 +58,13 @@ export class DuplicateDatabaseViewHandler {
     copy.setFilters(source.getFilters());
     copy.setGroupBy(source.getGroupBy());
 
+    const database = await this.databaseRepository.findById(command.databaseId);
+    if (!database) {
+      throw new NotFoundException('Database not found');
+    }
+
     await this.databaseViewRepository.save(copy);
+    this.rowChangePublisher.publish(database, { scope: 'views' });
 
     return DatabaseViewDto.fromDomain(copy);
   }

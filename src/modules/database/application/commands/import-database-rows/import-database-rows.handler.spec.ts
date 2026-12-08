@@ -233,7 +233,12 @@ describe('ImportDatabaseRowsHandler', () => {
       expect.objectContaining({ kind: 'OPTION_ADDED', propertyId: 'status' }),
       context,
     );
-    expect(publisher.publish).toHaveBeenCalledWith('db');
+    expect(publisher.publish).toHaveBeenCalledWith(
+      database,
+      { scope: 'schema', calendar: true },
+      context,
+    );
+    expect(publisher.publish).toHaveBeenCalledTimes(1);
   });
 
   it('does not create options used only by invalid rows', async () => {

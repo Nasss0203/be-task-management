@@ -9,6 +9,8 @@ import { DatabaseViewDto } from '../../dto/database-view.dto';
 import { CreateDatabaseViewCommand } from './create-database-view.command';
 import { PersistenceContext } from 'src/shared/domain/persistence-context';
 
+import type { DatabaseRowChangePublisher } from '../../ports/database-row-change-publisher.port';
+
 @Injectable()
 export class CreateDatabaseViewHandler {
   constructor(
@@ -17,6 +19,8 @@ export class CreateDatabaseViewHandler {
 
     @Inject(DATABASE_TYPES.repositories.DatabaseViewRepository)
     private readonly databaseViewRepository: DatabaseViewRepository,
+    @Inject(DATABASE_TYPES.ports.DatabaseRowChangePublisher)
+    private readonly rowChangePublisher: DatabaseRowChangePublisher,
   ) {}
 
   async execute(
@@ -58,6 +62,7 @@ export class CreateDatabaseViewHandler {
     });
 
     await this.databaseViewRepository.save(view, context);
+    this.rowChangePublisher.publish(database, { scope: 'views' }, context);
 
     return DatabaseViewDto.fromDomain(view);
   }

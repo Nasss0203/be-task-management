@@ -9,6 +9,8 @@ import { AddPropertyOptionCommand } from './add-property-option.command';
 import { PersistenceContext } from 'src/shared/domain/persistence-context';
 import type { DatabaseActivityRecorder } from '../../ports/database-activity-recorder.port';
 
+import type { DatabaseRowChangePublisher } from '../../ports/database-row-change-publisher.port';
+
 @Injectable()
 export class AddPropertyOptionHandler {
   constructor(
@@ -16,6 +18,8 @@ export class AddPropertyOptionHandler {
     private readonly databaseRepository: DatabaseRepository,
     @Inject(DATABASE_TYPES.ports.DatabaseActivityRecorder)
     private readonly activityRecorder: DatabaseActivityRecorder,
+    @Inject(DATABASE_TYPES.ports.DatabaseRowChangePublisher)
+    private readonly rowChangePublisher: DatabaseRowChangePublisher,
   ) {}
 
   async execute(
@@ -60,6 +64,8 @@ export class AddPropertyOptionHandler {
       },
       context,
     );
+
+    this.rowChangePublisher.publish(database, { scope: 'schema' }, context);
 
     return option;
   }

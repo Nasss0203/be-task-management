@@ -10,6 +10,8 @@ import { type DatabaseRepository } from '../../../domain/repositories/database.r
 import { RenameDatabaseCommand } from './rename-database.command';
 import type { DatabaseActivityRecorder } from '../../ports/database-activity-recorder.port';
 
+import type { DatabaseRowChangePublisher } from '../../ports/database-row-change-publisher.port';
+
 @Injectable()
 export class RenameDatabaseHandler {
   constructor(
@@ -17,6 +19,8 @@ export class RenameDatabaseHandler {
     private readonly databaseRepository: DatabaseRepository,
     @Inject(DATABASE_TYPES.ports.DatabaseActivityRecorder)
     private readonly activityRecorder: DatabaseActivityRecorder,
+    @Inject(DATABASE_TYPES.ports.DatabaseRowChangePublisher)
+    private readonly rowChangePublisher: DatabaseRowChangePublisher,
   ) {}
 
   async execute(
@@ -43,6 +47,7 @@ export class RenameDatabaseHandler {
         action: 'DATABASE_RENAMED',
         field: 'name',
       });
+      this.rowChangePublisher.publish(database, { scope: 'schema' });
     }
 
     return { id: database.getId(), name: database.getName() };

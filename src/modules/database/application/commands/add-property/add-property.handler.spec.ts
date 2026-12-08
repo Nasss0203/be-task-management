@@ -49,15 +49,23 @@ describe('AddPropertyHandler', () => {
     );
 
     expect(rowRepository.save).toHaveBeenCalledTimes(1);
-    expect(publisher.publish).toHaveBeenCalledWith('db');
+    expect(publisher.publish).toHaveBeenCalledWith(
+      database,
+      { scope: 'schema', calendar: true },
+      undefined,
+    );
   });
 
-  it('announces nothing for a property that leaves rows empty', async () => {
+  it('announces a schema change for a property that leaves rows empty', async () => {
     await handler.execute(
       new AddPropertyCommand('db', 'Notes', PropertyType.TEXT),
     );
 
     expect(rowRepository.save).not.toHaveBeenCalled();
-    expect(publisher.publish).not.toHaveBeenCalled();
+    expect(publisher.publish).toHaveBeenCalledWith(
+      database,
+      { scope: 'schema', calendar: false },
+      undefined,
+    );
   });
 });

@@ -83,7 +83,11 @@ export class SetRowValueHandler {
         },
         context,
       );
-      this.rowChangePublisher.publish(database.getId());
+      this.rowChangePublisher.publish(
+        database,
+        { scope: 'rows', calendar: true },
+        context,
+      );
 
       return savedValue;
     } catch (error) {

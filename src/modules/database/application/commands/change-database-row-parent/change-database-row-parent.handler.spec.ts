@@ -18,10 +18,13 @@ describe('ChangeDatabaseRowParentHandler', () => {
   };
   const recorder = { record: jest.fn(() => Promise.resolve()) };
   const publisher = { publish: jest.fn() };
+  const database = { getId: () => 'db', getPageId: () => 'page' };
+  const databases = { findById: jest.fn().mockResolvedValue(database) };
   const handler = new ChangeDatabaseRowParentHandler(
     repository as never,
     recorder as never,
     publisher as never,
+    databases as never,
   );
 
   beforeEach(() => {
