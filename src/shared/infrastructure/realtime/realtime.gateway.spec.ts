@@ -10,16 +10,24 @@ import { PUBLIC_PAGE_ACCESS } from 'src/shared/application/ports/public-page-acc
 import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
 
 import {
+  DRAFT_ACCESS_TTL_MS,
+  MAX_DRAFTS_PER_SECOND,
   MAX_GUEST_CONNECTIONS_PER_IP,
   MAX_GUEST_JOINS_PER_MINUTE,
   RealtimeGateway,
 } from './realtime.gateway';
-import { REALTIME_EVENT, REALTIME_NAMESPACE } from './realtime-rooms';
+import {
+  MAX_DRAFT_TEXT_LENGTH,
+  REALTIME_EVENT,
+  REALTIME_NAMESPACE,
+} from './realtime-rooms';
 import { SocketIoRealtimePublisher } from './socket-io-realtime.publisher';
 
 const SECRET = 'realtime-test-secret';
 const PAGE_ID = '11111111-1111-4111-8111-111111111111';
 const OTHER_PAGE_ID = '22222222-2222-4222-8222-222222222222';
+const BLOCK_ID = '33333333-3333-4333-8333-333333333333';
+const ROW_ID = '44444444-4444-4444-8444-444444444444';
 
 describe('RealtimeGateway', () => {
   let app: INestApplication;
@@ -510,6 +518,158 @@ describe('RealtimeGateway', () => {
     } finally {
       broadcasts.mockRestore();
     }
+  });
+
+  describe('block drafts', () => {
+    const draft = (socket: Socket, body: unknown) =>
+      socket.emitWithAck('block.draft', body) as Promise<{
+        ok: boolean;
+        code?: string;
+      }>;
+
+    const joinedPair = async () => {
+      const sender = await connect(await tokenFor('user-a'));
+      const viewer = await connect(await tokenFor('user-b'));
+      await join(sender, `page:${PAGE_ID}`);
+      await join(viewer, `page:${PAGE_ID}`);
+      authorize.mockClear();
+      return { sender, viewer };
+    };
+
+    const body = (text = 'Hello') => ({
+      pageId: PAGE_ID,
+      blockId: BLOCK_ID,
+      rowId: ROW_ID,
+      text,
+    });
+
+    it('relays a draft to the other page viewers with the author, never to the sender', async () => {
+      const { sender, viewer } = await joinedPair();
+      const senderGot = jest.fn();
+      sender.on(REALTIME_EVENT, senderGot);
+
+      const received = nextEvent(viewer);
+      await expect(draft(sender, body('Hel'))).resolves.toEqual({ ok: true });
+      await expect(received).resolves.toEqual({
+        room: `page:${PAGE_ID}`,
+        type: 'page.block-draft',
+        payload: {
+          blockId: BLOCK_ID,
+          rowId: ROW_ID,
+          text: 'Hel',
+          user: { id: 'user-a', username: 'Alice' },
+        },
+      });
+      expect(authorize).toHaveBeenCalledWith({
+        userId: 'user-a',
+        permissions: ['page_block.update'],
+        target: { type: 'page', id: PAGE_ID },
+      });
+
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(senderGot).not.toHaveBeenCalled();
+    });
+
+    it('rejects a draft without edit permission and delivers nothing', async () => {
+      const { sender, viewer } = await joinedPair();
+      const viewerGot = jest.fn();
+      viewer.on(REALTIME_EVENT, viewerGot);
+      authorize.mockResolvedValue(false);
+
+      await expect(draft(sender, body())).resolves.toEqual({
+        ok: false,
+        code: 'REALTIME_FORBIDDEN',
+      });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(viewerGot).not.toHaveBeenCalled();
+    });
+
+    it('requires a signed-in socket that joined the page room', async () => {
+      const guest = await connect();
+      await expect(draft(guest, body())).resolves.toEqual({
+        ok: false,
+        code: 'REALTIME_UNAUTHENTICATED',
+      });
+
+      const outsider = await connect(await tokenFor('user-a'));
+      await expect(draft(outsider, body())).resolves.toEqual({
+        ok: false,
+        code: 'REALTIME_FORBIDDEN',
+      });
+      expect(authorize).not.toHaveBeenCalled();
+    });
+
+    it('rejects malformed or oversized drafts', async () => {
+      const { sender } = await joinedPair();
+      const invalid = { ok: false, code: 'REALTIME_INVALID_DRAFT' };
+
+      await expect(draft(sender, null)).resolves.toEqual(invalid);
+      await expect(
+        draft(sender, { ...body(), blockId: 'not-a-uuid' }),
+      ).resolves.toEqual(invalid);
+      await expect(draft(sender, { ...body(), rowId: 'x' })).resolves.toEqual(
+        invalid,
+      );
+      await expect(draft(sender, { ...body(), text: 5 })).resolves.toEqual(
+        invalid,
+      );
+      await expect(
+        draft(sender, body('x'.repeat(MAX_DRAFT_TEXT_LENGTH + 1))),
+      ).resolves.toEqual(invalid);
+      await expect(draft(sender, { ...body(), rowId: null })).resolves.toEqual({
+        ok: true,
+      });
+    });
+
+    it('rate limits drafts per socket each second', async () => {
+      const { sender } = await joinedPair();
+
+      for (let i = 0; i < MAX_DRAFTS_PER_SECOND; i++) {
+        await expect(draft(sender, body(String(i)))).resolves.toEqual({
+          ok: true,
+        });
+      }
+      await expect(draft(sender, body())).resolves.toEqual({
+        ok: false,
+        code: 'REALTIME_RATE_LIMITED',
+      });
+
+      const [serverSocket] = await gateway['server']
+        .in(`page:${PAGE_ID}`)
+        .fetchSockets()
+        .then((all) => all.filter((socket) => socket.id === sender.id));
+      (
+        serverSocket.data as { drafts: { windowStartedAt: number } }
+      ).drafts.windowStartedAt -= 1_000;
+      await expect(draft(sender, body())).resolves.toEqual({ ok: true });
+    });
+
+    it('caches the edit permission per page and checks it again after the ttl', async () => {
+      const { sender } = await joinedPair();
+
+      await draft(sender, body('a'));
+      await draft(sender, body('ab'));
+      await draft(sender, body('abc'));
+      expect(authorize).toHaveBeenCalledTimes(1);
+
+      const [serverSocket] = await gateway['server']
+        .in(`page:${PAGE_ID}`)
+        .fetchSockets()
+        .then((all) => all.filter((socket) => socket.id === sender.id));
+      const access = (
+        serverSocket.data as {
+          draftAccess: Map<string, { checkedAt: number }>;
+        }
+      ).draftAccess.get(PAGE_ID)!;
+      access.checkedAt -= DRAFT_ACCESS_TTL_MS;
+
+      authorize.mockResolvedValue(false);
+      await expect(draft(sender, body('abcd'))).resolves.toEqual({
+        ok: false,
+        code: 'REALTIME_FORBIDDEN',
+      });
+      expect(authorize).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('cannot leave its own user room', async () => {

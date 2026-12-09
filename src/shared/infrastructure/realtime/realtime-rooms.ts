@@ -7,6 +7,42 @@ const JOINABLE_ROOM = new RegExp(
   'i',
 );
 
+const UUID_ONLY = new RegExp(`^${UUID}$`, 'i');
+export const MAX_DRAFT_TEXT_LENGTH = 10_000;
+
+export type BlockDraft = {
+  pageId: string;
+  blockId: string;
+  rowId: string | null;
+  text: string;
+};
+
+const asUuid = (value: unknown): string | null =>
+  typeof value === 'string' && UUID_ONLY.test(value)
+    ? value.toLowerCase()
+    : null;
+
+export function parseBlockDraft(body: unknown): BlockDraft | null {
+  if (!body || typeof body !== 'object') return null;
+
+  const { pageId, blockId, rowId, text } = body as Record<string, unknown>;
+  const page = asUuid(pageId);
+  const block = asUuid(blockId);
+  const row = rowId === undefined || rowId === null ? null : asUuid(rowId);
+
+  if (
+    !page ||
+    !block ||
+    (rowId != null && !row) ||
+    typeof text !== 'string' ||
+    text.length > MAX_DRAFT_TEXT_LENGTH
+  ) {
+    return null;
+  }
+
+  return { pageId: page, blockId: block, rowId: row, text };
+}
+
 export type JoinableRoom = {
   type: 'workspace' | 'page' | 'presence' | 'public-page';
   id: string;

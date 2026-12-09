@@ -25,6 +25,7 @@ import {
 import { IAuth } from 'src/types/auth';
 
 import {
+  parseBlockDraft,
   parseJoinableRoom,
   REALTIME_EVENT,
   REALTIME_NAMESPACE,
@@ -38,13 +39,18 @@ export type RealtimeAck =
         | 'REALTIME_UNAUTHENTICATED'
         | 'REALTIME_INVALID_ROOM'
         | 'REALTIME_FORBIDDEN'
-        | 'REALTIME_RATE_LIMITED';
+        | 'REALTIME_RATE_LIMITED'
+        | 'REALTIME_INVALID_DRAFT';
     };
+
+type RateWindow = { windowStartedAt: number; count: number };
 
 type RealtimeSocketData = {
   userId?: string;
   username?: string;
-  guestJoins?: { windowStartedAt: number; count: number };
+  guestJoins?: RateWindow;
+  drafts?: RateWindow;
+  draftAccess?: Map<string, { allowed: boolean; checkedAt: number }>;
 };
 
 const socketData = (socket: Socket) => socket.data as RealtimeSocketData;
@@ -53,6 +59,10 @@ const MAX_GUEST_ROOMS = 5;
 export const MAX_GUEST_CONNECTIONS_PER_IP = 20;
 export const MAX_GUEST_JOINS_PER_MINUTE = 30;
 const GUEST_JOIN_WINDOW_MS = 60_000;
+export const MAX_DRAFTS_PER_SECOND = 20;
+const DRAFT_WINDOW_MS = 1_000;
+export const DRAFT_ACCESS_TTL_MS = 30_000;
+export const PAGE_BLOCK_DRAFT = 'page.block-draft';
 const PUBLIC_PAGE_PREFIX = 'public-page:';
 
 const clientIp = (socket: Socket): string => {
@@ -60,6 +70,19 @@ const clientIp = (socket: Socket): string => {
   const header = Array.isArray(forwarded) ? forwarded.at(-1) : forwarded;
   const last = header?.split(',').at(-1)?.trim();
   return last || socket.handshake.address;
+};
+
+const consumeWindow = (
+  window: RateWindow | undefined,
+  windowMs: number,
+): RateWindow => {
+  const now = Date.now();
+  const current =
+    window && now - window.windowStartedAt < windowMs
+      ? window
+      : { windowStartedAt: now, count: 0 };
+  current.count += 1;
+  return current;
 };
 
 const ROOM_ACCESS = {
@@ -191,6 +214,47 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     return { ok: true };
   }
 
+  @SubscribeMessage('block.draft')
+  async draft(
+    @ConnectedSocket() socket: Socket,
+    @MessageBody() body: unknown,
+  ): Promise<RealtimeAck> {
+    const { userId, username } = socketData(socket);
+    if (!userId) return { ok: false, code: 'REALTIME_UNAUTHENTICATED' };
+
+    const draft = parseBlockDraft(body);
+    if (!draft) return { ok: false, code: 'REALTIME_INVALID_DRAFT' };
+
+    const room = 'page:' + draft.pageId;
+    if (!socket.rooms.has(room)) {
+      return { ok: false, code: 'REALTIME_FORBIDDEN' };
+    }
+
+    if (!this.consumeDraft(socket)) {
+      return { ok: false, code: 'REALTIME_RATE_LIMITED' };
+    }
+
+    if (!(await this.canEditPage(socket, userId, draft.pageId))) {
+      return { ok: false, code: 'REALTIME_FORBIDDEN' };
+    }
+
+    this.emitToRoom(
+      room,
+      {
+        type: PAGE_BLOCK_DRAFT,
+        payload: {
+          blockId: draft.blockId,
+          rowId: draft.rowId,
+          text: draft.text,
+          user: { id: userId, username },
+        },
+      },
+      socket.id,
+    );
+
+    return { ok: true };
+  }
+
   emitToRoom(room: string, event: RealtimeEvent, exceptSocketId?: string) {
     const target = exceptSocketId
       ? this.server.to(room).except(exceptSocketId)
@@ -284,15 +348,36 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
 
   private consumeGuestJoin(socket: Socket): boolean {
     const data = socketData(socket);
-    const now = Date.now();
-    if (
-      !data.guestJoins ||
-      now - data.guestJoins.windowStartedAt >= GUEST_JOIN_WINDOW_MS
-    ) {
-      data.guestJoins = { windowStartedAt: now, count: 0 };
-    }
-    data.guestJoins.count += 1;
+    data.guestJoins = consumeWindow(data.guestJoins, GUEST_JOIN_WINDOW_MS);
     return data.guestJoins.count <= MAX_GUEST_JOINS_PER_MINUTE;
+  }
+
+  private consumeDraft(socket: Socket): boolean {
+    const data = socketData(socket);
+    data.drafts = consumeWindow(data.drafts, DRAFT_WINDOW_MS);
+    return data.drafts.count <= MAX_DRAFTS_PER_SECOND;
+  }
+
+  private async canEditPage(
+    socket: Socket,
+    userId: string,
+    pageId: string,
+  ): Promise<boolean> {
+    const data = socketData(socket);
+    data.draftAccess ??= new Map();
+    const cached = data.draftAccess.get(pageId);
+    const now = Date.now();
+    if (cached && now - cached.checkedAt < DRAFT_ACCESS_TTL_MS) {
+      return cached.allowed;
+    }
+
+    const allowed = await this.authorizationService.authorize({
+      userId,
+      permissions: [PERMISSIONS.PAGE_BLOCK_UPDATE],
+      target: { type: 'page', id: pageId },
+    });
+    data.draftAccess.set(pageId, { allowed, checkedAt: now });
+    return allowed;
   }
 
   private async publishViewers(
