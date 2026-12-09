@@ -15,11 +15,14 @@ import { IDENTITY_TYPES } from 'src/modules/identity/identity.types';
 import { AuthorizationService } from 'src/modules/permission/application/services/authorization.service';
 import { PERMISSIONS } from 'src/modules/permission/constants/permission.constant';
 import {
+  PUBLIC_PAGE_ACCESS,
+  type PublicPageAccess,
+} from 'src/shared/application/ports/public-page-access.port';
+import {
   type RealtimeEvent,
   userRoom,
 } from 'src/shared/application/ports/realtime-publisher.port';
 import { IAuth } from 'src/types/auth';
-import { PublicPageRealtimeAccess } from './public-page-realtime-access';
 
 import {
   parseJoinableRoom,
@@ -34,15 +37,30 @@ export type RealtimeAck =
       code:
         | 'REALTIME_UNAUTHENTICATED'
         | 'REALTIME_INVALID_ROOM'
-        | 'REALTIME_FORBIDDEN';
+        | 'REALTIME_FORBIDDEN'
+        | 'REALTIME_RATE_LIMITED';
     };
 
-type RealtimeSocketData = { userId?: string; username?: string };
+type RealtimeSocketData = {
+  userId?: string;
+  username?: string;
+  guestJoins?: { windowStartedAt: number; count: number };
+};
 
 const socketData = (socket: Socket) => socket.data as RealtimeSocketData;
 
 const MAX_GUEST_ROOMS = 5;
+export const MAX_GUEST_CONNECTIONS_PER_IP = 20;
+export const MAX_GUEST_JOINS_PER_MINUTE = 30;
+const GUEST_JOIN_WINDOW_MS = 60_000;
 const PUBLIC_PAGE_PREFIX = 'public-page:';
+
+const clientIp = (socket: Socket): string => {
+  const forwarded = socket.handshake.headers['x-forwarded-for'];
+  const header = Array.isArray(forwarded) ? forwarded.at(-1) : forwarded;
+  const last = header?.split(',').at(-1)?.trim();
+  return last || socket.handshake.address;
+};
 
 const ROOM_ACCESS = {
   workspace: { permission: PERMISSIONS.WORKSPACE_READ, target: 'workspace' },
@@ -56,6 +74,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     Socket,
     Map<string, Promise<RealtimeAck>>
   >();
+  private readonly guestConnections = new Map<string, number>();
   private readonly logger = new Logger(RealtimeGateway.name);
 
   @WebSocketServer()
@@ -66,7 +85,8 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     @Inject(IDENTITY_TYPES.services.FindUserService)
     private readonly findUserService: FindUserService,
     private readonly authorizationService: AuthorizationService,
-    private readonly publicAccess: PublicPageRealtimeAccess,
+    @Inject(PUBLIC_PAGE_ACCESS)
+    private readonly publicAccess: PublicPageAccess,
   ) {}
 
   afterInit(server: Namespace): void {
@@ -75,6 +95,11 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
         .then((viewer) => {
           if (!viewer) {
             next(new Error('REALTIME_UNAUTHENTICATED'));
+            return;
+          }
+
+          if (!viewer.userId && this.guestLimitReached(clientIp(socket))) {
+            next(new Error('REALTIME_TOO_MANY_CONNECTIONS'));
             return;
           }
 
@@ -89,6 +114,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     const userId = socketData(socket).userId;
 
     if (!userId) {
+      this.admitGuest(socket);
       return;
     }
 
@@ -192,6 +218,10 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     pageId: string,
     guest: boolean,
   ): Promise<RealtimeAck> {
+    if (guest && !this.consumeGuestJoin(socket)) {
+      return { ok: false, code: 'REALTIME_RATE_LIMITED' };
+    }
+
     const room = PUBLIC_PAGE_PREFIX + pageId;
     let pending = this.publicJoins.get(socket);
     if (!pending) {
@@ -231,6 +261,38 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     } finally {
       if (joins.get(room) === result) joins.delete(room);
     }
+  }
+
+  private guestLimitReached(ip: string): boolean {
+    return (this.guestConnections.get(ip) ?? 0) >= MAX_GUEST_CONNECTIONS_PER_IP;
+  }
+
+  private admitGuest(socket: Socket): void {
+    const ip = clientIp(socket);
+    if (this.guestLimitReached(ip)) {
+      socket.disconnect(true);
+      return;
+    }
+
+    this.guestConnections.set(ip, (this.guestConnections.get(ip) ?? 0) + 1);
+    socket.once('disconnect', () => {
+      const remaining = (this.guestConnections.get(ip) ?? 1) - 1;
+      if (remaining > 0) this.guestConnections.set(ip, remaining);
+      else this.guestConnections.delete(ip);
+    });
+  }
+
+  private consumeGuestJoin(socket: Socket): boolean {
+    const data = socketData(socket);
+    const now = Date.now();
+    if (
+      !data.guestJoins ||
+      now - data.guestJoins.windowStartedAt >= GUEST_JOIN_WINDOW_MS
+    ) {
+      data.guestJoins = { windowStartedAt: now, count: 0 };
+    }
+    data.guestJoins.count += 1;
+    return data.guestJoins.count <= MAX_GUEST_JOINS_PER_MINUTE;
   }
 
   private async publishViewers(

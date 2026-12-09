@@ -1,10 +1,10 @@
-import { PublicPageRealtimeAccess } from './public-page-realtime-access';
+import { PublicPageAccessService } from './public-page-access.service';
 
 function setup() {
   const publications = { findByPageId: jest.fn() };
   const sites = { findById: jest.fn() };
   const availability = { isAvailable: jest.fn() };
-  const access = new PublicPageRealtimeAccess(
+  const access = new PublicPageAccessService(
     publications as never,
     sites as never,
     availability as never,
@@ -17,7 +17,7 @@ const publication = (unpublishedAt: Date | null) => ({
   getSiteId: () => 'site',
 });
 
-describe('PublicPageRealtimeAccess', () => {
+describe('PublicPageAccessService', () => {
   it('rejects missing and unpublished publications without reading sites', async () => {
     const { access, publications, sites } = setup();
     publications.findByPageId

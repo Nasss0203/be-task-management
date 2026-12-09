@@ -21,6 +21,7 @@ import { BillingJobsModule } from './modules/billing/billing-jobs.module';
 import { CalendarSyncModule } from './modules/calendar-sync/calendar-sync.module';
 import { CommentsModule } from './modules/comments/comments.module';
 import { ContentModule } from './modules/content/content.module';
+import { PublicPageAccessModule } from './modules/content/public-page-access.module';
 import { DatabaseModule as DatabaseModules } from './modules/database/database.module';
 import { HealthModule } from './modules/health/health.module';
 import { IdentityModule } from './modules/identity/identity.module';
@@ -69,6 +70,7 @@ import { WorkspaceExportModule } from './modules/workspace-export/workspace-expo
     TeamspaceModule,
     PermissionModule,
     ContentModule,
+    PublicPageAccessModule,
     TemplateModule,
     MailModule,
     AttachmentModule,

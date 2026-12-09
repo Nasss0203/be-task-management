@@ -6,10 +6,14 @@ import type { AddressInfo } from 'net';
 import { io, type Socket } from 'socket.io-client';
 import { IDENTITY_TYPES } from 'src/modules/identity/identity.types';
 import { AuthorizationService } from 'src/modules/permission/application/services/authorization.service';
+import { PUBLIC_PAGE_ACCESS } from 'src/shared/application/ports/public-page-access.port';
 import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
 
-import { PublicPageRealtimeAccess } from './public-page-realtime-access';
-import { RealtimeGateway } from './realtime.gateway';
+import {
+  MAX_GUEST_CONNECTIONS_PER_IP,
+  MAX_GUEST_JOINS_PER_MINUTE,
+  RealtimeGateway,
+} from './realtime.gateway';
 import { REALTIME_EVENT, REALTIME_NAMESPACE } from './realtime-rooms';
 import { SocketIoRealtimePublisher } from './socket-io-realtime.publisher';
 
@@ -33,7 +37,7 @@ describe('RealtimeGateway', () => {
       imports: [JwtModule.register({ secret: SECRET })],
       providers: [
         RealtimeGateway,
-        { provide: PublicPageRealtimeAccess, useValue: { isPublic } },
+        { provide: PUBLIC_PAGE_ACCESS, useValue: { isPublic } },
         SocketIoRealtimePublisher,
         {
           provide: IDENTITY_TYPES.services.FindUserService,
@@ -81,10 +85,14 @@ describe('RealtimeGateway', () => {
     await app.close();
   });
 
-  const connect = (token?: string) => {
+  const connect = (token?: string, forwardedFor?: string) => {
     const socket = io(url, {
       transports: ['websocket'],
       auth: token === undefined ? {} : { token },
+      extraHeaders:
+        forwardedFor === undefined
+          ? undefined
+          : { 'x-forwarded-for': forwardedFor },
       reconnection: false,
       forceNew: true,
     });
@@ -105,6 +113,88 @@ describe('RealtimeGateway', () => {
 
   const nextEvent = (socket: Socket) =>
     new Promise<unknown>((resolve) => socket.once(REALTIME_EVENT, resolve));
+
+  const fillGuestSlots = (forwardedFor: string) =>
+    Promise.all(
+      Array.from({ length: MAX_GUEST_CONNECTIONS_PER_IP }, () =>
+        connect(undefined, forwardedFor),
+      ),
+    );
+
+  const connectWhenFreed = async (forwardedFor: string) => {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await connect(undefined, forwardedFor);
+      } catch (error) {
+        if (attempt >= 20) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+    }
+  };
+
+  describe('guest limits', () => {
+    it('caps concurrent guest sockets per client IP and frees a slot on disconnect', async () => {
+      const guests = await fillGuestSlots('10.0.0.1');
+
+      await expect(connect(undefined, '10.0.0.1')).rejects.toThrow(
+        'REALTIME_TOO_MANY_CONNECTIONS',
+      );
+
+      guests[0].disconnect();
+      await expect(connectWhenFreed('10.0.0.1')).resolves.toBeDefined();
+    });
+
+    it('does not count signed-in sockets from the same IP', async () => {
+      users.set('user-ip', { isActive: true, username: 'ip' });
+      await fillGuestSlots('10.0.0.2');
+
+      await expect(
+        connect(await tokenFor('user-ip'), '10.0.0.2'),
+      ).resolves.toBeDefined();
+    });
+
+    it('reads the client IP from the last X-Forwarded-For entry', async () => {
+      await fillGuestSlots('1.1.1.1, 10.0.0.3');
+
+      await expect(connect(undefined, '9.9.9.9, 10.0.0.3')).rejects.toThrow(
+        'REALTIME_TOO_MANY_CONNECTIONS',
+      );
+      await expect(
+        connect(undefined, '10.0.0.3, 10.0.0.4'),
+      ).resolves.toBeDefined();
+    });
+
+    it('rate limits public joins on a guest socket per minute window', async () => {
+      isPublic.mockResolvedValue(true);
+      const guest = await connect(undefined, '10.0.0.5');
+      const room = 'public-page:' + PAGE_ID;
+
+      for (let i = 0; i < MAX_GUEST_JOINS_PER_MINUTE; i++) {
+        await expect(join(guest, room)).resolves.toEqual({ ok: true });
+      }
+      await expect(join(guest, room)).resolves.toEqual({
+        ok: false,
+        code: 'REALTIME_RATE_LIMITED',
+      });
+
+      const [serverSocket] = await gateway['server'].in(room).fetchSockets();
+      (
+        serverSocket.data as { guestJoins: { windowStartedAt: number } }
+      ).guestJoins.windowStartedAt -= 60_000;
+      await expect(join(guest, room)).resolves.toEqual({ ok: true });
+    });
+
+    it('does not rate limit public joins of a signed-in socket', async () => {
+      isPublic.mockResolvedValue(true);
+      users.set('user-join', { isActive: true, username: 'join' });
+      const socket = await connect(await tokenFor('user-join'));
+      const room = 'public-page:' + PAGE_ID;
+
+      for (let i = 0; i <= MAX_GUEST_JOINS_PER_MINUTE; i++) {
+        await expect(join(socket, room)).resolves.toEqual({ ok: true });
+      }
+    });
+  });
 
   it.each([
     ['an empty token', ''],

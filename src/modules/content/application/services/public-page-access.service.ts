@@ -1,12 +1,13 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { PublicationAvailabilityService } from 'src/modules/content/application/services/publication-availability.service';
+import type { PublicPageAccess } from 'src/shared/application/ports/public-page-access.port';
+import { PublicationAvailabilityService } from './publication-availability.service';
 import { CONTENT_TYPES } from 'src/modules/content/content.types';
 import type { PagePublicationRepository } from 'src/modules/content/domain/repositories/page-publication.repository';
 import type { PublishedSiteRepository } from 'src/modules/content/domain/repositories/published-site.repository';
 
 @Injectable()
-export class PublicPageRealtimeAccess {
-  private readonly logger = new Logger(PublicPageRealtimeAccess.name);
+export class PublicPageAccessService implements PublicPageAccess {
+  private readonly logger = new Logger(PublicPageAccessService.name);
 
   constructor(
     @Inject(CONTENT_TYPES.repositories.PagePublicationRepository)
