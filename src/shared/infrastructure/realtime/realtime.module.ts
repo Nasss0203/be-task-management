@@ -2,6 +2,8 @@ import { Global, MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { DatabaseModule } from 'src/database/database.module';
+import { ContentModule } from 'src/modules/content/content.module';
+import { PublicPageRealtimeAccess } from './public-page-realtime-access';
 import { IdentityModule } from 'src/modules/identity/identity.module';
 import { PermissionModule } from 'src/modules/permission/permission.module';
 import { REALTIME_PUBLISHER } from 'src/shared/application/ports/realtime-publisher.port';
@@ -23,9 +25,11 @@ import { SocketIoRealtimePublisher } from './socket-io-realtime.publisher';
     DatabaseModule,
     IdentityModule,
     PermissionModule,
+    ContentModule,
   ],
   providers: [
     RealtimeGateway,
+    PublicPageRealtimeAccess,
     { provide: REALTIME_PUBLISHER, useClass: SocketIoRealtimePublisher },
   ],
   exports: [REALTIME_PUBLISHER],

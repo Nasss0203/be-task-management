@@ -20,8 +20,29 @@ export class SocketIoRealtimePublisher implements RealtimePublisher {
   publish(room: string, event: RealtimeEvent): void {
     const exceptSocketId = currentSocketId();
 
-    this.unitOfWork.afterCommit(() =>
-      this.gateway.emitToRoom(room, event, exceptSocketId),
-    );
+    this.unitOfWork.afterCommit(() => {
+      this.gateway.emitToRoom(room, event, exceptSocketId);
+      if (!room.startsWith('page:')) return;
+
+      const { rowId, databaseId, scope } = event.payload;
+      const pageId = room.slice('page:'.length);
+      if (event.type === 'page.blocks-changed' && rowId === null) {
+        void this.gateway.emitToPublicPage(
+          pageId,
+          { type: event.type, payload: { rowId } },
+          exceptSocketId,
+        );
+      } else if (
+        event.type === 'database.changed' &&
+        typeof databaseId === 'string' &&
+        (scope === 'rows' || scope === 'schema' || scope === 'views')
+      ) {
+        void this.gateway.emitToPublicPage(
+          pageId,
+          { type: event.type, payload: { databaseId, scope } },
+          exceptSocketId,
+        );
+      }
+    });
   }
 }

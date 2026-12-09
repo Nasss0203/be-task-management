@@ -19,6 +19,7 @@ import {
   userRoom,
 } from 'src/shared/application/ports/realtime-publisher.port';
 import { IAuth } from 'src/types/auth';
+import { PublicPageRealtimeAccess } from './public-page-realtime-access';
 
 import {
   parseJoinableRoom,
@@ -40,6 +41,9 @@ type RealtimeSocketData = { userId?: string; username?: string };
 
 const socketData = (socket: Socket) => socket.data as RealtimeSocketData;
 
+const MAX_GUEST_ROOMS = 5;
+const PUBLIC_PAGE_PREFIX = 'public-page:';
+
 const ROOM_ACCESS = {
   workspace: { permission: PERMISSIONS.WORKSPACE_READ, target: 'workspace' },
   page: { permission: PERMISSIONS.PAGE_READ, target: 'page' },
@@ -48,6 +52,10 @@ const ROOM_ACCESS = {
 
 @WebSocketGateway({ namespace: REALTIME_NAMESPACE, transports: ['websocket'] })
 export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
+  private readonly publicJoins = new WeakMap<
+    Socket,
+    Map<string, Promise<RealtimeAck>>
+  >();
   private readonly logger = new Logger(RealtimeGateway.name);
 
   @WebSocketServer()
@@ -58,6 +66,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     @Inject(IDENTITY_TYPES.services.FindUserService)
     private readonly findUserService: FindUserService,
     private readonly authorizationService: AuthorizationService,
+    private readonly publicAccess: PublicPageRealtimeAccess,
   ) {}
 
   afterInit(server: Namespace): void {
@@ -80,7 +89,6 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     const userId = socketData(socket).userId;
 
     if (!userId) {
-      socket.disconnect(true);
       return;
     }
 
@@ -102,10 +110,6 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
   ): Promise<RealtimeAck> {
     const userId = socketData(socket).userId;
 
-    if (!userId) {
-      return { ok: false, code: 'REALTIME_UNAUTHENTICATED' };
-    }
-
     const room = parseJoinableRoom(
       (body as { room?: unknown } | null | undefined)?.room,
     );
@@ -113,6 +117,12 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     if (!room) {
       return { ok: false, code: 'REALTIME_INVALID_ROOM' };
     }
+
+    if (room.type === 'public-page') {
+      return this.joinPublicPage(socket, room.id, !userId);
+    }
+
+    if (!userId) return { ok: false, code: 'REALTIME_UNAUTHENTICATED' };
 
     const access = ROOM_ACCESS[room.type];
     const allowed = await this.authorizationService.authorize({
@@ -146,6 +156,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     }
 
     const name = room.type + ':' + room.id;
+    this.publicJoins.get(socket)?.delete(name);
     if (!socket.rooms.has(name)) return { ok: true };
 
     await socket.leave(name);
@@ -160,6 +171,66 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
       : this.server.to(room);
 
     target.emit(REALTIME_EVENT, { room, ...event });
+  }
+
+  async emitToPublicPage(
+    pageId: string,
+    event: RealtimeEvent,
+    exceptSocketId?: string,
+  ): Promise<void> {
+    const room = PUBLIC_PAGE_PREFIX + pageId;
+    if (
+      this.server.adapter.rooms.has(room) &&
+      (await this.publicAccess.isPublic(pageId))
+    ) {
+      this.emitToRoom(room, event, exceptSocketId);
+    }
+  }
+
+  private async joinPublicPage(
+    socket: Socket,
+    pageId: string,
+    guest: boolean,
+  ): Promise<RealtimeAck> {
+    const room = PUBLIC_PAGE_PREFIX + pageId;
+    let pending = this.publicJoins.get(socket);
+    if (!pending) {
+      pending = new Map();
+      this.publicJoins.set(socket, pending);
+    }
+
+    const existing = pending.get(room);
+    if (existing) return existing;
+
+    if (guest && !socket.rooms.has(room)) {
+      const rooms = new Set([...socket.rooms, ...pending.keys()]);
+      const count = [...rooms].filter((name) =>
+        name.startsWith(PUBLIC_PAGE_PREFIX),
+      ).length;
+      if (count >= MAX_GUEST_ROOMS)
+        return { ok: false, code: 'REALTIME_FORBIDDEN' };
+    }
+
+    const joins = pending;
+    const result = this.publicAccess
+      .isPublic(pageId)
+      .then(async (allowed): Promise<RealtimeAck> => {
+        if (!socket.connected || joins.get(room) !== result) {
+          return { ok: false, code: 'REALTIME_FORBIDDEN' };
+        }
+        if (!allowed) {
+          await socket.leave(room);
+          return { ok: false, code: 'REALTIME_FORBIDDEN' };
+        }
+        await socket.join(room);
+        return { ok: true };
+      });
+    joins.set(room, result);
+    try {
+      return await result;
+    } finally {
+      if (joins.get(room) === result) joins.delete(room);
+    }
   }
 
   private async publishViewers(
@@ -194,6 +265,8 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
   ): Promise<RealtimeSocketData | null> {
     const token = (socket.handshake.auth as { token?: unknown } | undefined)
       ?.token;
+
+    if (token === undefined) return {};
 
     if (typeof token !== 'string' || token.length === 0) {
       return null;

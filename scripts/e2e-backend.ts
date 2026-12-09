@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { config as loadDotenv } from 'dotenv';
@@ -183,15 +183,53 @@ async function verifyEmail(email: string | undefined): Promise<void> {
   if (verified !== 1) throw new Error('E2E test account not found');
 }
 
+async function enablePublicSites(
+  email: string | undefined,
+  workspaceId: string | undefined,
+): Promise<void> {
+  if (!email?.endsWith(TEST_EMAIL_DOMAIN) || !workspaceId) {
+    throw new Error('E2E refused: expected a test owner and workspace');
+  }
+
+  const updated = await withDatabase((db) =>
+    count(
+      db,
+      `
+      WITH updated AS (
+        INSERT INTO public.workspace_subscriptions (id, workspace_id, plan_id, status)
+        SELECT $3, workspace.id, plan.id, 'ACTIVE'
+        FROM public.workspaces AS workspace
+        JOIN public.users AS owner ON owner.id = workspace.created_by
+        CROSS JOIN public.billing_plans AS plan
+        WHERE workspace.id = $1
+          AND owner.email = $2
+          AND workspace.deleted_at IS NULL
+          AND plan.code = 'PLUS'
+        ON CONFLICT (workspace_id) DO UPDATE SET plan_id = EXCLUDED.plan_id, updated_at = NOW()
+        RETURNING workspace_id
+      )
+      SELECT count(*)::int AS count FROM updated
+    `,
+      [workspaceId, email, randomUUID()],
+    ),
+  );
+
+  if (updated !== 1) throw new Error('E2E test workspace not found');
+}
+
 async function main(): Promise<void> {
   assertTarget();
   applyTestEnvironment();
-  const [command, argument] = process.argv.slice(2);
+  const [command, argument, workspaceId] = process.argv.slice(2);
   if (command === 'prepare') return prepare();
   if (command === 'verify-email') return verifyEmail(argument);
+  if (command === 'enable-public-sites')
+    return enablePublicSites(argument, workspaceId);
   if (command === 'start')
     return run('src/main.ts', [], {}, 'ts-node/register/transpile-only');
-  throw new Error('Use prepare, start, or verify-email <email>');
+  throw new Error(
+    'Use prepare, start, verify-email <email>, or enable-public-sites <email> <workspace-id>',
+  );
 }
 
 main().catch((error: unknown) => {

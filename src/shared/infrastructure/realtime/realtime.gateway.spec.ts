@@ -8,6 +8,7 @@ import { IDENTITY_TYPES } from 'src/modules/identity/identity.types';
 import { AuthorizationService } from 'src/modules/permission/application/services/authorization.service';
 import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
 
+import { PublicPageRealtimeAccess } from './public-page-realtime-access';
 import { RealtimeGateway } from './realtime.gateway';
 import { REALTIME_EVENT, REALTIME_NAMESPACE } from './realtime-rooms';
 import { SocketIoRealtimePublisher } from './socket-io-realtime.publisher';
@@ -24,6 +25,7 @@ describe('RealtimeGateway', () => {
   const sockets: Socket[] = [];
   const users = new Map<string, { isActive: boolean; username: string }>();
   const authorize = jest.fn();
+  const isPublic = jest.fn<Promise<boolean>, [string]>();
   const afterCommitCallbacks: Array<() => void> = [];
 
   beforeAll(async () => {
@@ -31,6 +33,7 @@ describe('RealtimeGateway', () => {
       imports: [JwtModule.register({ secret: SECRET })],
       providers: [
         RealtimeGateway,
+        { provide: PublicPageRealtimeAccess, useValue: { isPublic } },
         SocketIoRealtimePublisher,
         {
           provide: IDENTITY_TYPES.services.FindUserService,
@@ -64,6 +67,7 @@ describe('RealtimeGateway', () => {
     users.set('user-a', { isActive: true, username: 'Alice' });
     users.set('user-b', { isActive: true, username: 'Bob' });
     users.set('user-off', { isActive: false, username: 'Inactive' });
+    isPublic.mockReset().mockResolvedValue(false);
     authorize.mockReset();
     authorize.mockResolvedValue(true);
     afterCommitCallbacks.length = 0;
@@ -103,10 +107,120 @@ describe('RealtimeGateway', () => {
     new Promise<unknown>((resolve) => socket.once(REALTIME_EVENT, resolve));
 
   it.each([
-    ['no token', undefined],
+    ['an empty token', ''],
     ['a malformed token', 'not-a-jwt'],
   ])('rejects a handshake with %s', async (_label, token) => {
     await expect(connect(token)).rejects.toThrow('REALTIME_UNAUTHENTICATED');
+  });
+
+  it.each(['page', 'workspace', 'presence', 'user'])(
+    'refuses private %s rooms on a guest connection',
+    async (prefix) => {
+      const guest = await connect();
+      await expect(join(guest, prefix + ':' + PAGE_ID)).resolves.toMatchObject({
+        ok: false,
+      });
+      expect(authorize).not.toHaveBeenCalled();
+      expect(isPublic).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['not published', 'unpublished', 'disabled site'])(
+    'denies the public room when availability reports %s',
+    async () => {
+      const guest = await connect();
+      await expect(join(guest, 'public-page:' + PAGE_ID)).resolves.toEqual({
+        ok: false,
+        code: 'REALTIME_FORBIDDEN',
+      });
+      expect(isPublic).toHaveBeenCalledWith(PAGE_ID);
+    },
+  );
+
+  it('limits a guest to five public rooms even when joins overlap', async () => {
+    const guest = await connect();
+    isPublic.mockResolvedValue(true);
+    const ids = Array.from(
+      { length: 6 },
+      (_, i) => 'page:' + PAGE_ID.slice(0, -1) + i,
+    );
+    const results = await Promise.all(
+      ids.map((id) => join(guest, 'public-' + id)),
+    );
+    expect(results.filter((result) => result.ok)).toHaveLength(5);
+    expect(results[5]).toEqual({ ok: false, code: 'REALTIME_FORBIDDEN' });
+  });
+
+  it('keeps guests out of user rooms and allows a published page', async () => {
+    const guest = await connect();
+    const got = jest.fn();
+    guest.on(REALTIME_EVENT, got);
+    gateway.emitToRoom('user:user-a', {
+      type: 'notification.created',
+      payload: {},
+    });
+
+    isPublic.mockResolvedValue(true);
+    const room = 'public-page:' + PAGE_ID;
+    await expect(join(guest, room)).resolves.toEqual({ ok: true });
+    const received = nextEvent(guest);
+    gateway.emitToRoom(room, { type: 'database.changed', payload: {} });
+    await expect(received).resolves.toMatchObject({ room });
+    expect(got).toHaveBeenCalledTimes(1);
+    expect(authorize).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ type: 'page.blocks-changed', payload: { rowId: null } }, true],
+    [
+      {
+        type: 'database.changed',
+        payload: { databaseId: PAGE_ID, scope: 'rows' },
+      },
+      true,
+    ],
+    [{ type: 'page.blocks-changed', payload: { rowId: PAGE_ID } }, false],
+    [{ type: 'comment.changed', payload: {} }, false],
+  ] as const)(
+    'forwards only allowed public events after commit: %p',
+    async (event, forwarded) => {
+      const guest = await connect();
+      isPublic.mockResolvedValue(true);
+      const publicRoom = 'public-page:' + PAGE_ID;
+      await join(guest, publicRoom);
+      const received = jest.fn();
+      guest.on(REALTIME_EVENT, received);
+
+      app.get(SocketIoRealtimePublisher).publish('page:' + PAGE_ID, event);
+      expect(received).not.toHaveBeenCalled();
+      if (forwarded) {
+        const next = nextEvent(guest);
+        afterCommitCallbacks[0]();
+        await expect(next).resolves.toEqual({ room: publicRoom, ...event });
+      } else {
+        isPublic.mockClear();
+        afterCommitCallbacks[0]();
+        const flush = nextEvent(guest);
+        gateway.emitToRoom(publicRoom, { type: 'test.flush', payload: {} });
+        await flush;
+        expect(isPublic).not.toHaveBeenCalled();
+        expect(received).toHaveBeenCalledTimes(1);
+      }
+    },
+  );
+
+  it('suppresses delivery when a joined page is no longer published', async () => {
+    const guest = await connect();
+    const room = 'public-page:' + PAGE_ID;
+    isPublic.mockResolvedValueOnce(true);
+    await join(guest, room);
+    await expect(
+      gateway.emitToPublicPage(PAGE_ID, {
+        type: 'page.blocks-changed',
+        payload: { rowId: null },
+      }),
+    ).resolves.toBeUndefined();
+    expect(isPublic).toHaveBeenCalledTimes(2);
   });
 
   it('rejects a token signed with another secret', async () => {
