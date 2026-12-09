@@ -52,6 +52,7 @@ function createStore(): jest.Mocked<AdminLimitRequestStore> {
 }
 
 describe('admin limit request review handlers', () => {
+  const realtime = { publish: jest.fn() };
   const createNotification = jest.fn();
   const notifier = new LimitRequestNotifier({
     createNotification,
@@ -81,11 +82,17 @@ describe('admin limit request review handlers', () => {
         store,
         entitlements,
         notifier,
+        realtime,
       ).execute(
         new ApproveAdminLimitRequestCommand('admin-1', 'request-1', 50, client),
       ),
     ).resolves.toBe(approved);
 
+    expect(realtime.publish).toHaveBeenCalledTimes(1);
+    expect(realtime.publish).toHaveBeenCalledWith('admin', {
+      type: 'admin.changed',
+      payload: { kind: 'limit-requests' },
+    });
     expect(store.approve.mock.calls[0][0]).toEqual({
       requestId: 'request-1',
       grantedAmount: 50,
@@ -114,12 +121,14 @@ describe('admin limit request review handlers', () => {
         store,
         entitlements,
         notifier,
+        realtime,
       ).execute(
         new ApproveAdminLimitRequestCommand('admin-1', 'request-1', 25),
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(store.approve.mock.calls).toHaveLength(0);
     expect(createNotification).not.toHaveBeenCalled();
+    expect(realtime.publish).not.toHaveBeenCalled();
   });
 
   it('refuses a pending request for a limit that can no longer be requested', async () => {
@@ -133,6 +142,7 @@ describe('admin limit request review handlers', () => {
         store,
         entitlements,
         notifier,
+        realtime,
       ).execute(
         new ApproveAdminLimitRequestCommand('admin-1', 'request-1', 3000),
       ),
@@ -146,6 +156,7 @@ describe('admin limit request review handlers', () => {
       store,
       entitlements,
       notifier,
+      realtime,
     );
     const command = new ApproveAdminLimitRequestCommand(
       'admin-1',
@@ -169,6 +180,7 @@ describe('admin limit request review handlers', () => {
       ConflictException,
     );
     expect(createNotification).not.toHaveBeenCalled();
+    expect(realtime.publish).not.toHaveBeenCalled();
   });
 
   it('rejects with the reason and tells the requester why', async () => {
@@ -180,7 +192,7 @@ describe('admin limit request review handlers', () => {
     store.reject.mockResolvedValue(rejected);
 
     await expect(
-      new RejectAdminLimitRequestHandler(store, notifier).execute(
+      new RejectAdminLimitRequestHandler(store, notifier, realtime).execute(
         new RejectAdminLimitRequestCommand(
           'admin-1',
           'request-1',
@@ -206,7 +218,11 @@ describe('admin limit request review handlers', () => {
 
   it('maps a reject that changed nothing to 404 or 409', async () => {
     const store = createStore();
-    const handler = new RejectAdminLimitRequestHandler(store, notifier);
+    const handler = new RejectAdminLimitRequestHandler(
+      store,
+      notifier,
+      realtime,
+    );
     const command = new RejectAdminLimitRequestCommand(
       'admin-1',
       'request-1',
@@ -224,6 +240,7 @@ describe('admin limit request review handlers', () => {
       ConflictException,
     );
     expect(createNotification).not.toHaveBeenCalled();
+    expect(realtime.publish).not.toHaveBeenCalled();
   });
 
   it('keeps the review when the notification fails', async () => {
@@ -233,7 +250,7 @@ describe('admin limit request review handlers', () => {
     createNotification.mockRejectedValueOnce(new Error('inbox down'));
 
     await expect(
-      new RejectAdminLimitRequestHandler(store, notifier).execute(
+      new RejectAdminLimitRequestHandler(store, notifier, realtime).execute(
         new RejectAdminLimitRequestCommand('admin-1', 'request-1', 'No'),
       ),
     ).resolves.toBe(rejected);
@@ -249,7 +266,12 @@ describe('admin limit request review handlers', () => {
     store.revoke.mockResolvedValue(revoked);
 
     await expect(
-      new RevokeAdminLimitRequestHandler(store, entitlements, notifier).execute(
+      new RevokeAdminLimitRequestHandler(
+        store,
+        entitlements,
+        notifier,
+        realtime,
+      ).execute(
         new RevokeAdminLimitRequestCommand(
           'admin-1',
           'request-1',
@@ -283,6 +305,7 @@ describe('admin limit request review handlers', () => {
       store,
       entitlements,
       notifier,
+      realtime,
     );
     const command = new RevokeAdminLimitRequestCommand(
       'admin-1',
@@ -301,6 +324,7 @@ describe('admin limit request review handlers', () => {
       ConflictException,
     );
     expect(createNotification).not.toHaveBeenCalled();
+    expect(realtime.publish).not.toHaveBeenCalled();
   });
 
   it('keeps the revocation when reading the limit or notifying fails', async () => {
@@ -314,7 +338,12 @@ describe('admin limit request review handlers', () => {
     createNotification.mockRejectedValueOnce(new Error('inbox down'));
 
     await expect(
-      new RevokeAdminLimitRequestHandler(store, entitlements, notifier).execute(
+      new RevokeAdminLimitRequestHandler(
+        store,
+        entitlements,
+        notifier,
+        realtime,
+      ).execute(
         new RevokeAdminLimitRequestCommand(
           'admin-1',
           'request-1',

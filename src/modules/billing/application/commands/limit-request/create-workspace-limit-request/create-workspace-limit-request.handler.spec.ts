@@ -40,12 +40,14 @@ describe('CreateWorkspaceLimitRequestHandler', () => {
   const featureRepository = { findAll: jest.fn() };
   const planFeatureRepository = { findByPlanIds: jest.fn() };
   const limitRequestRepository = { createPending: jest.fn() };
+  const realtime = { publish: jest.fn() };
   const handler = new CreateWorkspaceLimitRequestHandler(
     entitlementService as never,
     planRepository as never,
     featureRepository as never,
     planFeatureRepository as never,
     limitRequestRepository as never,
+    realtime,
   );
 
   const command = (requestedAmount = 40) =>
@@ -72,6 +74,11 @@ describe('CreateWorkspaceLimitRequestHandler', () => {
     limitRequestRepository.createPending.mockResolvedValue(created);
 
     await expect(handler.execute(command())).resolves.toBe(created);
+    expect(realtime.publish).toHaveBeenCalledTimes(1);
+    expect(realtime.publish).toHaveBeenCalledWith('admin', {
+      type: 'admin.changed',
+      payload: { kind: 'limit-requests' },
+    });
     expect(limitRequestRepository.createPending).toHaveBeenCalledWith({
       workspaceId: 'workspace-1',
       featureCode: BillingFeatureCode.MAX_MEMBERS,
@@ -90,6 +97,7 @@ describe('CreateWorkspaceLimitRequestHandler', () => {
       BadRequestException,
     );
     expect(limitRequestRepository.createPending).not.toHaveBeenCalled();
+    expect(realtime.publish).not.toHaveBeenCalled();
   });
 
   it('rejects with 400 when the amount is not above the current limit', async () => {
@@ -97,6 +105,7 @@ describe('CreateWorkspaceLimitRequestHandler', () => {
       BadRequestException,
     );
     expect(limitRequestRepository.createPending).not.toHaveBeenCalled();
+    expect(realtime.publish).not.toHaveBeenCalled();
   });
 
   it('compares against the limit already raised by an earlier grant', async () => {
@@ -115,5 +124,6 @@ describe('CreateWorkspaceLimitRequestHandler', () => {
     await expect(handler.execute(command())).rejects.toBeInstanceOf(
       ConflictException,
     );
+    expect(realtime.publish).not.toHaveBeenCalled();
   });
 });

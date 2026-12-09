@@ -5,6 +5,10 @@ export type RealtimeEvent = {
   payload: Record<string, unknown>;
 };
 
+export const ADMIN_ROOM = 'admin';
+export const ADMIN_CHANGED = 'admin.changed';
+export type AdminChangeKind = 'limit-requests' | 'published-sites';
+
 export const userRoom = (userId: string) => `user:${userId}`;
 export const workspaceRoom = (workspaceId: string) =>
   `workspace:${workspaceId}`;

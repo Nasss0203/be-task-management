@@ -1,3 +1,4 @@
+import { SystemRole } from 'src/modules/identity/identity.types';
 import { PersistenceContext } from 'src/shared/infrastructure/persistence/persistence-context';
 
 import { UserModel } from '../../domain/aggregates/user/user.model';
@@ -30,6 +31,8 @@ export interface FindUserService {
   findUserByEmail(email: string): Promise<UserModel | null>;
 
   findUserById(id: string): Promise<UserModel | null>;
+
+  findSystemRoleById(id: string): Promise<SystemRole | null>;
 
   searchUsers(
     keyword: string,

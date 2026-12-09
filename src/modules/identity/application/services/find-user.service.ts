@@ -3,7 +3,10 @@ import {
   SearchUsersOutput,
   type UserRepository,
 } from 'src/modules/identity/domain/repositories/user.repository';
-import { IDENTITY_TYPES } from 'src/modules/identity/identity.types';
+import {
+  IDENTITY_TYPES,
+  SystemRole,
+} from 'src/modules/identity/identity.types';
 import { UserModel } from '../../domain/aggregates/user/user.model';
 import {
   FindUserService,
@@ -28,6 +31,10 @@ export class FindUserServiceImpl implements FindUserService {
 
   findUserById(id: string): Promise<UserModel | null> {
     return this.userRepository.findUserById(id);
+  }
+
+  async findSystemRoleById(id: string): Promise<SystemRole | null> {
+    return (await this.userRepository.findProfileById(id))?.systemRole ?? null;
   }
 
   async searchUsers(keyword: string): Promise<SearchUsersOutput[]> {

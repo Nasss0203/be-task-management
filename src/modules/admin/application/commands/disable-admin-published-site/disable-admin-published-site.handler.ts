@@ -4,6 +4,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import {
+  ADMIN_ROOM,
+  ADMIN_CHANGED,
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+} from 'src/shared/application/ports/realtime-publisher.port';
 
 import { ADMIN_TYPES } from '../../../admin.types';
 import type {
@@ -17,6 +23,8 @@ export class DisableAdminPublishedSiteHandler {
   constructor(
     @Inject(ADMIN_TYPES.ports.PublishedSiteWriter)
     private readonly writer: AdminPublishedSiteWriter,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -37,6 +45,11 @@ export class DisableAdminPublishedSiteHandler {
         'Published site is already disabled by an administrator',
       );
     }
+
+    this.realtime.publish(ADMIN_ROOM, {
+      type: ADMIN_CHANGED,
+      payload: { kind: 'published-sites' },
+    });
 
     return outcome.site;
   }

@@ -5,6 +5,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import {
+  ADMIN_ROOM,
+  ADMIN_CHANGED,
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+} from 'src/shared/application/ports/realtime-publisher.port';
 
 import type { WorkspaceEntitlementPort } from 'src/modules/billing/application/ports/workspace-entitlement.port';
 import { BILLING_TYPES } from 'src/modules/billing/billing.types';
@@ -27,6 +33,8 @@ export class ApproveAdminLimitRequestHandler {
     private readonly entitlements: WorkspaceEntitlementPort,
 
     private readonly notifier: LimitRequestNotifier,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -79,6 +87,11 @@ export class ApproveAdminLimitRequestHandler {
     }
 
     await this.notifier.notifyReviewed(approved);
+
+    this.realtime.publish(ADMIN_ROOM, {
+      type: ADMIN_CHANGED,
+      payload: { kind: 'limit-requests' },
+    });
 
     return approved;
   }

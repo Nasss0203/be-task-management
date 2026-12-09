@@ -4,7 +4,10 @@ import { Test } from '@nestjs/testing';
 import type { Server } from 'http';
 import type { AddressInfo } from 'net';
 import { io, type Socket } from 'socket.io-client';
-import { IDENTITY_TYPES } from 'src/modules/identity/identity.types';
+import {
+  IDENTITY_TYPES,
+  SystemRole,
+} from 'src/modules/identity/identity.types';
 import { AuthorizationService } from 'src/modules/permission/application/services/authorization.service';
 import { PUBLIC_PAGE_ACCESS } from 'src/shared/application/ports/public-page-access.port';
 import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
@@ -36,6 +39,7 @@ describe('RealtimeGateway', () => {
   let gateway: RealtimeGateway;
   const sockets: Socket[] = [];
   const users = new Map<string, { isActive: boolean; username: string }>();
+  const roles = new Map<string, SystemRole>();
   const authorize = jest.fn();
   const isPublic = jest.fn<Promise<boolean>, [string]>();
   const afterCommitCallbacks: Array<() => void> = [];
@@ -52,6 +56,8 @@ describe('RealtimeGateway', () => {
           useValue: {
             findUserById: (id: string) =>
               Promise.resolve(users.get(id) ?? null),
+            findSystemRoleById: (id: string) =>
+              Promise.resolve(roles.get(id) ?? null),
           },
         },
         { provide: AuthorizationService, useValue: { authorize } },
@@ -76,6 +82,13 @@ describe('RealtimeGateway', () => {
 
   beforeEach(() => {
     users.clear();
+    roles.clear();
+    roles.set('user-a', SystemRole.USER);
+    roles.set('user-b', SystemRole.USER);
+    users.set('user-admin', { isActive: true, username: 'Admin' });
+    roles.set('user-admin', SystemRole.SUPER_ADMIN);
+    users.set('user-sysadmin', { isActive: true, username: 'Sys' });
+    roles.set('user-sysadmin', SystemRole.SYSTEM_ADMIN);
     users.set('user-a', { isActive: true, username: 'Alice' });
     users.set('user-b', { isActive: true, username: 'Bob' });
     users.set('user-off', { isActive: false, username: 'Inactive' });
@@ -139,6 +152,46 @@ describe('RealtimeGateway', () => {
       }
     }
   };
+
+  describe('admin room', () => {
+    const event = {
+      type: 'admin.changed',
+      payload: { kind: 'limit-requests' },
+    };
+
+    it('delivers admin events to active SUPER_ADMIN and SYSTEM_ADMIN sockets', async () => {
+      const admin = await connect(await tokenFor('user-admin'));
+      const sysadmin = await connect(await tokenFor('user-sysadmin'));
+      const received = Promise.all([nextEvent(admin), nextEvent(sysadmin)]);
+      gateway.emitToRoom('admin', event);
+      const envelope = { room: 'admin', ...event };
+      await expect(received).resolves.toEqual([envelope, envelope]);
+    });
+
+    it.each(['user-a', 'user-admin'])(
+      'keeps USER and demoted admin %s out of admin events',
+      async (userId) => {
+        roles.set(userId, SystemRole.USER);
+        const socket = await connect(await tokenFor(userId));
+        const marker = { type: 'test.marker', payload: {} };
+        const received = nextEvent(socket);
+        gateway.emitToRoom('admin', event);
+        gateway.emitToRoom('user:' + userId, marker);
+        await expect(received).resolves.toEqual({
+          room: 'user:' + userId,
+          ...marker,
+        });
+      },
+    );
+
+    it('refuses a client join to the admin room', async () => {
+      const socket = await connect(await tokenFor('user-a'));
+      await expect(join(socket, 'admin')).resolves.toEqual({
+        ok: false,
+        code: 'REALTIME_INVALID_ROOM',
+      });
+    });
+  });
 
   describe('guest limits', () => {
     it('caps concurrent guest sockets per client IP and frees a slot on disconnect', async () => {

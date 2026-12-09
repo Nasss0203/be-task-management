@@ -13,6 +13,10 @@ function createWriter(): jest.Mocked<AdminPublishedSiteWriter> {
 const client = { ipAddress: '::1', userAgent: 'Chrome' };
 
 describe('admin published site moderation handlers', () => {
+  const realtime = { publish: jest.fn() };
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
   it('passes the actor, client and reason to the writer', async () => {
     const disableSite = jest.fn();
     const writer = { ...createWriter(), disableSite };
@@ -20,7 +24,7 @@ describe('admin published site moderation handlers', () => {
     disableSite.mockResolvedValue({ kind: 'DONE', site });
 
     await expect(
-      new DisableAdminPublishedSiteHandler(writer).execute(
+      new DisableAdminPublishedSiteHandler(writer, realtime).execute(
         new DisableAdminPublishedSiteCommand(
           'admin-1',
           'site-1',
@@ -29,6 +33,11 @@ describe('admin published site moderation handlers', () => {
         ),
       ),
     ).resolves.toBe(site);
+    expect(realtime.publish).toHaveBeenCalledTimes(1);
+    expect(realtime.publish).toHaveBeenCalledWith('admin', {
+      type: 'admin.changed',
+      payload: { kind: 'published-sites' },
+    });
     expect(disableSite).toHaveBeenCalledWith({
       siteId: 'site-1',
       reason: 'Spam',
@@ -38,7 +47,7 @@ describe('admin published site moderation handlers', () => {
 
   it('maps a missing site to 404 and a repeated takedown to 409', async () => {
     const writer = createWriter();
-    const handler = new DisableAdminPublishedSiteHandler(writer);
+    const handler = new DisableAdminPublishedSiteHandler(writer, realtime);
     const command = new DisableAdminPublishedSiteCommand(
       'admin-1',
       'site-1',
@@ -50,6 +59,7 @@ describe('admin published site moderation handlers', () => {
       NotFoundException,
     );
 
+    expect(realtime.publish).not.toHaveBeenCalled();
     writer.disableSite.mockResolvedValueOnce({ kind: 'UNCHANGED' });
     await expect(handler.execute(command)).rejects.toBeInstanceOf(
       ConflictException,
@@ -61,9 +71,10 @@ describe('admin published site moderation handlers', () => {
     writer.restoreSite.mockResolvedValue({ kind: 'UNCHANGED' });
 
     await expect(
-      new RestoreAdminPublishedSiteHandler(writer).execute(
+      new RestoreAdminPublishedSiteHandler(writer, realtime).execute(
         new RestoreAdminPublishedSiteCommand('admin-1', 'site-1'),
       ),
     ).rejects.toBeInstanceOf(ConflictException);
+    expect(realtime.publish).not.toHaveBeenCalled();
   });
 });

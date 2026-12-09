@@ -14,6 +14,7 @@ import request from 'supertest';
 import Stripe from 'stripe';
 
 import { DatabaseModule } from 'src/database/database.module';
+import { REALTIME_PUBLISHER } from 'src/shared/application/ports/realtime-publisher.port';
 import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
 import { PaymentModule } from '../payment/payment.module';
 import { PAYMENT_TYPES } from '../payment/payment.types';
@@ -103,8 +104,9 @@ const unitOfWork = { runInTransaction: jest.fn(async (fn) => fn(context)) };
       },
     },
     { provide: PERSISTENCE_TYPES.UnitOfWork, useValue: unitOfWork },
+    { provide: REALTIME_PUBLISHER, useValue: { publish: jest.fn() } },
   ],
-  exports: [DataSource, PERSISTENCE_TYPES.UnitOfWork],
+  exports: [DataSource, PERSISTENCE_TYPES.UnitOfWork, REALTIME_PUBLISHER],
 })
 class SyntheticDatabaseModule {}
 

@@ -11,7 +11,10 @@ import {
 } from '@nestjs/websockets';
 import type { Namespace, Socket } from 'socket.io';
 import type { FindUserService } from 'src/modules/identity/application/ports/find-user.service.interface';
-import { IDENTITY_TYPES } from 'src/modules/identity/identity.types';
+import {
+  IDENTITY_TYPES,
+  SystemRole,
+} from 'src/modules/identity/identity.types';
 import { AuthorizationService } from 'src/modules/permission/application/services/authorization.service';
 import { PERMISSIONS } from 'src/modules/permission/constants/permission.constant';
 import {
@@ -19,6 +22,7 @@ import {
   type PublicPageAccess,
 } from 'src/shared/application/ports/public-page-access.port';
 import {
+  ADMIN_ROOM,
   type RealtimeEvent,
   userRoom,
 } from 'src/shared/application/ports/realtime-publisher.port';
@@ -48,6 +52,7 @@ type RateWindow = { windowStartedAt: number; count: number };
 type RealtimeSocketData = {
   userId?: string;
   username?: string;
+  isAdmin?: boolean;
   guestJoins?: RateWindow;
   drafts?: RateWindow;
   draftAccess?: Map<string, { allowed: boolean; checkedAt: number }>;
@@ -150,6 +155,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     });
 
     await socket.join(userRoom(userId));
+    if (socketData(socket).isAdmin) await socket.join(ADMIN_ROOM);
   }
 
   @SubscribeMessage('join')
@@ -429,7 +435,14 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
 
       const user = await this.findUserService.findUserById(userId);
 
-      return user?.isActive ? { userId, username: user.username } : null;
+      if (!user?.isActive) return null;
+      const role = await this.findUserService.findSystemRoleById(userId);
+      return {
+        userId,
+        username: user.username,
+        isAdmin:
+          role === SystemRole.SYSTEM_ADMIN || role === SystemRole.SUPER_ADMIN,
+      };
     } catch (error) {
       this.logger.debug(
         `Realtime handshake rejected: ${error instanceof Error ? error.message : String(error)}`,

@@ -4,6 +4,12 @@ import {
   Inject,
   Injectable,
 } from '@nestjs/common';
+import {
+  ADMIN_ROOM,
+  ADMIN_CHANGED,
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+} from 'src/shared/application/ports/realtime-publisher.port';
 
 import { BILLING_TYPES } from '../../../../billing.types';
 import type { BillingFeatureRepository } from '../../../../domain/repositories/billing-feature.repository';
@@ -33,6 +39,8 @@ export class CreateWorkspaceLimitRequestHandler {
 
     @Inject(BILLING_TYPES.repositories.WorkspaceLimitRequestRepository)
     private readonly limitRequestRepository: WorkspaceLimitRequestRepository,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -76,6 +84,11 @@ export class CreateWorkspaceLimitRequestHandler {
         'A request for this limit is already pending review',
       );
     }
+
+    this.realtime.publish(ADMIN_ROOM, {
+      type: ADMIN_CHANGED,
+      payload: { kind: 'limit-requests' },
+    });
 
     return request;
   }

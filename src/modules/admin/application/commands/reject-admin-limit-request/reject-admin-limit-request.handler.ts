@@ -4,6 +4,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import {
+  ADMIN_ROOM,
+  ADMIN_CHANGED,
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+} from 'src/shared/application/ports/realtime-publisher.port';
 
 import { ADMIN_TYPES } from '../../../admin.types';
 import type {
@@ -20,6 +26,8 @@ export class RejectAdminLimitRequestHandler {
     private readonly store: AdminLimitRequestStore,
 
     private readonly notifier: LimitRequestNotifier,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -39,6 +47,11 @@ export class RejectAdminLimitRequestHandler {
     }
 
     await this.notifier.notifyReviewed(rejected);
+
+    this.realtime.publish(ADMIN_ROOM, {
+      type: ADMIN_CHANGED,
+      payload: { kind: 'limit-requests' },
+    });
 
     return rejected;
   }
