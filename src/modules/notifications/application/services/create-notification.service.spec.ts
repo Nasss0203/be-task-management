@@ -44,7 +44,12 @@ describe('CreateNotificationServiceImpl.createNotificationOnce', () => {
   const service = new CreateNotificationServiceImpl(
     { insertNotificationIfAbsent } as unknown as NotificationRepository,
     { emit } as unknown as EventEmitter2,
-    { publish, evict: jest.fn() } as RealtimePublisher,
+    {
+      publish,
+      evict: jest.fn(),
+      revalidateUser: jest.fn(),
+      revalidateRoom: jest.fn(),
+    } as RealtimePublisher,
   );
 
   const input = {

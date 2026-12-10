@@ -96,6 +96,13 @@ const ROOM_ACCESS = {
   presence: { permission: PERMISSIONS.PAGE_READ, target: 'page' },
 } as const;
 
+const guardedRoom = (room: string) => {
+  const parsed = parseJoinableRoom(room);
+  return parsed && parsed.type !== 'public-page'
+    ? { type: parsed.type, id: parsed.id }
+    : null;
+};
+
 @WebSocketGateway({ namespace: REALTIME_NAMESPACE, transports: ['websocket'] })
 export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
   private readonly publicJoins = new WeakMap<
@@ -270,19 +277,61 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
   }
 
   async removeUserFromRoom(userId: string, room: string): Promise<void> {
-    const parsed = parseJoinableRoom(room);
-    if (parsed && parsed.type !== 'public-page') {
-      const access = ROOM_ACCESS[parsed.type];
-      const stillAllowed = await this.authorizationService.authorize({
-        userId,
-        permissions: [access.permission],
-        target: { type: access.target, id: parsed.id },
-      });
-      if (stillAllowed) return;
-    }
+    if (await this.canStayInRoom(userId, room)) return;
 
     this.server.in(userRoom(userId)).socketsLeave(room);
     if (room.startsWith('presence:')) await this.publishViewers(room);
+  }
+
+  async revalidateUser(userId: string): Promise<void> {
+    const sockets = await this.server.in(userRoom(userId)).fetchSockets();
+    const rooms = new Set(sockets.flatMap((socket) => [...socket.rooms]));
+    const lost = new Set<string>();
+
+    for (const room of rooms) {
+      if (!guardedRoom(room)) continue;
+      if (!(await this.canStayInRoom(userId, room))) lost.add(room);
+    }
+
+    for (const socket of sockets) {
+      for (const room of lost) socket.leave(room);
+    }
+
+    for (const room of lost) {
+      if (room.startsWith('presence:')) await this.publishViewers(room);
+    }
+  }
+
+  async revalidateRoom(room: string): Promise<void> {
+    if (!guardedRoom(room)) return;
+
+    const sockets = await this.server.in(room).fetchSockets();
+    const allowed = new Map<string, boolean>();
+
+    for (const socket of sockets) {
+      const { userId } = socket.data as RealtimeSocketData;
+      if (!userId) continue;
+      if (!allowed.has(userId)) {
+        allowed.set(userId, await this.canStayInRoom(userId, room));
+      }
+      if (!allowed.get(userId)) socket.leave(room);
+    }
+
+    if (room.startsWith('presence:') && [...allowed.values()].includes(false)) {
+      await this.publishViewers(room);
+    }
+  }
+
+  private async canStayInRoom(userId: string, room: string): Promise<boolean> {
+    const parsed = guardedRoom(room);
+    if (!parsed) return false;
+
+    const access = ROOM_ACCESS[parsed.type];
+    return this.authorizationService.authorize({
+      userId,
+      permissions: [access.permission],
+      target: { type: access.target, id: parsed.id },
+    });
   }
 
   async emitToPublicPage(

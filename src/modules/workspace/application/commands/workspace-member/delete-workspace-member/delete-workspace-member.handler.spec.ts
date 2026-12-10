@@ -45,7 +45,12 @@ describe('DeleteWorkspaceMemberHandler', () => {
   };
 
   const mockManager = {} as EntityManager;
-  const mockRealtime = { publish: jest.fn(), evict: jest.fn() };
+  const mockRealtime = {
+    publish: jest.fn(),
+    evict: jest.fn(),
+    revalidateUser: jest.fn(),
+    revalidateRoom: jest.fn(),
+  };
   const mockUow = {
     runInTransaction: jest
       .fn()
@@ -202,6 +207,7 @@ describe('DeleteWorkspaceMemberHandler', () => {
       ['user:user-1', changed],
     ]);
     expect(mockRealtime.evict).toHaveBeenCalledWith('user-1', 'workspace:ws-1');
+    expect(mockRealtime.revalidateUser).toHaveBeenCalledWith('user-1');
   });
 
   it('should soft delete the workspace and keep membership when the last owner leaves', async () => {

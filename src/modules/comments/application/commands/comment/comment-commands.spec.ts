@@ -92,7 +92,12 @@ function setup(existing: Comment[] = []) {
   const activities = { create: jest.fn(() => Promise.resolve()) };
   const activityService = activities as unknown as CreateActivityService;
 
-  const realtime = { publish: jest.fn(), evict: jest.fn() };
+  const realtime = {
+    publish: jest.fn(),
+    evict: jest.fn(),
+    revalidateUser: jest.fn(),
+    revalidateRoom: jest.fn(),
+  };
 
   return {
     realtime,

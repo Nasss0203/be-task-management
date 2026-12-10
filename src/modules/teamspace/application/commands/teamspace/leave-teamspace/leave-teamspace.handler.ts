@@ -193,6 +193,7 @@ export class LeaveTeamspaceHandler {
       const changed = teamspaceChanged(command.teamspaceId);
       this.realtime.publish(workspaceRoom(teamspace.getWorkspaceId()), changed);
       this.realtime.publish(userRoom(command.userId), changed);
+      this.realtime.revalidateUser(command.userId);
 
       if (newOwner) {
         const previousRole = newOwner.getRoleName();

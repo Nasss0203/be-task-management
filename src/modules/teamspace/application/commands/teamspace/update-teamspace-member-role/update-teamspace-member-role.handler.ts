@@ -213,7 +213,10 @@ export class UpdateTeamspaceMemberRoleHandler {
         member.getWorkspaceMemberId(),
         context,
       );
-      if (target) this.realtime.publish(userRoom(target.getUserId()), changed);
+      if (target) {
+        this.realtime.publish(userRoom(target.getUserId()), changed);
+        this.realtime.revalidateUser(target.getUserId());
+      }
       return savedMember;
     });
   }

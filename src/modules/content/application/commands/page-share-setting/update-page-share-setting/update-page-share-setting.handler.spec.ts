@@ -6,7 +6,12 @@ import { TeamspaceVisibility } from 'src/modules/teamspace/domain/enums/teamspac
 import { UpdatePageShareSettingCommand } from './update-page-share-setting.command';
 import { UpdatePageShareSettingHandler } from './update-page-share-setting.handler';
 
-const realtime = { publish: jest.fn(), evict: jest.fn() };
+const realtime = {
+  publish: jest.fn(),
+  evict: jest.fn(),
+  revalidateUser: jest.fn(),
+  revalidateRoom: jest.fn(),
+};
 
 describe('UpdatePageShareSettingHandler on teamspace pages', () => {
   let teamspaceId: string | null;
@@ -106,5 +111,7 @@ describe('UpdatePageShareSettingHandler on teamspace pages', () => {
       type: 'page.access-changed',
       payload: { pageId: 'page' },
     });
+    expect(realtime.revalidateRoom).toHaveBeenCalledWith('page:page');
+    expect(realtime.revalidateRoom).toHaveBeenCalledWith('presence:page');
   });
 });

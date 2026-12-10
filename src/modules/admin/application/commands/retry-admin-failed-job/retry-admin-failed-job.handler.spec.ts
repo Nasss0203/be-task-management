@@ -22,13 +22,15 @@ function setup() {
   const readFailedJobs = jest.fn();
   const retryFailedJob = jest.fn();
   const record = jest.fn().mockResolvedValue(undefined);
+  const notify = jest.fn();
   const store: AdminFailedJobStore = { readFailedJobs, retryFailedJob };
   return {
     readFailedJobs,
     retryFailedJob,
     record,
+    notify,
     list: new ListAdminFailedJobsHandler(store),
-    retry: new RetryAdminFailedJobHandler(store, { record }),
+    retry: new RetryAdminFailedJobHandler(store, { record }, { notify }),
   };
 }
 
@@ -88,7 +90,7 @@ describe('ListAdminFailedJobsHandler', () => {
 
 describe('RetryAdminFailedJobHandler', () => {
   it('records JOB_RETRIED after a successful retry', async () => {
-    const { retry, retryFailedJob, record } = setup();
+    const { retry, retryFailedJob, record, notify } = setup();
     retryFailedJob.mockResolvedValue({ kind: 'RETRIED', job: failedJob });
 
     const result = await retry.execute(command);
@@ -109,6 +111,7 @@ describe('RetryAdminFailedJobHandler', () => {
     expect(result).toEqual(
       expect.objectContaining({ jobId: '42', jobName: 'deliver' }),
     );
+    expect(notify).toHaveBeenCalledWith('jobs');
   });
 
   it.each([
@@ -116,10 +119,11 @@ describe('RetryAdminFailedJobHandler', () => {
     ['JOB_NOT_FOUND', NotFoundException],
     ['NOT_FAILED', ConflictException],
   ])('maps %s without recording an action', async (kind, error) => {
-    const { retry, retryFailedJob, record } = setup();
+    const { retry, retryFailedJob, record, notify } = setup();
     retryFailedJob.mockResolvedValue({ kind });
 
     await expect(retry.execute(command)).rejects.toBeInstanceOf(error);
     expect(record).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
   });
 });

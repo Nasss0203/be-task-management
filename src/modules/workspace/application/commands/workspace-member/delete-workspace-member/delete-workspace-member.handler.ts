@@ -240,6 +240,7 @@ export class DeleteWorkspaceMemberHandler {
     this.realtime.publish(room, changed);
     this.realtime.publish(userRoom(command.userId), changed);
     this.realtime.evict(command.userId, room);
+    this.realtime.revalidateUser(command.userId);
   }
 
   private async notifyNewTeamspaceOwner(

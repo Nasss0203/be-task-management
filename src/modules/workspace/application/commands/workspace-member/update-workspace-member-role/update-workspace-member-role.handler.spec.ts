@@ -35,7 +35,12 @@ describe('UpdateWorkspaceMemberRoleHandler billing contact', () => {
   const subscriptionLifecycle = {
     handleBillingContactLeft: jest.fn(() => Promise.resolve()),
   };
-  const realtime = { publish: jest.fn(), evict: jest.fn() };
+  const realtime = {
+    publish: jest.fn(),
+    evict: jest.fn(),
+    revalidateUser: jest.fn(),
+    revalidateRoom: jest.fn(),
+  };
   const handler = new UpdateWorkspaceMemberRoleHandler(
     repository as never,
     unitOfWork as never,
@@ -75,6 +80,7 @@ describe('UpdateWorkspaceMemberRoleHandler billing contact', () => {
       ['workspace:ws-1', changed],
       ['user:owner-2', changed],
     ]);
+    expect(realtime.revalidateUser).toHaveBeenCalledWith('owner-2');
   });
 
   it('leaves billing alone when a member is promoted to owner', async () => {

@@ -4,6 +4,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import {
+  ADMIN_CHANGE_NOTIFIER,
+  type AdminChangeNotifier,
+} from 'src/shared/application/ports/realtime-publisher.port';
 
 import { ADMIN_TYPES } from '../../../admin.types';
 import { AdminRetriedJobResponseDto } from '../../dto/response/admin-failed-jobs.response.dto';
@@ -19,6 +23,8 @@ export class RetryAdminFailedJobHandler {
     private readonly store: AdminFailedJobStore,
     @Inject(ADMIN_TYPES.ports.ActionRecorder)
     private readonly recorder: AdminActionRecorder,
+    @Inject(ADMIN_CHANGE_NOTIFIER)
+    private readonly notifier: AdminChangeNotifier,
   ) {}
 
   async execute(
@@ -52,6 +58,7 @@ export class RetryAdminFailedJobHandler {
         attemptsMade: outcome.job.attemptsMade,
       },
     });
+    this.notifier.notify('jobs');
 
     return {
       queue: command.queue,

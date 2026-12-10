@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import {
   ADMIN_CHANGED,
   ADMIN_ROOM,
@@ -18,7 +19,7 @@ export class AdminChangeBroadcaster
   private readonly pending = new Set<AdminChangeKind>();
   private timer: NodeJS.Timeout | null = null;
 
-  constructor(private readonly gateway: RealtimeGateway) {}
+  constructor(private readonly moduleRef: ModuleRef) {}
 
   notify(kind: AdminChangeKind): void {
     this.pending.add(kind);
@@ -37,10 +38,11 @@ export class AdminChangeBroadcaster
     const kinds = [...this.pending];
     this.pending.clear();
     this.timer = null;
+    const gateway = this.moduleRef.get(RealtimeGateway);
 
     for (const kind of kinds) {
       try {
-        this.gateway.emitToRoom(ADMIN_ROOM, {
+        gateway.emitToRoom(ADMIN_ROOM, {
           type: ADMIN_CHANGED,
           payload: { kind },
         });

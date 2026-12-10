@@ -29,7 +29,12 @@ const member = (
     updatedAt: new Date('2024-01-01'),
   });
 
-const realtime = { publish: jest.fn(), evict: jest.fn() };
+const realtime = {
+  publish: jest.fn(),
+  evict: jest.fn(),
+  revalidateUser: jest.fn(),
+  revalidateRoom: jest.fn(),
+};
 
 describe('UpdateTeamspaceMemberRoleHandler', () => {
   const context = {};
@@ -116,6 +121,7 @@ describe('UpdateTeamspaceMemberRoleHandler', () => {
       ['workspace:workspace', changed],
       ['user:target-user', changed],
     ]);
+    expect(realtime.revalidateUser).toHaveBeenCalledWith('target-user');
     expect(activities.create).toHaveBeenCalledWith(
       {
         workspaceId: 'workspace',

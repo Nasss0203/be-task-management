@@ -8,7 +8,12 @@ import { Teamspace } from 'src/modules/teamspace/domain/aggregates/teamspace/tea
 import { ArchiveTeamspaceCommand } from './archive-teamspace.command';
 import { ArchiveTeamspaceHandler } from './archive-teamspace.handler';
 
-const realtime = { publish: jest.fn(), evict: jest.fn() };
+const realtime = {
+  publish: jest.fn(),
+  evict: jest.fn(),
+  revalidateUser: jest.fn(),
+  revalidateRoom: jest.fn(),
+};
 
 describe('ArchiveTeamspaceHandler', () => {
   let teamspace: Teamspace;
@@ -35,6 +40,21 @@ describe('ArchiveTeamspaceHandler', () => {
       authorization,
       activities as never,
       realtime as never,
+      {
+        findByTeamspaceId: jest
+          .fn()
+          .mockResolvedValue([
+            { getWorkspaceMemberId: () => 'member-a' },
+            { getWorkspaceMemberId: () => 'member-b' },
+          ]),
+      } as never,
+      {
+        findByWorkspace: jest.fn().mockResolvedValue([
+          { getId: () => 'member-a', getUserId: () => 'user-a' },
+          { getId: () => 'member-b', getUserId: () => 'user-b' },
+          { getId: () => 'member-c', getUserId: () => 'user-c' },
+        ]),
+      } as never,
     );
   });
 
@@ -45,6 +65,10 @@ describe('ArchiveTeamspaceHandler', () => {
       type: 'teamspace.changed',
       payload: { teamspaceId: teamspace.getId() },
     });
+    expect(realtime.revalidateUser.mock.calls).toEqual([
+      ['user-a'],
+      ['user-b'],
+    ]);
     expect(authorization.authorize).toHaveBeenCalledWith({
       userId: 'owner',
       permissions: [PERMISSIONS.TEAMSPACE_DELETE],

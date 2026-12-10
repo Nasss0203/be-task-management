@@ -16,7 +16,8 @@ export type AdminChangeKind =
   | 'limit-requests'
   | 'templates'
   | 'published-sites'
-  | 'notifications';
+  | 'notifications'
+  | 'jobs';
 
 export const ADMIN_CHANGE_NOTIFIER = Symbol('ADMIN_CHANGE_NOTIFIER');
 
@@ -32,4 +33,6 @@ export const pageRoom = (pageId: string) => `page:${pageId}`;
 export interface RealtimePublisher {
   publish(room: string, event: RealtimeEvent): void;
   evict(userId: string, room: string): void;
+  revalidateUser(userId: string): void;
+  revalidateRoom(room: string): void;
 }

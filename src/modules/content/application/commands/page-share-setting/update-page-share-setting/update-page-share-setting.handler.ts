@@ -92,6 +92,8 @@ export class UpdatePageShareSettingHandler {
       pageRoom(command.pageId),
       pageAccessChanged(command.pageId),
     );
+    this.realtime.revalidateRoom(pageRoom(command.pageId));
+    this.realtime.revalidateRoom('presence:' + command.pageId);
 
     return PageShareSettingDto.fromDomain(saved);
   }

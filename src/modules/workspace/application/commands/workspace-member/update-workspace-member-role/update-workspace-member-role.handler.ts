@@ -130,6 +130,7 @@ export class UpdateWorkspaceMemberRoleHandler {
       const changed = workspaceChanged(command.workspaceId);
       this.realtime.publish(workspaceRoom(command.workspaceId), changed);
       this.realtime.publish(userRoom(command.userId), changed);
+      this.realtime.revalidateUser(command.userId);
     });
   }
 }

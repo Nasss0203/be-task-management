@@ -358,7 +358,12 @@ const createLink = (
     ...overrides,
   });
 
-const realtime = { publish: jest.fn(), evict: jest.fn() };
+const realtime = {
+  publish: jest.fn(),
+  evict: jest.fn(),
+  revalidateUser: jest.fn(),
+  revalidateRoom: jest.fn(),
+};
 
 const expectTeamspaceChanged = (t: Setup) =>
   expect(realtime.publish).toHaveBeenCalledWith(
@@ -1063,6 +1068,9 @@ describe('Teamspace access handlers', () => {
         context,
       );
       expectTeamspaceChanged(t);
+      expect(realtime.revalidateUser).toHaveBeenCalledWith(
+        t.target.getUserId(),
+      );
     });
 
     it('keeps the last owner but allows removing one of two', async () => {

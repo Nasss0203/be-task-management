@@ -13,7 +13,12 @@ function createWriter(): jest.Mocked<AdminPublishedSiteWriter> {
 const client = { ipAddress: '::1', userAgent: 'Chrome' };
 
 describe('admin published site moderation handlers', () => {
-  const realtime = { publish: jest.fn(), evict: jest.fn() };
+  const realtime = {
+    publish: jest.fn(),
+    evict: jest.fn(),
+    revalidateUser: jest.fn(),
+    revalidateRoom: jest.fn(),
+  };
   beforeEach(() => {
     jest.clearAllMocks();
   });

@@ -40,7 +40,12 @@ describe('CreateWorkspaceLimitRequestHandler', () => {
   const featureRepository = { findAll: jest.fn() };
   const planFeatureRepository = { findByPlanIds: jest.fn() };
   const limitRequestRepository = { createPending: jest.fn() };
-  const realtime = { publish: jest.fn(), evict: jest.fn() };
+  const realtime = {
+    publish: jest.fn(),
+    evict: jest.fn(),
+    revalidateUser: jest.fn(),
+    revalidateRoom: jest.fn(),
+  };
   const handler = new CreateWorkspaceLimitRequestHandler(
     entitlementService as never,
     planRepository as never,

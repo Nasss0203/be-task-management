@@ -12,8 +12,11 @@ import {
 } from '@nestjs/common';
 import { AuthorizationService } from 'src/modules/permission/application/services/authorization.service';
 import { PERMISSIONS } from 'src/modules/permission/constants/permission.constant';
+import type { TeamspaceMemberRepository } from 'src/modules/teamspace/domain/repositories/teamspace-member.repository';
 import type { TeamspaceRepository } from 'src/modules/teamspace/domain/repositories/teamspace.repository';
 import { TEAMSPACE_TYPES } from 'src/modules/teamspace/teamspace.types';
+import type { WorkspaceMemberRepository } from 'src/modules/workspace/domain/repositories/workspace-member.repository';
+import { WORKSPACE_TYPES } from 'src/modules/workspace/workspace.types';
 import { ArchiveTeamspaceCommand } from './archive-teamspace.command';
 
 import {
@@ -33,6 +36,10 @@ export class ArchiveTeamspaceHandler {
     private readonly createActivityService: CreateActivityService,
     @Inject(REALTIME_PUBLISHER)
     private readonly realtime: RealtimePublisher,
+    @Inject(TEAMSPACE_TYPES.repositories.TeamspaceMemberRepository)
+    private readonly memberRepo: TeamspaceMemberRepository,
+    @Inject(WORKSPACE_TYPES.repositories.WorkspaceMemberRepository)
+    private readonly workspaceMemberRepo: WorkspaceMemberRepository,
   ) {}
 
   async execute(command: ArchiveTeamspaceCommand): Promise<void> {
@@ -60,6 +67,7 @@ export class ArchiveTeamspaceHandler {
       workspaceRoom(teamspace.getWorkspaceId()),
       teamspaceChanged(teamspace.getId()),
     );
+    await this.revalidateMembers(teamspace.getId(), teamspace.getWorkspaceId());
     await this.createActivityService.create({
       workspaceId: teamspace.getWorkspaceId(),
       entityType: ActivityEntityType.TEAMSPACE,
@@ -67,5 +75,23 @@ export class ArchiveTeamspaceHandler {
       actorId: command.userId,
       action: ActivityAction.TEAMSPACE_ARCHIVED,
     });
+  }
+
+  private async revalidateMembers(
+    teamspaceId: string,
+    workspaceId: string,
+  ): Promise<void> {
+    const memberIds = new Set(
+      (await this.memberRepo.findByTeamspaceId(teamspaceId)).map((member) =>
+        member.getWorkspaceMemberId(),
+      ),
+    );
+    const workspaceMembers =
+      await this.workspaceMemberRepo.findByWorkspace(workspaceId);
+    for (const member of workspaceMembers) {
+      if (memberIds.has(member.getId())) {
+        this.realtime.revalidateUser(member.getUserId());
+      }
+    }
   }
 }

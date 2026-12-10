@@ -14,7 +14,12 @@ import {
   TEAMSPACE_OWNER_TRANSFER_REQUIRED,
 } from './leave-teamspace.handler';
 
-const realtime = { publish: jest.fn(), evict: jest.fn() };
+const realtime = {
+  publish: jest.fn(),
+  evict: jest.fn(),
+  revalidateUser: jest.fn(),
+  revalidateRoom: jest.fn(),
+};
 
 describe('LeaveTeamspaceHandler', () => {
   const context = 'tx';
@@ -207,6 +212,7 @@ describe('LeaveTeamspaceHandler', () => {
       changed,
     );
     expect(realtime.publish).toHaveBeenCalledWith('user:actor-user', changed);
+    expect(realtime.revalidateUser).toHaveBeenCalledWith('actor-user');
   });
 
   it('keeps the leave when the notification fails', async () => {

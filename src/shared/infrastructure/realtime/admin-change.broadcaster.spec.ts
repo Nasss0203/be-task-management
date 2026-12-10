@@ -7,7 +7,7 @@ import {
   ADMIN_CHANGE_FLUSH_MS,
   AdminChangeBroadcaster,
 } from './admin-change.broadcaster';
-import type { RealtimeGateway } from './realtime.gateway';
+import type { ModuleRef } from '@nestjs/core';
 
 describe('AdminChangeBroadcaster', () => {
   let emitToRoom: jest.Mock;
@@ -17,8 +17,8 @@ describe('AdminChangeBroadcaster', () => {
     jest.useFakeTimers();
     emitToRoom = jest.fn();
     broadcaster = new AdminChangeBroadcaster({
-      emitToRoom,
-    } as unknown as RealtimeGateway);
+      get: () => ({ emitToRoom }),
+    } as unknown as ModuleRef);
   });
 
   afterEach(() => {

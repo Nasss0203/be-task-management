@@ -52,7 +52,12 @@ function createStore(): jest.Mocked<AdminLimitRequestStore> {
 }
 
 describe('admin limit request review handlers', () => {
-  const realtime = { publish: jest.fn(), evict: jest.fn() };
+  const realtime = {
+    publish: jest.fn(),
+    evict: jest.fn(),
+    revalidateUser: jest.fn(),
+    revalidateRoom: jest.fn(),
+  };
   const createNotification = jest.fn();
   const notifier = new LimitRequestNotifier({
     createNotification,

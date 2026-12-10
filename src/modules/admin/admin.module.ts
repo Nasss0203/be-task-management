@@ -83,6 +83,7 @@ import { AdminNotificationsController } from './presentation/http/controllers/ad
 import { TypeOrmAdminNotificationReader } from './infrastructure/persistence/typeorm/readers/typeorm-admin-notification.reader';
 import { GetAdminNotificationOverviewHandler } from './application/queries/get-admin-notification-overview/get-admin-notification-overview.handler';
 import { AdminJobsController } from './presentation/http/controllers/admin-jobs.controller';
+import { BullMqAdminFailedJobListener } from './infrastructure/queue/bullmq-admin-failed-job.listener';
 import { BullMqAdminQueueReader } from './infrastructure/queue/bullmq-admin-queue.reader';
 import { GetAdminJobQueuesHandler } from './application/queries/get-admin-job-queues/get-admin-job-queues.handler';
 import { BullMqAdminFailedJobStore } from './infrastructure/queue/bullmq-admin-failed-job.store';
@@ -287,6 +288,7 @@ import { ContentModule } from 'src/modules/content/content.module';
       provide: ADMIN_TYPES.ports.QueueReader,
       useClass: BullMqAdminQueueReader,
     },
+    BullMqAdminFailedJobListener,
     {
       provide: ADMIN_TYPES.applications.GetAdminJobQueuesHandler,
       useClass: GetAdminJobQueuesHandler,

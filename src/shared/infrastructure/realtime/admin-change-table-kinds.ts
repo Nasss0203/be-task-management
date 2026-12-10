@@ -51,6 +51,7 @@ export const ADMIN_TABLES_BY_KIND: Readonly<
   ],
   'published-sites': ['published_sites', 'page_publications'],
   notifications: ['notifications', 'slack_deliveries'],
+  jobs: [],
 };
 
 const kindsByTable = new Map<string, AdminChangeKind[]>();

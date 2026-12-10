@@ -538,6 +538,82 @@ describe('RealtimeGateway', () => {
     await expect(received).resolves.toEqual({ room, ...event });
   });
 
+  describe('revalidation after a permission change', () => {
+    const WORKSPACE_ID = '55555555-5555-4555-8555-555555555555';
+    const event = { type: 'page.blocks-changed', payload: { rowId: null } };
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+    const deliveredTo = async (socket: Socket, room: string) => {
+      const got = jest.fn();
+      socket.on(REALTIME_EVENT, got);
+      gateway.emitToRoom(room, event);
+      await settle();
+      socket.off(REALTIME_EVENT, got);
+      return got.mock.calls.length > 0;
+    };
+
+    it('removes a user who lost access from page and presence rooms but keeps its user room', async () => {
+      const firstTab = await connect(await tokenFor('user-b'));
+      const secondTab = await connect(await tokenFor('user-b'));
+      for (const tab of [firstTab, secondTab]) {
+        await join(tab, `page:${PAGE_ID}`);
+        await join(tab, `presence:${PAGE_ID}`);
+        await join(tab, `workspace:${WORKSPACE_ID}`);
+      }
+
+      authorize.mockReset();
+      authorize.mockResolvedValue(false);
+      await gateway.revalidateUser('user-b');
+
+      expect(authorize).toHaveBeenCalledTimes(3);
+      for (const tab of [firstTab, secondTab]) {
+        expect(await deliveredTo(tab, `page:${PAGE_ID}`)).toBe(false);
+        expect(await deliveredTo(tab, `presence:${PAGE_ID}`)).toBe(false);
+        expect(await deliveredTo(tab, `workspace:${WORKSPACE_ID}`)).toBe(false);
+        expect(await deliveredTo(tab, 'user:user-b')).toBe(true);
+      }
+    });
+
+    it('keeps a user in rooms it can still read through another path', async () => {
+      const socket = await connect(await tokenFor('user-b'));
+      await join(socket, `page:${PAGE_ID}`);
+      await join(socket, `workspace:${WORKSPACE_ID}`);
+
+      authorize.mockImplementation(({ target }: { target: { type: string } }) =>
+        Promise.resolve(target.type === 'page'),
+      );
+      await gateway.revalidateUser('user-b');
+
+      expect(await deliveredTo(socket, `page:${PAGE_ID}`)).toBe(true);
+      expect(await deliveredTo(socket, `workspace:${WORKSPACE_ID}`)).toBe(
+        false,
+      );
+    });
+
+    it('revalidates a room and removes only the users who lost access', async () => {
+      const alice = await connect(await tokenFor('user-a'));
+      const bobFirst = await connect(await tokenFor('user-b'));
+      const bobSecond = await connect(await tokenFor('user-b'));
+      const room = `page:${PAGE_ID}`;
+      await Promise.all([
+        join(alice, room),
+        join(bobFirst, room),
+        join(bobSecond, room),
+      ]);
+
+      authorize.mockReset();
+      authorize.mockImplementation(({ userId }: { userId: string }) =>
+        Promise.resolve(userId === 'user-a'),
+      );
+      await gateway.revalidateRoom(room);
+
+      expect(authorize).toHaveBeenCalledTimes(2);
+      expect(await deliveredTo(alice, room)).toBe(true);
+      expect(await deliveredTo(bobFirst, room)).toBe(false);
+      expect(await deliveredTo(bobSecond, room)).toBe(false);
+    });
+  });
+
   it('puts every socket of a user in its user room', async () => {
     const first = await connect(await tokenFor('user-a'));
     const second = await connect(await tokenFor('user-a'));

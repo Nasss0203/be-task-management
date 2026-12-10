@@ -20,15 +20,25 @@ export class SocketIoRealtimePublisher implements RealtimePublisher {
   ) {}
 
   evict(userId: string, room: string): void {
+    this.afterCommit(() => this.gateway.removeUserFromRoom(userId, room));
+  }
+
+  revalidateUser(userId: string): void {
+    this.afterCommit(() => this.gateway.revalidateUser(userId));
+  }
+
+  revalidateRoom(room: string): void {
+    this.afterCommit(() => this.gateway.revalidateRoom(room));
+  }
+
+  private afterCommit(eviction: () => Promise<void>): void {
     this.unitOfWork.afterCommit(() => {
-      this.gateway
-        .removeUserFromRoom(userId, room)
-        .catch((error: unknown) =>
-          this.logger.warn(
-            'Realtime eviction failed: ' +
-              (error instanceof Error ? error.message : String(error)),
-          ),
-        );
+      eviction().catch((error: unknown) =>
+        this.logger.warn(
+          'Realtime eviction failed: ' +
+            (error instanceof Error ? error.message : String(error)),
+        ),
+      );
     });
   }
 
