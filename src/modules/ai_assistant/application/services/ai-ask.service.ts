@@ -30,6 +30,10 @@ import { AiConversationAccessService } from './ai-conversation-access.service';
 import { AiPageInstructionPlannerService } from './ai-page-instruction-planner.service';
 import { AiFollowUpService } from './ai-follow-up.service';
 import {
+  AiGeneralQuestionService,
+  GENERAL_QUESTION_CAPABILITY,
+} from './ai-general-question.service';
+import {
   AiPageQuestionService,
   PAGE_QUESTION_CAPABILITY,
   type PageQuestionOutcome,
@@ -271,6 +275,7 @@ export class AiAskService {
     @Optional() private readonly followUps?: AiFollowUpService,
     @Optional() private readonly pageQuestions?: AiPageQuestionService,
     @Optional() private readonly pageTitles?: PageReferenceResolver,
+    @Optional() private readonly generalQuestions?: AiGeneralQuestionService,
   ) {}
 
   /** Kế hoạch ghi log Ask (L3): every Ask is recorded once, however it ends. */
@@ -499,6 +504,34 @@ export class AiAskService {
         outcome.status === 'NEEDS_PAGE' ? 'UNRESOLVED_PAGE' : outcome.status,
         pageQuestionMessage(outcome),
       );
+    }
+    if (result.intent === 'GENERAL_QUESTION') {
+      if (!this.generalQuestions)
+        return business(
+          'UNSUPPORTED_REQUEST',
+          'M0_CAPABILITY_UNAVAILABLE',
+          OTHER_MESSAGE,
+        );
+      const outcome = await this.generalQuestions.answer({
+        userId: input.userId,
+        workspaceId: input.workspaceId,
+        requestId: input.requestId,
+        instruction: input.instruction,
+        currentPageId: input.currentPageId,
+        conversation,
+      });
+      return {
+        requestId: input.requestId,
+        intent: 'GENERAL_QUESTION',
+        status: 'ANSWERED',
+        capability: GENERAL_QUESTION_CAPABILITY,
+        conversationId: outcome.conversationId,
+        ...(outcome.conversationSwitched
+          ? { conversationSwitched: true as const }
+          : {}),
+        usedModel: outcome.usedModel,
+        assistantMessage: outcome.answer,
+      };
     }
     // M1b: an edit with an unclear Page name still goes to the planner, which
     // looks for real Page names in the sentence and asks if it finds none.

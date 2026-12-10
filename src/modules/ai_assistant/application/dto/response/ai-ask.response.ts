@@ -60,6 +60,13 @@ export type AiAskResponse = AskResponseBase &
         page: { pageId: string; title: string };
         usedModel: boolean;
       } & ConversationSwitch)
+    | ({
+        status: 'ANSWERED';
+        intent: 'GENERAL_QUESTION';
+        capability: 'GENERAL_QUESTION';
+        conversationId: string;
+        usedModel: boolean;
+      } & ConversationSwitch)
     | {
         status: 'AMBIGUOUS_PAGE';
         intent: 'PAGE_QUESTION';

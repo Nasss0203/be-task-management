@@ -33,6 +33,11 @@ import {
   WRITING_ACTIONS,
 } from '../../application/ports/ai-intent.port';
 import type {
+  AiGeneralQuestionPort,
+  AiGeneralQuestionRequest,
+  AiGeneralQuestionResult,
+} from '../../application/ports/ai-general-question.port';
+import type {
   AiPageQuestionPort,
   AiPageQuestionRequest,
   AiPageQuestionResult,
@@ -228,7 +233,8 @@ export class FastApiAiRuntimeAdapter
     PageIntentExtractor,
     AiIntentPort,
     TextEmbedder,
-    AiPageQuestionPort
+    AiPageQuestionPort,
+    AiGeneralQuestionPort
 {
   // Kế hoạch tốc độ Ask (A.1, DA3): one line per AI service call — path,
   // milliseconds and outcome only, never the instruction or Page content.
@@ -339,6 +345,34 @@ export class FastApiAiRuntimeAdapter
     )
       throw new BadGatewayException('AI service returned an invalid response');
     return response as unknown as AiPageQuestionResult;
+  }
+
+  async answerGeneralQuestion(
+    request: AiGeneralQuestionRequest,
+  ): Promise<AiGeneralQuestionResult> {
+    const raw: unknown = await this.post<unknown>(
+      '/internal/v1/general-question',
+      { question: request.question, now: request.now },
+    );
+    const response =
+      raw && typeof raw === 'object' && !Array.isArray(raw)
+        ? (raw as Record<string, unknown>)
+        : null;
+    if (
+      !response ||
+      Object.keys(response).sort().join(',') !==
+        'answer,model,provider,usedModel' ||
+      typeof response.answer !== 'string' ||
+      !response.answer.trim() ||
+      response.answer.length > 8000 ||
+      typeof response.usedModel !== 'boolean' ||
+      typeof response.provider !== 'string' ||
+      !response.provider.trim() ||
+      typeof response.model !== 'string' ||
+      !response.model.trim()
+    )
+      throw new BadGatewayException('AI service returned an invalid response');
+    return response as unknown as AiGeneralQuestionResult;
   }
 
   /** M5 (F6): one unit vector per text; anything else is refused whole. */

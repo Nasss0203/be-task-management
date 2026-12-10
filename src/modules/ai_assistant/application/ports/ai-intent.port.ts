@@ -2,6 +2,7 @@ export const AI_INTENTS = [
   'CREATE_PAGE',
   'MODIFY_PAGE',
   'WRITING',
+  'GENERAL_QUESTION',
   'OTHER',
   'UNCLEAR',
   'PAGE_QUESTION',

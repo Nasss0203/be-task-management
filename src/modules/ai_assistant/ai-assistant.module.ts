@@ -37,6 +37,7 @@ import { AiSubmitAuthorizationLockService } from './infrastructure/persistence/t
 import { AiAskService } from './application/services/ai-ask.service';
 import { AiFollowUpService } from './application/services/ai-follow-up.service';
 import { AiPageQuestionService } from './application/services/ai-page-question.service';
+import { AiGeneralQuestionService } from './application/services/ai-general-question.service';
 import { AiConversationAccessService } from './application/services/ai-conversation-access.service';
 import { PageCompositionDraftValidator } from './application/services/page-composition-draft-validator.service';
 import { PageCompositionExecutor } from './application/services/page-composition-executor.service';
@@ -140,6 +141,7 @@ import { AiAskEventSqlStore } from './infrastructure/ask-log/ai-ask-event.store'
     AiAskService,
     AiFollowUpService,
     AiPageQuestionService,
+    AiGeneralQuestionService,
     {
       provide: AI_ASSISTANT_TYPES.services.AiConversationAccess,
       useClass: AiConversationAccessService,
@@ -163,6 +165,10 @@ import { AiAskEventSqlStore } from './infrastructure/ask-log/ai-ask-event.store'
     },
     {
       provide: AI_ASSISTANT_TYPES.ports.AiPageQuestion,
+      useExisting: AI_ASSISTANT_TYPES.runtime.AiRuntime,
+    },
+    {
+      provide: AI_ASSISTANT_TYPES.ports.AiGeneralQuestion,
       useExisting: AI_ASSISTANT_TYPES.runtime.AiRuntime,
     },
     {
