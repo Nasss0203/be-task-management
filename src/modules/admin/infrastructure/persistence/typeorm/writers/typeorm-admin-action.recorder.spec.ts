@@ -13,9 +13,10 @@ const entry = {
 describe('TypeOrmAdminActionRecorder', () => {
   it('stores the entry with a truncated user agent', async () => {
     const query = jest.fn().mockResolvedValue([]);
-    const recorder = new TypeOrmAdminActionRecorder({
-      query,
-    } as unknown as DataSource);
+    const recorder = new TypeOrmAdminActionRecorder(
+      { query } as unknown as DataSource,
+      { notify: jest.fn() },
+    );
 
     await recorder.record(entry);
 
@@ -31,12 +32,28 @@ describe('TypeOrmAdminActionRecorder', () => {
     ]);
   });
 
-  it('does not throw when the insert fails', async () => {
+  it('notifies admins of a security change after the insert', async () => {
+    const notify = jest.fn();
+    const recorder = new TypeOrmAdminActionRecorder(
+      { query: jest.fn().mockResolvedValue([]) } as unknown as DataSource,
+      { notify },
+    );
+
+    await recorder.record(entry);
+
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith('security');
+  });
+
+  it('does not throw or notify when the insert fails', async () => {
     const query = jest.fn().mockRejectedValue(new Error('db down'));
-    const recorder = new TypeOrmAdminActionRecorder({
-      query,
-    } as unknown as DataSource);
+    const notify = jest.fn();
+    const recorder = new TypeOrmAdminActionRecorder(
+      { query } as unknown as DataSource,
+      { notify },
+    );
 
     await expect(recorder.record(entry)).resolves.toBeUndefined();
+    expect(notify).not.toHaveBeenCalled();
   });
 });

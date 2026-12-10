@@ -21,7 +21,13 @@ function createWriter(...results: unknown[]) {
     ),
   } as unknown as DataSource;
 
-  return { writer: new TypeOrmAdminUserWriter(dataSource), query };
+  const notify = jest.fn();
+
+  return {
+    writer: new TypeOrmAdminUserWriter(dataSource, { notify }),
+    query,
+    notify,
+  };
 }
 
 function insertedChanges(query: jest.Mock): unknown {
@@ -34,7 +40,7 @@ function insertedChanges(query: jest.Mock): unknown {
 
 describe('TypeOrmAdminUserWriter', () => {
   it('records the previous and new role in the same transaction', async () => {
-    const { writer, query } = createWriter(
+    const { writer, query, notify } = createWriter(
       [{ isActive: true, systemRole: SystemRole.USER }],
       [
         [
@@ -56,6 +62,7 @@ describe('TypeOrmAdminUserWriter', () => {
     });
 
     expect(result?.systemRole).toBe(SystemRole.SYSTEM_ADMIN);
+    expect(notify.mock.calls).toEqual([['users'], ['security']]);
     expect(insertedChanges(query)).toEqual({
       systemRole: { from: SystemRole.USER, to: SystemRole.SYSTEM_ADMIN },
     });

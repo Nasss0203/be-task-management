@@ -1,5 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { SystemRole } from 'src/modules/identity/domain/enums/system-role.enum';
+import {
+  ADMIN_CHANGE_NOTIFIER,
+  type AdminChangeNotifier,
+} from 'src/shared/application/ports/realtime-publisher.port';
 import { DataSource, EntityManager } from 'typeorm';
 import type {
   AdminUserWriter,
@@ -17,7 +21,11 @@ interface LockedUserRow {
 
 @Injectable()
 export class TypeOrmAdminUserWriter implements AdminUserWriter {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    @Inject(ADMIN_CHANGE_NOTIFIER)
+    private readonly adminChanges: AdminChangeNotifier,
+  ) {}
 
   async updateUserStatus(
     input: UpdateAdminUserStatusInput,
@@ -56,6 +64,7 @@ export class TypeOrmAdminUserWriter implements AdminUserWriter {
         changes: { isActive: { from: previous.isActive, to: row.isActive } },
       });
 
+      this.notifyChanged();
       return {
         id: row.id,
         isActive: row.isActive,
@@ -101,12 +110,18 @@ export class TypeOrmAdminUserWriter implements AdminUserWriter {
         },
       });
 
+      this.notifyChanged();
       return {
         id: row.id,
         systemRole: row.systemRole,
         updatedAt: new Date(row.updatedAt),
       };
     });
+  }
+
+  private notifyChanged(): void {
+    this.adminChanges.notify('users');
+    this.adminChanges.notify('security');
   }
 
   private async lockUser(

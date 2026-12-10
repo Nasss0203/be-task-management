@@ -54,7 +54,9 @@ async function main(): Promise<void> {
     const otherPage = await page('Activity bench 2', 'bench-b');
 
     const recorder = new ActivityPageActivityRecorder(
-      new TypeOrmActivityRepository(manager.getRepository(Activity)),
+      new TypeOrmActivityRepository(manager.getRepository(Activity), {
+        notify: () => undefined,
+      }),
     );
     const rows = async (): Promise<number> =>
       Number(

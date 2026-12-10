@@ -22,10 +22,12 @@ function setup() {
     ),
     createQueryBuilder: jest.fn(() => qb),
   };
+  const notify = jest.fn();
   const activities = new TypeOrmActivityRepository(
     repo as unknown as Repository<Activity>,
+    { notify },
   );
-  return { activities, repo, qb };
+  return { activities, repo, qb, notify };
 }
 
 describe('TypeOrmActivityRepository', () => {
@@ -61,7 +63,7 @@ describe('TypeOrmActivityRepository', () => {
   });
 
   it('merges a row edit per property and keeps the newest value', async () => {
-    const { activities, repo } = setup();
+    const { activities, repo, notify } = setup();
     repo.query.mockResolvedValueOnce([[{ id: 'a-1' }], 1]);
 
     await activities.recordOnPage(
@@ -87,6 +89,7 @@ describe('TypeOrmActivityRepository', () => {
       JSON.stringify({ databaseId: 'db-1' }),
     ]);
     expect(repo.save).not.toHaveBeenCalled();
+    expect(notify.mock.calls).toEqual([['activities']]);
   });
 
   it('stores the new value when nothing is merged', async () => {

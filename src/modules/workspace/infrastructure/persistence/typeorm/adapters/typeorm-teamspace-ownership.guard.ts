@@ -1,15 +1,24 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Inject, Injectable } from '@nestjs/common';
 import { TeamspaceRole } from 'src/modules/teamspace/domain/enums/teamspace-role.enum';
 import { WorkspaceMembershipType } from 'src/modules/workspace/domain/enums/workspace-membership-type.enum';
 import type {
   TeamspaceHandover,
   TeamspaceOwnershipGuard,
 } from 'src/modules/workspace/application/ports/teamspace-ownership-guard.port';
+import {
+  ADMIN_CHANGE_NOTIFIER,
+  type AdminChangeNotifier,
+} from 'src/shared/application/ports/realtime-publisher.port';
 import type { PersistenceContext } from 'src/shared/infrastructure/persistence/persistence-context';
 import { EntityManager } from 'typeorm';
 
 @Injectable()
 export class TypeOrmTeamspaceOwnershipGuard implements TeamspaceOwnershipGuard {
+  constructor(
+    @Inject(ADMIN_CHANGE_NOTIFIER)
+    private readonly adminChanges: AdminChangeNotifier,
+  ) {}
+
   async assertCanRemoveWorkspaceMember(
     workspaceId: string,
     workspaceMemberId: string,
@@ -102,6 +111,7 @@ export class TypeOrmTeamspaceOwnershipGuard implements TeamspaceOwnershipGuard {
           [id, removedUserId],
         );
       }
+      this.adminChanges.notify('workspaces');
 
       handovers.push({
         teamspaceId: id,

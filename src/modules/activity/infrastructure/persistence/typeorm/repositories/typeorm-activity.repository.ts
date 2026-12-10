@@ -1,6 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
+import {
+  ADMIN_CHANGE_NOTIFIER,
+  type AdminChangeNotifier,
+} from 'src/shared/application/ports/realtime-publisher.port';
 import { PersistenceContext } from 'src/shared/infrastructure/persistence/persistence-context';
 import { ActivityModel } from '../../../../domain/entities/activity.entity';
 import {
@@ -40,6 +44,8 @@ export class TypeOrmActivityRepository implements ActivityRepository {
   constructor(
     @InjectRepository(Activity)
     private readonly repo: Repository<Activity>,
+    @Inject(ADMIN_CHANGE_NOTIFIER)
+    private readonly adminChanges: AdminChangeNotifier,
   ) {}
 
   private getRepo(context?: PersistenceContext): Repository<Activity> {
@@ -102,7 +108,10 @@ export class TypeOrmActivityRepository implements ActivityRepository {
       );
       // The postgres driver answers UPDATE with [rows, affected count].
       const rows = Array.isArray(refreshed[0]) ? refreshed[0] : refreshed;
-      if (rows.length > 0) return;
+      if (rows.length > 0) {
+        this.adminChanges.notify('activities');
+        return;
+      }
     }
 
     const [page] = await repo.query<{ workspace_id: string }[]>(

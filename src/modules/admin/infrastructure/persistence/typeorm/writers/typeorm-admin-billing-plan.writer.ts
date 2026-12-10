@@ -1,9 +1,13 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { BillingInterval } from 'src/modules/billing/domain/constants/billing-interval.constant';
 import {
   calculateYearlyAmount,
   PLAN_PRICING_CURRENCY,
 } from 'src/modules/billing/domain/plan-pricing';
+import {
+  ADMIN_CHANGE_NOTIFIER,
+  type AdminChangeNotifier,
+} from 'src/shared/application/ports/realtime-publisher.port';
 import { DataSource, EntityManager } from 'typeorm';
 
 import type {
@@ -28,7 +32,11 @@ interface ActiveBillingPlanPriceRow {
 
 @Injectable()
 export class TypeOrmAdminBillingPlanWriter implements AdminBillingPlanWriter {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    @Inject(ADMIN_CHANGE_NOTIFIER)
+    private readonly adminChanges: AdminChangeNotifier,
+  ) {}
 
   async updatePlan(input: UpdateAdminBillingPlanInput): Promise<boolean> {
     return this.dataSource.transaction(async (manager) => {
@@ -93,6 +101,7 @@ export class TypeOrmAdminBillingPlanWriter implements AdminBillingPlanWriter {
         changes: input.changes,
       });
 
+      this.notifyChanged();
       return true;
     });
   }
@@ -203,8 +212,14 @@ export class TypeOrmAdminBillingPlanWriter implements AdminBillingPlanWriter {
         },
       });
 
+      this.notifyChanged();
       return 'UPDATED';
     });
+  }
+
+  private notifyChanged(): void {
+    this.adminChanges.notify('billing');
+    this.adminChanges.notify('security');
   }
 
   private async replacePrice(

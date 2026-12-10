@@ -4,8 +4,13 @@ import { JwtModule } from '@nestjs/jwt';
 import { DatabaseModule } from 'src/database/database.module';
 import { IdentityModule } from 'src/modules/identity/identity.module';
 import { PermissionModule } from 'src/modules/permission/permission.module';
-import { REALTIME_PUBLISHER } from 'src/shared/application/ports/realtime-publisher.port';
+import {
+  ADMIN_CHANGE_NOTIFIER,
+  REALTIME_PUBLISHER,
+} from 'src/shared/application/ports/realtime-publisher.port';
 
+import { AdminChangeBroadcaster } from './admin-change.broadcaster';
+import { AdminChangeSubscriber } from './admin-change.subscriber';
 import { RealtimeGateway } from './realtime.gateway';
 import { SocketIdMiddleware } from './socket-id.middleware';
 import { SocketIoRealtimePublisher } from './socket-io-realtime.publisher';
@@ -27,8 +32,11 @@ import { SocketIoRealtimePublisher } from './socket-io-realtime.publisher';
   providers: [
     RealtimeGateway,
     { provide: REALTIME_PUBLISHER, useClass: SocketIoRealtimePublisher },
+    AdminChangeBroadcaster,
+    AdminChangeSubscriber,
+    { provide: ADMIN_CHANGE_NOTIFIER, useExisting: AdminChangeBroadcaster },
   ],
-  exports: [REALTIME_PUBLISHER],
+  exports: [REALTIME_PUBLISHER, ADMIN_CHANGE_NOTIFIER],
 })
 export class RealtimeModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {

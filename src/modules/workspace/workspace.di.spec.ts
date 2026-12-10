@@ -8,7 +8,10 @@ import { getDataSourceToken } from '@nestjs/typeorm';
 import { ConfigModule } from '@nestjs/config';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { TeamspaceModule } from 'src/modules/teamspace/teamspace.module';
-import { REALTIME_PUBLISHER } from 'src/shared/application/ports/realtime-publisher.port';
+import {
+  ADMIN_CHANGE_NOTIFIER,
+  REALTIME_PUBLISHER,
+} from 'src/shared/application/ports/realtime-publisher.port';
 import { CreateDefaultWorkspaceHandler } from './application/commands/workspace/create-default-workspace/create-default-workspace.handler';
 import { WorkspaceModule } from './workspace.module';
 import { WORKSPACE_TYPES } from './workspace.types';
@@ -17,8 +20,9 @@ import { WORKSPACE_TYPES } from './workspace.types';
 @Module({
   providers: [
     { provide: REALTIME_PUBLISHER, useValue: { publish: () => undefined } },
+    { provide: ADMIN_CHANGE_NOTIFIER, useValue: { notify: () => undefined } },
   ],
-  exports: [REALTIME_PUBLISHER],
+  exports: [REALTIME_PUBLISHER, ADMIN_CHANGE_NOTIFIER],
 })
 class RealtimePublisherTestModule {}
 

@@ -1,4 +1,4 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Page } from 'src/modules/content/domain/aggregates/page/page.aggregate';
 import type {
@@ -8,6 +8,10 @@ import type {
   VisitedPage,
 } from 'src/modules/content/domain/repositories/page.repository';
 import { WorkspaceMembershipType } from 'src/modules/workspace/domain/enums/workspace-membership-type.enum';
+import {
+  ADMIN_CHANGE_NOTIFIER,
+  type AdminChangeNotifier,
+} from 'src/shared/application/ports/realtime-publisher.port';
 import { PersistenceContext } from 'src/shared/infrastructure/persistence/persistence-context';
 import type { Repository, SelectQueryBuilder } from 'typeorm';
 import { EntityManager, In } from 'typeorm';
@@ -53,6 +57,8 @@ export class TypeOrmPageRepository implements PageRepository {
   constructor(
     @InjectRepository(PageOrmEntity)
     private readonly repo: Repository<PageOrmEntity>,
+    @Inject(ADMIN_CHANGE_NOTIFIER)
+    private readonly adminChanges: AdminChangeNotifier,
   ) {}
 
   private resolveRepo(context?: PersistenceContext): Repository<PageOrmEntity> {
@@ -420,6 +426,7 @@ export class TypeOrmPageRepository implements PageRepository {
     `,
       [pageId, deletedBy],
     );
+    this.adminChanges.notify('workspaces');
   }
 
   async restoreHierarchy(
@@ -500,6 +507,7 @@ export class TypeOrmPageRepository implements PageRepository {
     `,
       [pageId],
     );
+    this.adminChanges.notify('workspaces');
   }
 
   async moveHierarchy(
@@ -544,6 +552,7 @@ export class TypeOrmPageRepository implements PageRepository {
     `,
       [pageId, parentPageId, teamspaceId, publicSubdomain ?? null],
     );
+    this.adminChanges.notify('workspaces');
   }
 
   async findDescendants(

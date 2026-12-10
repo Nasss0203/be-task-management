@@ -1,4 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  ADMIN_CHANGE_NOTIFIER,
+  type AdminChangeNotifier,
+} from 'src/shared/application/ports/realtime-publisher.port';
 import { DataSource } from 'typeorm';
 
 import type {
@@ -20,7 +24,11 @@ interface LockedSessionRow {
 
 @Injectable()
 export class TypeOrmAdminSessionWriter implements AdminSessionWriter {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    @Inject(ADMIN_CHANGE_NOTIFIER)
+    private readonly adminChanges: AdminChangeNotifier,
+  ) {}
 
   async revokeSession(
     input: RevokeAdminSessionInput,
@@ -69,6 +77,7 @@ export class TypeOrmAdminSessionWriter implements AdminSessionWriter {
         },
       });
 
+      this.adminChanges.notify('security');
       return {
         kind: 'DONE',
         session: { id: session.id, userId: session.userId, revokedAt },
@@ -111,6 +120,7 @@ export class TypeOrmAdminSessionWriter implements AdminSessionWriter {
         changes: { revoked: revokedRows.length },
       });
 
+      this.adminChanges.notify('security');
       return { userId: input.userId, revoked: revokedRows.length };
     });
   }

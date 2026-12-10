@@ -8,7 +8,7 @@ const describePostgres =
   process.env.RUN_TEAMSPACE_OWNER_PG_E2E === '1' ? describe : describe.skip;
 
 describePostgres('Teamspace last-owner PostgreSQL locking', () => {
-  const guard = new TypeOrmTeamspaceOwnershipGuard();
+  const guard = new TypeOrmTeamspaceOwnershipGuard({ notify: jest.fn() });
   const schema = `ts_owner_${randomUUID().replace(/-/g, '')}`;
   let dataSource: DataSource;
 

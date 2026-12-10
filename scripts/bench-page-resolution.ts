@@ -153,6 +153,7 @@ async function main(): Promise<void> {
 
     const repository = new TypeOrmPageRepository(
       manager.getRepository(PageOrmEntity),
+      { notify: () => undefined },
     );
     const reader = new PageExactResolutionReader(repository, source);
 

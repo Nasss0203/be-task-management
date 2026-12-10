@@ -1,4 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import {
+  ADMIN_CHANGE_NOTIFIER,
+  type AdminChangeNotifier,
+} from 'src/shared/application/ports/realtime-publisher.port';
 import { DataSource } from 'typeorm';
 
 import type {
@@ -24,7 +28,11 @@ export function normalizeAttemptedEmail(
 export class TypeOrmLoginAttemptRecorder implements LoginAttemptRecorder {
   private readonly logger = new Logger(TypeOrmLoginAttemptRecorder.name);
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    @Inject(ADMIN_CHANGE_NOTIFIER)
+    private readonly adminChanges: AdminChangeNotifier,
+  ) {}
 
   async record(entry: LoginAttemptEntry): Promise<void> {
     try {
@@ -51,6 +59,7 @@ export class TypeOrmLoginAttemptRecorder implements LoginAttemptRecorder {
           entry.client?.userAgent?.slice(0, MAX_TEXT_LENGTH) ?? null,
         ],
       );
+      this.adminChanges.notify('security');
     } catch (error) {
       this.logger.error(
         `Failed to record ${entry.method} login attempt (${entry.result})`,

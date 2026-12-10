@@ -1,4 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import {
+  ADMIN_CHANGE_NOTIFIER,
+  type AdminChangeNotifier,
+} from 'src/shared/application/ports/realtime-publisher.port';
 import { DataSource } from 'typeorm';
 
 import type { AdminActionRecorder } from '../../../../application/ports/admin-action-recorder.port';
@@ -43,11 +47,16 @@ export async function insertAdminAction(
 export class TypeOrmAdminActionRecorder implements AdminActionRecorder {
   private readonly logger = new Logger(TypeOrmAdminActionRecorder.name);
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    @Inject(ADMIN_CHANGE_NOTIFIER)
+    private readonly adminChanges: AdminChangeNotifier,
+  ) {}
 
   async record(entry: AdminActionEntry): Promise<void> {
     try {
       await insertAdminAction(this.dataSource, entry);
+      this.adminChanges.notify('security');
     } catch (error) {
       this.logger.error(
         `Failed to record admin action ${entry.action} by ${entry.actor.userId}`,

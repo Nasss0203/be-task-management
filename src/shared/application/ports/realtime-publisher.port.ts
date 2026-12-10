@@ -7,7 +7,22 @@ export type RealtimeEvent = {
 
 export const ADMIN_ROOM = 'admin';
 export const ADMIN_CHANGED = 'admin.changed';
-export type AdminChangeKind = 'limit-requests' | 'published-sites';
+export type AdminChangeKind =
+  | 'users'
+  | 'workspaces'
+  | 'security'
+  | 'activities'
+  | 'billing'
+  | 'limit-requests'
+  | 'templates'
+  | 'published-sites'
+  | 'notifications';
+
+export const ADMIN_CHANGE_NOTIFIER = Symbol('ADMIN_CHANGE_NOTIFIER');
+
+export interface AdminChangeNotifier {
+  notify(kind: AdminChangeKind): void;
+}
 
 export const userRoom = (userId: string) => `user:${userId}`;
 export const workspaceRoom = (workspaceId: string) =>

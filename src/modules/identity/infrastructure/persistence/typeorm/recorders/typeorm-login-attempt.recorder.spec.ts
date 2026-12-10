@@ -8,7 +8,9 @@ import {
 
 describe('TypeOrmLoginAttemptRecorder', () => {
   const createRecorder = (query: jest.Mock) =>
-    new TypeOrmLoginAttemptRecorder({ query } as unknown as DataSource);
+    new TypeOrmLoginAttemptRecorder({ query } as unknown as DataSource, {
+      notify: jest.fn(),
+    });
 
   it('inserts a failed attempt with the normalized email and client info', async () => {
     const query = jest.fn().mockResolvedValue([]);

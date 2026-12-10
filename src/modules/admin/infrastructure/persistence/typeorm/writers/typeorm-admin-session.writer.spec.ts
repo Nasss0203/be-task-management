@@ -27,7 +27,10 @@ function createWriter(...results: unknown[]) {
     ),
   } as unknown as DataSource;
 
-  return { writer: new TypeOrmAdminSessionWriter(dataSource), query };
+  return {
+    writer: new TypeOrmAdminSessionWriter(dataSource, { notify: jest.fn() }),
+    query,
+  };
 }
 
 function insertParameters(query: jest.Mock): unknown[] | undefined {

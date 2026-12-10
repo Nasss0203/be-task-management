@@ -11,7 +11,7 @@ const describePostgres =
 describePostgres('Teamspace role PostgreSQL concurrency', () => {
   const schema = `ts_role_${randomUUID().replace(/-/g, '')}`;
   const lock = new TypeOrmTeamspaceMembershipLock();
-  const guard = new TypeOrmTeamspaceOwnershipGuard();
+  const guard = new TypeOrmTeamspaceOwnershipGuard({ notify: jest.fn() });
   let db: DataSource;
 
   beforeAll(async () => {

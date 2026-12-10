@@ -276,7 +276,7 @@ describePostgres('shared plan prices', () => {
       reader = new TypeOrmAdminBillingPlanReader(db);
       handler = new UpdateAdminBillingPlanPricingHandler(
         reader,
-        new TypeOrmAdminBillingPlanWriter(db),
+        new TypeOrmAdminBillingPlanWriter(db, { notify: jest.fn() }),
       );
     });
 

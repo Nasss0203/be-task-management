@@ -1,5 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import {
+  ADMIN_CHANGE_NOTIFIER,
+  type AdminChangeNotifier,
+} from 'src/shared/application/ports/realtime-publisher.port';
 import { Repository } from 'typeorm';
 
 import type {
@@ -38,6 +42,8 @@ export class TypeOrmSlackDeliveryLogRepository implements SlackDeliveryLog {
   constructor(
     @InjectRepository(SlackDeliveryOrmEntity)
     private readonly repository: Repository<SlackDeliveryOrmEntity>,
+    @Inject(ADMIN_CHANGE_NOTIFIER)
+    private readonly adminChanges: AdminChangeNotifier,
   ) {}
 
   async record(entry: SlackDeliveryEntry): Promise<void> {
@@ -61,6 +67,7 @@ export class TypeOrmSlackDeliveryLogRepository implements SlackDeliveryLog {
         entry.at,
       ],
     );
+    this.adminChanges.notify('notifications');
   }
 
   async listByUser(
@@ -89,6 +96,7 @@ export class TypeOrmSlackDeliveryLogRepository implements SlackDeliveryLog {
       'DELETE FROM slack_deliveries WHERE user_id = $1 AND created_at < $2',
       [userId, before],
     );
+    this.adminChanges.notify('notifications');
   }
 
   async deleteByUser(userId: string): Promise<void> {

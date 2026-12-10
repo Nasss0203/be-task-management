@@ -31,7 +31,7 @@ describePostgres('Teamspace handlers with real PostgreSQL transactions', () => {
   let uow: TypeOrmUnitOfWork;
   let roleHandler: UpdateTeamspaceMemberRoleHandler;
   let addHandler: AddTeamspaceMemberHandler;
-  const guard = new TypeOrmTeamspaceOwnershipGuard();
+  const guard = new TypeOrmTeamspaceOwnershipGuard({ notify: jest.fn() });
   const authorize = jest.fn().mockResolvedValue(true);
 
   beforeAll(async () => {

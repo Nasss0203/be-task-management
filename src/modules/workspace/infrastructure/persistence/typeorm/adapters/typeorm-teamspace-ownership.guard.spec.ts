@@ -3,7 +3,10 @@ import type { EntityManager } from 'typeorm';
 import { TypeOrmTeamspaceOwnershipGuard } from './typeorm-teamspace-ownership.guard';
 
 describe('TypeOrmTeamspaceOwnershipGuard', () => {
-  const guard = new TypeOrmTeamspaceOwnershipGuard();
+  const notify = jest.fn();
+  const guard = new TypeOrmTeamspaceOwnershipGuard({ notify });
+
+  beforeEach(() => notify.mockClear());
 
   function managerFor(
     teamspaceIds: string[],
@@ -143,6 +146,7 @@ describe('TypeOrmTeamspaceOwnershipGuard', () => {
           ['tm-b', 'OWNER'],
         ],
       ]);
+      expect(notify.mock.calls).toEqual([['workspaces']]);
     });
 
     it('archives a Teamspace that would have no member left', async () => {
@@ -168,6 +172,7 @@ describe('TypeOrmTeamspaceOwnershipGuard', () => {
           ['ts-1', 'user-1'],
         ],
       ]);
+      expect(notify.mock.calls).toEqual([['workspaces']]);
     });
 
     it('changes nothing where another owner remains or the target is not an owner', async () => {
@@ -184,6 +189,7 @@ describe('TypeOrmTeamspaceOwnershipGuard', () => {
         guard.handOverTeamspacesOf('ws-1', 'member-1', 'user-1', manager),
       ).resolves.toEqual([]);
       expect(updates(manager)).toEqual([]);
+      expect(notify).not.toHaveBeenCalled();
     });
 
     it('locks every affected Teamspace before reading any owner', async () => {

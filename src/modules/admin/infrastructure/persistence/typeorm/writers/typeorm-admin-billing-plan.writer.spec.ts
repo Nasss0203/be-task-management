@@ -48,9 +48,10 @@ function createWriter(updateResult: unknown) {
   const transaction = jest.fn(
     (work: (entityManager: EntityManager) => Promise<unknown>) => work(manager),
   );
-  const writer = new TypeOrmAdminBillingPlanWriter({
-    transaction,
-  } as unknown as DataSource);
+  const writer = new TypeOrmAdminBillingPlanWriter(
+    { transaction } as unknown as DataSource,
+    { notify: jest.fn() },
+  );
 
   return { writer, query };
 }
