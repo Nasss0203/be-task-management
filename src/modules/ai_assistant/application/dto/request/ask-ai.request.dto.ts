@@ -34,6 +34,12 @@ export class AskAiRequestDto {
   conversationId?: string | null;
 
   @IsOptional()
+  @IsString()
+  @Matches(/\S/u)
+  @MaxLength(120)
+  pageReply?: string | null;
+
+  @IsOptional()
   @IsUUID()
   requestId?: string | null;
 

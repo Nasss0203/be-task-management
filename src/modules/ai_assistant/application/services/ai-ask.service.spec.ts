@@ -630,7 +630,7 @@ describe('AiAskService', () => {
         reason: 'MISSING_CURRENT_PAGE',
         intent: { pageReference: null },
       },
-      'Bạn muốn sửa trang nào?',
+      'Bạn muốn sửa trang nào? Ghi kèm tên trang, ví dụ: Thêm checklist vào trang Kế hoạch Q4. Nếu tên trang có dấu phẩy hoặc chữ như "thêm", "xoá" thì đặt trong ngoặc kép.',
     ],
   ])('explains page resolution result %o', async (planning, message) => {
     const f = fixture();
@@ -965,5 +965,142 @@ describe('AiAskService real Page titles (G2a)', () => {
     const f = setup([]);
     await f.service.ask(input);
     expect(f.classify).toHaveBeenCalledWith({ instruction: 'trang Hội họp tuần họp lúc mấy giờ' });
+  });
+});
+
+describe('AiAskService page name reply (AI-PAGEREPLY)', () => {
+  const page = (pageId: string) => ({
+    pageId,
+    workspaceId: 'workspace-1',
+    title: 'Meta 2.0',
+    parentPageId: null,
+    teamspaceId: null,
+  });
+  function setup(found: { status: string; candidates: unknown[] }) {
+    const classify = jest.fn().mockResolvedValue({
+      result: {
+        intent: 'MODIFY_PAGE',
+        writingAction: null,
+        language: null,
+        needsClarification: false,
+      },
+      provider: 'test',
+      model: 'test',
+    });
+    const resolveFromSentence = jest.fn().mockResolvedValue(found);
+    const planner = {
+      generate: jest.fn().mockResolvedValue({ status: 'PAGE_NOT_FOUND' }),
+    };
+    const service = new AiAskService(
+      { classify } as never,
+      {
+        assertWorkspaceRead: jest.fn(),
+        getReadablePage: jest
+          .fn()
+          .mockResolvedValue({ getWorkspaceId: () => 'workspace-1' }),
+        assertCanRead: jest.fn(),
+      } as never,
+      { findByIdAndUserId: jest.fn() } as never,
+      { execute: jest.fn() } as never,
+      { submit: jest.fn() } as never,
+      planner as never,
+      passThroughAskLog(),
+      undefined,
+      undefined,
+      { resolveFromSentence, titlesInSentence: jest.fn() } as never,
+    );
+    return { service, planner, resolveFromSentence };
+  }
+  const input = {
+    userId: 'actor',
+    workspaceId: 'workspace-1',
+    requestId: 'request-1',
+    instruction: 'tạo thêm 1 database có tên là LV đi',
+    pageReply: '"Meta 2.0"',
+  };
+
+  it('plans the earlier sentence on the one Page the reply names', async () => {
+    const f = setup({ status: 'CANDIDATES', candidates: [page('page-1')] });
+    await f.service.ask(input);
+    expect(f.resolveFromSentence).toHaveBeenCalledWith({
+      userId: 'actor',
+      workspaceId: 'workspace-1',
+      instruction: 'trang Meta 2.0',
+      shareToken: undefined,
+    });
+    expect(f.planner.generate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instruction: 'tạo thêm 1 database có tên là LV đi',
+        currentPageId: 'page-1',
+        selectedPageId: undefined,
+        pageReply: undefined,
+      }),
+    );
+  });
+
+  it('offers the Pages to pick when the reply names several', async () => {
+    const f = setup({
+      status: 'CANDIDATES',
+      candidates: [page('page-1'), page('page-2')],
+    });
+    const result = await f.service.ask(input);
+    expect(result).toMatchObject({
+      intent: 'MODIFY_PAGE',
+      status: 'AMBIGUOUS_PAGE',
+      capability: 'GENERATE_PAGE_MODIFICATION_PLAN',
+      planning: {
+        status: 'AMBIGUOUS_PAGE',
+        resolutionMethod: 'TITLE_IN_SENTENCE',
+        candidates: [page('page-1'), page('page-2')],
+        intent: {
+          referenceType: 'UNRESOLVED',
+          instruction: 'tạo thêm 1 database có tên là LV đi',
+        },
+      },
+      assistantMessage: 'Bạn muốn sửa trang nào? Chọn một trang:',
+    });
+    expect(f.planner.generate).not.toHaveBeenCalled();
+  });
+
+  it('plans on the picked Page when it is one the reply names', async () => {
+    const f = setup({
+      status: 'CANDIDATES',
+      candidates: [page('page-1'), page('page-2')],
+    });
+    await f.service.ask({ ...input, selectedPageId: 'page-2' });
+    expect(f.planner.generate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        currentPageId: 'page-2',
+        selectedPageId: undefined,
+      }),
+    );
+  });
+
+  it('refuses a picked Page the reply does not name', async () => {
+    const f = setup({ status: 'CANDIDATES', candidates: [page('page-1')] });
+    await expect(
+      f.service.ask({ ...input, selectedPageId: 'page-9' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(f.planner.generate).not.toHaveBeenCalled();
+  });
+
+  it('asks again when no readable Page has the name', async () => {
+    const f = setup({ status: 'NOT_FOUND', candidates: [] });
+    const result = await f.service.ask(input);
+    expect(result).toMatchObject({
+      status: 'NEEDS_CLARIFICATION',
+      planning: { status: 'NEEDS_CLARIFICATION', reason: 'UNRESOLVED_PAGE' },
+      assistantMessage:
+        'Không tìm thấy trang "Meta 2.0". Hãy ghi lại đúng tên trang.',
+    });
+    expect(f.planner.generate).not.toHaveBeenCalled();
+  });
+
+  it('refuses a reply sent with a current Page', async () => {
+    const f = setup({ status: 'CANDIDATES', candidates: [page('page-1')] });
+    await expect(
+      f.service.ask({ ...input, currentPageId: 'page-1' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(f.resolveFromSentence).not.toHaveBeenCalled();
   });
 });

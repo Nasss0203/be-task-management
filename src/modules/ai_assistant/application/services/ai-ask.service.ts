@@ -41,6 +41,7 @@ import {
 import { resolveWritingSource } from './ai-writing-source';
 import type { PageInstructionPlanningResult } from '../resolution/page-instruction-planning.types';
 import { PageReferenceResolver } from '../resolution/page-reference-resolver.service';
+import type { PageResolutionCandidate } from '../resolution/page-resolution.types';
 import type { UnsupportedModificationDetail } from './ai-modification-operation.policy';
 import { foldInstruction } from './ai-instruction-evidence';
 import { vocabularyPattern } from './ai-vi-vocabulary-words';
@@ -247,7 +248,7 @@ function pageResolutionMessage(
         return `Checklist gồm những mục nào? Gửi lại cả câu kèm các mục, ví dụ: thêm checklist gồm in tài liệu, đặt phòng vào trang "${planning.pageTitle || name || 'Kế hoạch Q4'}".`;
       return planning.reason === 'UNCLEAR_INTENT'
         ? 'Bạn muốn thay đổi gì trên trang? Hãy mô tả rõ nội dung cần thêm.'
-        : 'Bạn muốn sửa trang nào? Ghi tên trang trong ngoặc kép, ví dụ: Thêm checklist vào trang "Kế hoạch Q4".';
+        : 'Bạn muốn sửa trang nào? Ghi kèm tên trang, ví dụ: Thêm checklist vào trang Kế hoạch Q4. Nếu tên trang có dấu phẩy hoặc chữ như "thêm", "xoá" thì đặt trong ngoặc kép.';
     default:
       return 'Yêu cầu này không sửa một trang có sẵn. Hãy mô tả lại yêu cầu.';
   }
@@ -298,6 +299,67 @@ export class AiAskService {
     );
   }
 
+  private async pageFromReply(
+    input: AskAiInput,
+  ): Promise<string | AiAskResponse> {
+    if (input.currentPageId || !this.pageTitles)
+      throw new BadRequestException(
+        'pageReply requires a request without a current Page',
+      );
+    const title = String(input.pageReply)
+      .trim()
+      .replace(/^["“'‘]+|["”'’]+$/gu, '')
+      .trim();
+    const found = title
+      ? await this.pageTitles.resolveFromSentence({
+          userId: input.userId,
+          workspaceId: input.workspaceId,
+          instruction: `trang ${title}`,
+          shareToken: input.shareToken,
+        })
+      : { status: 'NOT_FOUND' as const, candidates: [] };
+    const candidates: PageResolutionCandidate[] = found.candidates;
+    if (input.selectedPageId) {
+      const picked = candidates.find(
+        (candidate) => candidate.pageId === input.selectedPageId,
+      );
+      if (!picked)
+        throw new BadRequestException('Selected Page does not match pageReply');
+      return picked.pageId;
+    }
+    if (found.status === 'CANDIDATES' && found.candidates.length === 1)
+      return found.candidates[0].pageId;
+    const intent = {
+      intent: 'MODIFY_PAGE' as const,
+      referenceType: 'UNRESOLVED' as const,
+      pageReference: null,
+      instruction: input.instruction,
+      needsClarification: true,
+    };
+    const planning: PageInstructionPlanningResult =
+      found.status === 'CANDIDATES'
+        ? {
+            status: 'AMBIGUOUS_PAGE',
+            intent,
+            candidates: found.candidates,
+            resolutionMethod: 'TITLE_IN_SENTENCE',
+          }
+        : { status: 'NEEDS_CLARIFICATION', reason: 'UNRESOLVED_PAGE', intent };
+    return {
+      requestId: input.requestId,
+      intent: 'MODIFY_PAGE',
+      capability: AI_MODIFICATION_PLAN_CAPABILITY,
+      status: planning.status,
+      planning,
+      assistantMessage:
+        planning.status === 'AMBIGUOUS_PAGE'
+          ? pageResolutionMessage(planning)
+          : found.status === 'TOO_MANY'
+            ? `Có quá nhiều trang khớp với "${title}". Hãy ghi rõ hơn tên trang.`
+            : `Không tìm thấy trang "${title}". Hãy ghi lại đúng tên trang.`,
+    } as AiAskResponse;
+  }
+
   private async answer(input: AskAiInput): Promise<AiAskResponse> {
     let payload: AiIntentRequest = {
       instruction: input.instruction,
@@ -323,6 +385,17 @@ export class AiAskService {
       );
     }
     await this.access.assertWorkspaceRead(input.userId, input.workspaceId);
+    if (input.pageReply != null) {
+      const replied = await this.pageFromReply(input);
+      if (typeof replied !== 'string') return replied;
+      input = {
+        ...input,
+        currentPageId: replied,
+        selectedPageId: undefined,
+        pageReply: undefined,
+      };
+      payload = { ...payload, currentPageId: replied };
+    }
     if (input.currentPageId) {
       const page = await this.access.getReadablePage(
         input.userId,
