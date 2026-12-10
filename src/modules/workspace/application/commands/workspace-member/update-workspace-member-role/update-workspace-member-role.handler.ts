@@ -21,6 +21,14 @@ import { type UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-w
 
 import { UpdateWorkspaceMemberRoleCommand } from './update-workspace-member-role.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  userRoom,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { workspaceChanged } from 'src/modules/workspace/application/realtime/workspace-realtime.events';
+
 @Injectable()
 export class UpdateWorkspaceMemberRoleHandler {
   constructor(
@@ -35,6 +43,8 @@ export class UpdateWorkspaceMemberRoleHandler {
 
     @Inject(BILLING_TYPES.services.SubscriptionLifecyclePort)
     private readonly subscriptionLifecycle: SubscriptionLifecyclePort,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: UpdateWorkspaceMemberRoleCommand): Promise<void> {
@@ -116,6 +126,10 @@ export class UpdateWorkspaceMemberRoleHandler {
         },
         manager,
       );
+
+      const changed = workspaceChanged(command.workspaceId);
+      this.realtime.publish(workspaceRoom(command.workspaceId), changed);
+      this.realtime.publish(userRoom(command.userId), changed);
     });
   }
 }

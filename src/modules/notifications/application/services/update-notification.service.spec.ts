@@ -18,7 +18,7 @@ describe('UpdateNotificationServiceImpl realtime events', () => {
   const publish = jest.fn();
   const service = new UpdateNotificationServiceImpl(
     repository as unknown as NotificationRepository,
-    { publish } as RealtimePublisher,
+    { publish, evict: jest.fn() } as RealtimePublisher,
   );
 
   beforeEach(() => jest.clearAllMocks());

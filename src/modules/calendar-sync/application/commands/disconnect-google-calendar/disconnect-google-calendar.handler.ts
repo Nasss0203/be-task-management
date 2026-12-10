@@ -12,6 +12,13 @@ import type { GoogleCalendarClient } from '../../ports/google-calendar-client.po
 import { GoogleCalendarAccessTokenService } from '../../services/google-calendar-access-token.service';
 import { DisconnectGoogleCalendarCommand } from './disconnect-google-calendar.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  userRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { calendarSyncChanged } from 'src/modules/calendar-sync/application/realtime/calendar-sync-realtime.events';
+
 @Injectable()
 export class DisconnectGoogleCalendarHandler {
   private readonly logger = new Logger(DisconnectGoogleCalendarHandler.name);
@@ -30,6 +37,8 @@ export class DisconnectGoogleCalendarHandler {
     private readonly accessTokenService: GoogleCalendarAccessTokenService,
 
     private readonly tokenCipher: TokenCipherService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: DisconnectGoogleCalendarCommand): Promise<void> {
@@ -43,6 +52,7 @@ export class DisconnectGoogleCalendarHandler {
 
     await this.deleteCalendars(connection);
     await this.connectionRepository.deleteByUserId(command.userId);
+    this.realtime.publish(userRoom(command.userId), calendarSyncChanged(null));
 
     try {
       await this.client.revoke(

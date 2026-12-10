@@ -23,6 +23,13 @@ import type { PageShareSettingRepository } from 'src/modules/content/domain/repo
 import { PageShareSettingDto } from '../../../dto/page-share-setting/page-share-setting.dto';
 import { UpdatePageShareSettingCommand } from './update-page-share-setting.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  pageRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { pageAccessChanged } from 'src/modules/content/application/realtime/page-access-realtime.events';
+
 @Injectable()
 export class UpdatePageShareSettingHandler {
   constructor(
@@ -36,6 +43,8 @@ export class UpdatePageShareSettingHandler {
     private readonly teamspacePermissionReader: TeamspacePermissionReader,
 
     private readonly authorizationService: AuthorizationService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -79,6 +88,10 @@ export class UpdatePageShareSettingHandler {
     }
 
     const saved = await this.pageShareSettingRepository.save(setting);
+    this.realtime.publish(
+      pageRoom(command.pageId),
+      pageAccessChanged(command.pageId),
+    );
 
     return PageShareSettingDto.fromDomain(saved);
   }

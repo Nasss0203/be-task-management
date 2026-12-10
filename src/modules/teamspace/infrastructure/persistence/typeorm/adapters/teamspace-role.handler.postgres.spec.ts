@@ -25,6 +25,8 @@ const url = process.env.TEAMSPACE_OWNER_TEST_DATABASE_URL;
 const describePostgres =
   process.env.RUN_TEAMSPACE_OWNER_PG_E2E === '1' ? describe : describe.skip;
 
+const realtime = { publish: jest.fn(), evict: jest.fn() };
+
 describePostgres('Teamspace handlers with real PostgreSQL transactions', () => {
   const schema = `ts_handler_${randomUUID().replace(/-/g, '')}`;
   let db: DataSource;
@@ -90,6 +92,7 @@ describePostgres('Teamspace handlers with real PostgreSQL transactions', () => {
       uow,
       authorization,
       { create: jest.fn().mockResolvedValue(undefined) } as never,
+      realtime as never,
     );
     addHandler = new AddTeamspaceMemberHandler(
       teamspaceRepo,
@@ -99,6 +102,7 @@ describePostgres('Teamspace handlers with real PostgreSQL transactions', () => {
       uow,
       authorization,
       { create: jest.fn().mockResolvedValue(undefined) } as never,
+      realtime as never,
     );
   });
 

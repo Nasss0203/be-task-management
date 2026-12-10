@@ -42,6 +42,14 @@ interface OwnershipTransfer {
   teamspaceName: string;
 }
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  userRoom,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { teamspaceChanged } from 'src/modules/teamspace/application/realtime/teamspace-realtime.events';
+
 @Injectable()
 export class LeaveTeamspaceHandler {
   private readonly logger = new Logger(LeaveTeamspaceHandler.name);
@@ -65,6 +73,8 @@ export class LeaveTeamspaceHandler {
     private readonly createActivityService: CreateActivityService,
     @Inject(NOTIFICATION_TYPES.services.CreateNotificationService)
     private readonly notifications: CreateNotificationService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: LeaveTeamspaceCommand): Promise<void> {
@@ -180,6 +190,9 @@ export class LeaveTeamspaceHandler {
         },
         context,
       );
+      const changed = teamspaceChanged(command.teamspaceId);
+      this.realtime.publish(workspaceRoom(teamspace.getWorkspaceId()), changed);
+      this.realtime.publish(userRoom(command.userId), changed);
 
       if (newOwner) {
         const previousRole = newOwner.getRoleName();

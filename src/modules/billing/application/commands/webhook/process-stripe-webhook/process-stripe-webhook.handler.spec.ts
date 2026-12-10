@@ -12,6 +12,8 @@ const ORDER_CODE = `TM${'D4'.repeat(16)}`;
 
 type SessionOverrides = Record<string, unknown>;
 
+const realtime = { publish: jest.fn(), evict: jest.fn() };
+
 describe('ProcessStripeWebhookHandler', () => {
   let order: PaymentOrder;
 
@@ -36,6 +38,7 @@ describe('ProcessStripeWebhookHandler', () => {
     paymentOrderRepository as never,
     settlement as never,
     unitOfWork as never,
+    realtime as never,
   );
 
   const event = (
@@ -106,6 +109,10 @@ describe('ProcessStripeWebhookHandler', () => {
       }),
     );
     expect(savedStatus()).toBe(BillingWebhookStatus.PROCESSED);
+    expect(realtime.publish).toHaveBeenCalledWith('workspace:workspace-1', {
+      type: 'workspace.billing-changed',
+      payload: { workspaceId: 'workspace-1' },
+    });
   });
 
   it('rejects live mode events before opening a transaction', async () => {
@@ -138,6 +145,7 @@ describe('ProcessStripeWebhookHandler', () => {
 
     expect(settlement.settle).not.toHaveBeenCalled();
     expect(savedStatus()).toBe(BillingWebhookStatus.IGNORED);
+    expect(realtime.publish).not.toHaveBeenCalled();
   });
 
   it('records unrelated event types as ignored', async () => {
@@ -155,5 +163,6 @@ describe('ProcessStripeWebhookHandler', () => {
     await run();
 
     expect(savedStatus()).toBe(BillingWebhookStatus.IGNORED);
+    expect(realtime.publish).not.toHaveBeenCalled();
   });
 });

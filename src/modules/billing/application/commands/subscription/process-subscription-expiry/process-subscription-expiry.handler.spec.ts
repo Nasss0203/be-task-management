@@ -18,6 +18,8 @@ const details = {
   planName: 'Plus',
 };
 
+const realtime = { publish: jest.fn(), evict: jest.fn() };
+
 describe('ProcessSubscriptionExpiryHandler', () => {
   let subscription: WorkspaceSubscription;
   let workspaceInTrash: boolean;
@@ -54,6 +56,7 @@ describe('ProcessSubscriptionExpiryHandler', () => {
     expiryReader as never,
     noticeSender as never,
     unitOfWork as never,
+    realtime as never,
   );
 
   function runAt(now: Date) {
@@ -99,6 +102,10 @@ describe('ProcessSubscriptionExpiryHandler', () => {
       expiredAt: PERIOD_END,
       downgradeAt: GRACE_END,
     });
+    expect(realtime.publish).toHaveBeenCalledWith('workspace:workspace-1', {
+      type: 'workspace.billing-changed',
+      payload: { workspaceId: 'workspace-1' },
+    });
   });
 
   it('sends one reminder per Vietnam calendar day', async () => {
@@ -124,6 +131,10 @@ describe('ProcessSubscriptionExpiryHandler', () => {
     expect(noticeSender.sendDowngradeNotice).toHaveBeenCalledWith({
       ...details,
       downgradedAt: GRACE_END,
+    });
+    expect(realtime.publish).toHaveBeenCalledWith('workspace:workspace-1', {
+      type: 'workspace.billing-changed',
+      payload: { workspaceId: 'workspace-1' },
     });
   });
 
@@ -160,6 +171,7 @@ describe('ProcessSubscriptionExpiryHandler', () => {
 
     expect(result).toEqual({ reminded: 0, downgraded: 0, failed: 0 });
     expect(subscriptionRepository.save).not.toHaveBeenCalled();
+    expect(realtime.publish).not.toHaveBeenCalled();
   });
 
   it('keeps the state change when the email fails', async () => {

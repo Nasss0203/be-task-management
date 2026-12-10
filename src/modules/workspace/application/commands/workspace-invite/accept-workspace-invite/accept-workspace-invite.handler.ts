@@ -30,6 +30,13 @@ import { WORKSPACE_TYPES } from 'src/modules/workspace/workspace.types';
 import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
 import { AcceptWorkspaceInviteCommand } from './accept-workspace-invite.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { workspaceChanged } from 'src/modules/workspace/application/realtime/workspace-realtime.events';
+
 @Injectable()
 export class AcceptWorkspaceInviteHandler {
   constructor(
@@ -51,6 +58,8 @@ export class AcceptWorkspaceInviteHandler {
     private readonly createActivityService: CreateActivityService,
     @Inject(BILLING_TYPES.services.WorkspaceEntitlementPort)
     private readonly entitlements: WorkspaceEntitlementPort,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -171,6 +180,11 @@ export class AcceptWorkspaceInviteHandler {
           inviteStatus: accepted.getStatus(),
         },
         manager,
+      );
+
+      this.realtime.publish(
+        workspaceRoom(accepted.getWorkspaceId()),
+        workspaceChanged(accepted.getWorkspaceId()),
       );
 
       return accepted;

@@ -1,6 +1,8 @@
 import { DisconnectGoogleCalendarCommand } from './disconnect-google-calendar.command';
 import { DisconnectGoogleCalendarHandler } from './disconnect-google-calendar.handler';
 
+const realtime = { publish: jest.fn(), evict: jest.fn() };
+
 describe('DisconnectGoogleCalendarHandler', () => {
   const calls: string[] = [];
   const client = {
@@ -29,6 +31,7 @@ describe('DisconnectGoogleCalendarHandler', () => {
     syncRepository as never,
     accessTokenService as never,
     tokenCipher as never,
+    realtime as never,
   );
   const connection = {
     id: 'connection-1',
@@ -71,6 +74,10 @@ describe('DisconnectGoogleCalendarHandler', () => {
       'deleteConnection',
       'revoke',
     ]);
+    expect(realtime.publish).toHaveBeenCalledWith('user:user-1', {
+      type: 'calendar-sync.changed',
+      payload: { databaseId: null },
+    });
   });
 
   it('still disconnects when Google access was already revoked', async () => {
@@ -124,5 +131,6 @@ describe('DisconnectGoogleCalendarHandler', () => {
     expect(syncRepository.findByConnectionId).not.toHaveBeenCalled();
     expect(connectionRepository.deleteByUserId).not.toHaveBeenCalled();
     expect(client.revoke).not.toHaveBeenCalled();
+    expect(realtime.publish).not.toHaveBeenCalled();
   });
 });

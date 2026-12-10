@@ -23,6 +23,14 @@ import { PERMISSION_TYPES } from 'src/modules/permission/permission.types';
 
 import { CreatePageEditRequestCommand } from './create-page-edit-request.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  pageRoom,
+  userRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { pageAccessChanged } from 'src/modules/content/application/realtime/page-access-realtime.events';
+
 @Injectable()
 export class CreatePageEditRequestHandler {
   constructor(
@@ -33,6 +41,8 @@ export class CreatePageEditRequestHandler {
     private readonly pageSharePermissionReader: PageSharePermissionReader,
 
     private readonly notifier: PageEditRequestNotifier,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -96,6 +106,9 @@ export class CreatePageEditRequestHandler {
     });
 
     const saved = await this.pageEditRequestRepository.save(editRequest);
+    const accessChanged = pageAccessChanged(saved.getPageId());
+    this.realtime.publish(pageRoom(saved.getPageId()), accessChanged);
+    this.realtime.publish(userRoom(saved.getUserId()), accessChanged);
 
     await this.notifier.notifyReviewers(saved);
 

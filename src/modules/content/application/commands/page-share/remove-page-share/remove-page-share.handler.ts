@@ -17,6 +17,14 @@ import type { PageShareRepository } from '../../../../domain/repositories/page-s
 
 import { RemovePageShareCommand } from './remove-page-share.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  pageRoom,
+  userRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { pageAccessChanged } from 'src/modules/content/application/realtime/page-access-realtime.events';
+
 @Injectable()
 export class RemovePageShareHandler {
   constructor(
@@ -27,6 +35,8 @@ export class RemovePageShareHandler {
     private readonly unitOfWork: UnitOfWork,
 
     private readonly authorizationService: AuthorizationService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: RemovePageShareCommand): Promise<void> {
@@ -71,6 +81,12 @@ export class RemovePageShareHandler {
         share.getUserId(),
         manager,
       );
+
+      const accessChanged = pageAccessChanged(share.getPageId());
+      this.realtime.publish(pageRoom(share.getPageId()), accessChanged);
+      this.realtime.publish(userRoom(share.getUserId()), accessChanged);
+      this.realtime.evict(share.getUserId(), pageRoom(share.getPageId()));
+      this.realtime.evict(share.getUserId(), 'presence:' + share.getPageId());
     });
   }
 }

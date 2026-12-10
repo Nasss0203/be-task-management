@@ -14,6 +14,13 @@ import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-w
 import type { TeamspaceMembershipLock } from '../../../ports/teamspace-membership-lock.port';
 import { UpdateTeamspaceJoinSettingsCommand } from './update-teamspace-join-settings.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { teamspaceChanged } from 'src/modules/teamspace/application/realtime/teamspace-realtime.events';
+
 @Injectable()
 export class UpdateTeamspaceJoinSettingsHandler {
   constructor(
@@ -28,6 +35,8 @@ export class UpdateTeamspaceJoinSettingsHandler {
     @Inject(PERSISTENCE_TYPES.UnitOfWork)
     private readonly uow: UnitOfWork,
     private readonly authorizationService: AuthorizationService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: UpdateTeamspaceJoinSettingsCommand): Promise<TeamspaceResponseDto> {
@@ -73,6 +82,10 @@ export class UpdateTeamspaceJoinSettingsHandler {
       }
 
       teamspace.update({ visibility: command.visibility });
+      this.realtime.publish(
+        workspaceRoom(teamspace.getWorkspaceId()),
+        teamspaceChanged(teamspace.getId()),
+      );
       return this.teamspaceRepo.save(teamspace, context);
     });
     return TeamspaceResponseDto.fromDomain(saved);

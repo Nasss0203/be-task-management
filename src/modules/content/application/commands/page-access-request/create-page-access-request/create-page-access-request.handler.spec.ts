@@ -9,6 +9,8 @@ import { CreatePageAccessRequestHandler } from './create-page-access-request.han
 
 const site = { subdomain: 'acme', path: '/roadmap' };
 
+const realtime = { publish: jest.fn(), evict: jest.fn() };
+
 describe('CreatePageAccessRequestHandler from a published site', () => {
   let publishedSite: { getId: () => string; getAllowUpdates: () => boolean };
   let resolvedPageId: string;
@@ -55,6 +57,7 @@ describe('CreatePageAccessRequestHandler from a published site', () => {
           Promise.resolve({ page: { getId: () => resolvedPageId } }),
         ),
       } as never,
+      realtime as never,
     );
   });
 
@@ -67,6 +70,14 @@ describe('CreatePageAccessRequestHandler from a published site', () => {
       expect.objectContaining({ permissions: [PERMISSIONS.PAGE_UPDATE] }),
     );
     expect(result).toMatchObject({ pageId: 'page', userId: 'user' });
+    expect(realtime.publish).toHaveBeenCalledWith('page:page', {
+      type: 'page.access-changed',
+      payload: { pageId: 'page' },
+    });
+    expect(realtime.publish).toHaveBeenCalledWith('user:user', {
+      type: 'page.access-changed',
+      payload: { pageId: 'page' },
+    });
   });
 
   it('rejects sites that do not allow updates', async () => {
@@ -138,6 +149,7 @@ describe('CreatePageAccessRequestHandler from a share link', () => {
       {} as never,
       {} as never,
       {} as never,
+      realtime as never,
     );
   });
 

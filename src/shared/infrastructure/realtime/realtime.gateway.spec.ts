@@ -473,6 +473,71 @@ describe('RealtimeGateway', () => {
     expect(outsiderGot).not.toHaveBeenCalled();
   });
 
+  it('removes every socket of an evicted user from the room after commit', async () => {
+    const owner = await connect(await tokenFor('user-a'));
+    const firstTab = await connect(await tokenFor('user-b'));
+    const secondTab = await connect(await tokenFor('user-b'));
+    const room = `page:${PAGE_ID}`;
+    await Promise.all([
+      join(owner, room),
+      join(firstTab, room),
+      join(secondTab, room),
+    ]);
+    const evictedGot = jest.fn();
+    firstTab.on(REALTIME_EVENT, evictedGot);
+    secondTab.on(REALTIME_EVENT, evictedGot);
+
+    authorize.mockResolvedValue(false);
+    app.get(SocketIoRealtimePublisher).evict('user-b', room);
+    expect(afterCommitCallbacks).toHaveLength(1);
+    afterCommitCallbacks[0]();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(authorize).toHaveBeenLastCalledWith({
+      userId: 'user-b',
+      permissions: ['page.read'],
+      target: { type: 'page', id: PAGE_ID },
+    });
+
+    const event = { type: 'page.blocks-changed', payload: { rowId: null } };
+    const received = nextEvent(owner);
+    gateway.emitToRoom(room, event);
+    await expect(received).resolves.toEqual({ room, ...event });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(evictedGot).not.toHaveBeenCalled();
+  });
+
+  it('keeps an evicted user in other rooms and its user room', async () => {
+    const socket = await connect(await tokenFor('user-b'));
+    await join(socket, `page:${OTHER_PAGE_ID}`);
+
+    authorize.mockResolvedValue(false);
+    await gateway.removeUserFromRoom('user-b', `page:${PAGE_ID}`);
+
+    const event = { type: 'page.blocks-changed', payload: { rowId: null } };
+    const fromPage = nextEvent(socket);
+    gateway.emitToRoom(`page:${OTHER_PAGE_ID}`, event);
+    await expect(fromPage).resolves.toEqual({
+      room: `page:${OTHER_PAGE_ID}`,
+      ...event,
+    });
+    const fromUser = nextEvent(socket);
+    gateway.emitToRoom('user:user-b', event);
+    await expect(fromUser).resolves.toEqual({ room: 'user:user-b', ...event });
+  });
+
+  it('keeps a user who can still read the room after a share is removed', async () => {
+    const socket = await connect(await tokenFor('user-b'));
+    const room = `page:${PAGE_ID}`;
+    await join(socket, room);
+
+    await gateway.removeUserFromRoom('user-b', room);
+
+    const event = { type: 'page.blocks-changed', payload: { rowId: null } };
+    const received = nextEvent(socket);
+    gateway.emitToRoom(room, event);
+    await expect(received).resolves.toEqual({ room, ...event });
+  });
+
   it('puts every socket of a user in its user room', async () => {
     const first = await connect(await tokenFor('user-a'));
     const second = await connect(await tokenFor('user-a'));

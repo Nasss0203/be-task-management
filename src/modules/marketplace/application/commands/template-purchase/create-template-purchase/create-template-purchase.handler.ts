@@ -31,6 +31,13 @@ import { CreateTemplatePurchaseCommand } from './create-template-purchase.comman
 
 const PURCHASE_EXPIRATION_MS = 60 * 60 * 1000;
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  userRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { templatePurchased } from 'src/modules/marketplace/application/realtime/marketplace-realtime.events';
+
 @Injectable()
 export class CreateTemplatePurchaseHandler {
   constructor(
@@ -54,6 +61,8 @@ export class CreateTemplatePurchaseHandler {
 
     @Inject(PERSISTENCE_TYPES.UnitOfWork)
     private readonly unitOfWork: UnitOfWork,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -149,6 +158,10 @@ export class CreateTemplatePurchaseHandler {
         });
 
         // 8. Persist Purchase
+        this.realtime.publish(
+          userRoom(command.buyerId),
+          templatePurchased(command.templateId),
+        );
         return this.purchaseRepository.create(purchase, context);
       });
     } catch (error) {

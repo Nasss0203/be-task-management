@@ -24,6 +24,13 @@ import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-w
 
 import { DeclineWorkspaceInviteCommand } from './decline-workspace-invite.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { workspaceChanged } from 'src/modules/workspace/application/realtime/workspace-realtime.events';
+
 @Injectable()
 export class DeclineWorkspaceInviteHandler {
   constructor(
@@ -35,6 +42,8 @@ export class DeclineWorkspaceInviteHandler {
 
     @Inject(PERSISTENCE_TYPES.UnitOfWork)
     private readonly uow: UnitOfWork,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -157,6 +166,11 @@ export class DeclineWorkspaceInviteHandler {
           inviteStatus: declined.getStatus(),
         },
         manager,
+      );
+
+      this.realtime.publish(
+        workspaceRoom(declined.getWorkspaceId()),
+        workspaceChanged(declined.getWorkspaceId()),
       );
 
       return declined;

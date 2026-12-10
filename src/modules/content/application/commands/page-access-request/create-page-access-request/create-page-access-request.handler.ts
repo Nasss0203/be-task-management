@@ -60,6 +60,14 @@ interface CreatePageAccessRequestInternalResult extends CreatePageAccessRequestR
   requestedAccessLevel: ResourceAccessLevel;
 }
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  pageRoom,
+  userRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { pageAccessChanged } from 'src/modules/content/application/realtime/page-access-realtime.events';
+
 @Injectable()
 export class CreatePageAccessRequestHandler {
   private readonly logger = new Logger(CreatePageAccessRequestHandler.name);
@@ -97,6 +105,8 @@ export class CreatePageAccessRequestHandler {
     private readonly publications: PagePublicationRepository,
 
     private readonly availability: PublicationAvailabilityService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -253,6 +263,10 @@ export class CreatePageAccessRequestHandler {
           request,
           manager,
         );
+
+        const accessChanged = pageAccessChanged(saved.getPageId());
+        this.realtime.publish(pageRoom(saved.getPageId()), accessChanged);
+        this.realtime.publish(userRoom(saved.getUserId()), accessChanged);
 
         return {
           id: saved.getId(),

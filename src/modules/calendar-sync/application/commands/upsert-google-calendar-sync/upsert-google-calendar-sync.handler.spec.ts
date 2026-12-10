@@ -11,6 +11,8 @@ import { GoogleCalendarRequestError } from '../../ports/google-calendar-client.p
 import { UpsertGoogleCalendarSyncCommand } from './upsert-google-calendar-sync.command';
 import { UpsertGoogleCalendarSyncHandler } from './upsert-google-calendar-sync.handler';
 
+const realtime = { publish: jest.fn(), evict: jest.fn() };
+
 describe('UpsertGoogleCalendarSyncHandler', () => {
   const connection = {
     id: 'connection-1',
@@ -35,6 +37,7 @@ describe('UpsertGoogleCalendarSyncHandler', () => {
     client as never,
     jobQueue as never,
     accessTokenService as never,
+    realtime as never,
   );
   const upsert = (datePropertyId = 'due', assignedToMeOnly?: boolean) =>
     handler.execute(
@@ -90,6 +93,10 @@ describe('UpsertGoogleCalendarSyncHandler', () => {
         lastSyncedAt: null,
         lastError: null,
       },
+    });
+    expect(realtime.publish).toHaveBeenCalledWith('user:user-1', {
+      type: 'calendar-sync.changed',
+      payload: { databaseId: 'database-1' },
     });
   });
 
@@ -153,6 +160,7 @@ describe('UpsertGoogleCalendarSyncHandler', () => {
   it('rejects a property that is not a date', async () => {
     await expect(upsert('title')).rejects.toBeInstanceOf(BadRequestException);
     expect(syncRepository.save).not.toHaveBeenCalled();
+    expect(realtime.publish).not.toHaveBeenCalled();
   });
 
   it.each([

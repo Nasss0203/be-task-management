@@ -9,6 +9,13 @@ import type { ExpireWorkspaceExportsCommand } from './expire-workspace-exports.c
 const HOUR_MS = 60 * 60 * 1000;
 const EXPIRE_BATCH = 100;
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  userRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { workspaceExportChanged } from 'src/modules/workspace-export/application/realtime/workspace-export-realtime.events';
+
 @Injectable()
 export class ExpireWorkspaceExportsHandler {
   private readonly logger = new Logger(ExpireWorkspaceExportsHandler.name);
@@ -19,6 +26,8 @@ export class ExpireWorkspaceExportsHandler {
 
     @Inject(WORKSPACE_EXPORT_TYPES.ports.WorkspaceExportFileStorage)
     private readonly files: WorkspaceExportFileStorage,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute({ now }: ExpireWorkspaceExportsCommand): Promise<{
@@ -33,6 +42,10 @@ export class ExpireWorkspaceExportsHandler {
       for (const record of batch) {
         if (record.fileKey) await this.files.delete(record.fileKey);
         await this.exports.markExpired(record.id);
+        this.realtime.publish(
+          userRoom(record.requestedBy),
+          workspaceExportChanged(record),
+        );
         expired += 1;
       }
 

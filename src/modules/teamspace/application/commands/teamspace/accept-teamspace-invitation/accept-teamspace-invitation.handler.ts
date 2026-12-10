@@ -20,6 +20,13 @@ import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-w
 import type { TeamspaceMembershipLock } from '../../../ports/teamspace-membership-lock.port';
 import { AcceptTeamspaceInvitationCommand } from './accept-teamspace-invitation.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { teamspaceChanged } from 'src/modules/teamspace/application/realtime/teamspace-realtime.events';
+
 @Injectable()
 export class AcceptTeamspaceInvitationHandler {
   constructor(
@@ -37,6 +44,8 @@ export class AcceptTeamspaceInvitationHandler {
     private readonly uow: UnitOfWork,
     @Inject(ACTIVITY_TYPES.services.CreateActivityService)
     private readonly createActivityService: CreateActivityService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: AcceptTeamspaceInvitationCommand): Promise<TeamspaceInvitationResponseDto> {
@@ -97,6 +106,10 @@ export class AcceptTeamspaceInvitationHandler {
           },
         },
         context,
+      );
+      this.realtime.publish(
+        workspaceRoom(teamspace.getWorkspaceId()),
+        teamspaceChanged(teamspace.getId()),
       );
       invitation.accept(now);
       return this.invitationRepo.save(invitation, context);

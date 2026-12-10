@@ -14,6 +14,13 @@ export type ConnectGoogleCalendarResult = {
   status: 'connected' | 'error';
 };
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  userRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { calendarSyncChanged } from 'src/modules/calendar-sync/application/realtime/calendar-sync-realtime.events';
+
 @Injectable()
 export class ConnectGoogleCalendarHandler {
   private readonly logger = new Logger(ConnectGoogleCalendarHandler.name);
@@ -28,6 +35,8 @@ export class ConnectGoogleCalendarHandler {
     private readonly stateTokenService: GoogleCalendarStateTokenService,
 
     private readonly tokenCipher: TokenCipherService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -58,6 +67,7 @@ export class ConnectGoogleCalendarHandler {
         refreshTokenEncrypted: this.tokenCipher.encrypt(refreshToken),
         lastError: null,
       });
+      this.realtime.publish(userRoom(state.userId), calendarSyncChanged(null));
 
       return { returnTo: state.returnTo, status: 'connected' };
     } catch (error) {

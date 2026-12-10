@@ -16,6 +16,13 @@ import type { TeamspaceRepository } from 'src/modules/teamspace/domain/repositor
 import { TEAMSPACE_TYPES } from 'src/modules/teamspace/teamspace.types';
 import { ArchiveTeamspaceCommand } from './archive-teamspace.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { teamspaceChanged } from 'src/modules/teamspace/application/realtime/teamspace-realtime.events';
+
 @Injectable()
 export class ArchiveTeamspaceHandler {
   constructor(
@@ -24,6 +31,8 @@ export class ArchiveTeamspaceHandler {
     private readonly authorizationService: AuthorizationService,
     @Inject(ACTIVITY_TYPES.services.CreateActivityService)
     private readonly createActivityService: CreateActivityService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: ArchiveTeamspaceCommand): Promise<void> {
@@ -47,6 +56,10 @@ export class ArchiveTeamspaceHandler {
     // Archive = soft delete: every read path already filters deleted_at.
     teamspace.markAsDeleted(command.userId);
     await this.teamspaceRepo.save(teamspace);
+    this.realtime.publish(
+      workspaceRoom(teamspace.getWorkspaceId()),
+      teamspaceChanged(teamspace.getId()),
+    );
     await this.createActivityService.create({
       workspaceId: teamspace.getWorkspaceId(),
       entityType: ActivityEntityType.TEAMSPACE,

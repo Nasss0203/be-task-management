@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type {
   RealtimeEvent,
   RealtimePublisher,
@@ -11,11 +11,26 @@ import { currentSocketId } from './socket-id.middleware';
 
 @Injectable()
 export class SocketIoRealtimePublisher implements RealtimePublisher {
+  private readonly logger = new Logger(SocketIoRealtimePublisher.name);
+
   constructor(
     private readonly gateway: RealtimeGateway,
     @Inject(PERSISTENCE_TYPES.UnitOfWork)
     private readonly unitOfWork: UnitOfWork,
   ) {}
+
+  evict(userId: string, room: string): void {
+    this.unitOfWork.afterCommit(() => {
+      this.gateway
+        .removeUserFromRoom(userId, room)
+        .catch((error: unknown) =>
+          this.logger.warn(
+            'Realtime eviction failed: ' +
+              (error instanceof Error ? error.message : String(error)),
+          ),
+        );
+    });
+  }
 
   publish(room: string, event: RealtimeEvent): void {
     const exceptSocketId = currentSocketId();

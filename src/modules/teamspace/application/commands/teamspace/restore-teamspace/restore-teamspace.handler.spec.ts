@@ -5,6 +5,8 @@ import { TeamspaceRole } from 'src/modules/teamspace/domain/enums/teamspace-role
 import { RestoreTeamspaceCommand } from './restore-teamspace.command';
 import { RestoreTeamspaceHandler } from './restore-teamspace.handler';
 
+const realtime = { publish: jest.fn(), evict: jest.fn() };
+
 describe('RestoreTeamspaceHandler', () => {
   let teamspace: Teamspace;
   let teamspaceRepo: {
@@ -57,6 +59,7 @@ describe('RestoreTeamspaceHandler', () => {
       entitlements as never,
       memberRepo as never,
       workspaceMemberRepo as never,
+      realtime as never,
     );
   });
 
@@ -98,6 +101,10 @@ describe('RestoreTeamspaceHandler', () => {
     expect(teamspace.getDeletedAt()).toBeNull();
     expect(teamspace.getDeletedBy()).toBeNull();
     expect(result.id).toBe(teamspace.getId());
+    expect(realtime.publish).toHaveBeenCalledWith('workspace:workspace', {
+      type: 'teamspace.changed',
+      payload: { teamspaceId: teamspace.getId() },
+    });
   });
 
   it('returns 404 when the user cannot manage the archived teamspace', async () => {

@@ -13,6 +13,13 @@ import type { WorkspaceMemberRepository } from 'src/modules/workspace/domain/rep
 import { WORKSPACE_TYPES } from 'src/modules/workspace/workspace.types';
 import { RevokeWorkspaceInviteCommand } from './revoke-workspace-invite.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { workspaceChanged } from 'src/modules/workspace/application/realtime/workspace-realtime.events';
+
 @Injectable()
 export class RevokeWorkspaceInviteHandler {
   constructor(
@@ -21,6 +28,8 @@ export class RevokeWorkspaceInviteHandler {
 
     @Inject(WORKSPACE_TYPES.repositories.WorkspaceMemberRepository)
     private readonly workspaceMemberRepository: WorkspaceMemberRepository,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -49,6 +58,10 @@ export class RevokeWorkspaceInviteHandler {
 
     invite.markRevoked();
     const revoked = await this.workspaceInviteRepository.save(invite);
+    this.realtime.publish(
+      workspaceRoom(command.workspaceId),
+      workspaceChanged(command.workspaceId),
+    );
 
     return WorkspaceInviteResponseDto.fromDomain(revoked);
   }

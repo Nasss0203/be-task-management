@@ -21,6 +21,13 @@ import { TEAMSPACE_INVITATION_DELIVERY_OUTBOX, type TeamspaceInvitationDeliveryO
 import type { TeamspaceMembershipLock } from '../../../ports/teamspace-membership-lock.port';
 import { InviteTeamspaceMemberCommand } from './invite-teamspace-member.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { teamspaceChanged } from 'src/modules/teamspace/application/realtime/teamspace-realtime.events';
+
 @Injectable()
 export class InviteTeamspaceMemberHandler {
   constructor(
@@ -39,6 +46,8 @@ export class InviteTeamspaceMemberHandler {
     private readonly authorizationService: AuthorizationService,
     @Inject(TEAMSPACE_INVITATION_DELIVERY_OUTBOX)
     private readonly deliveryOutbox: TeamspaceInvitationDeliveryOutbox,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: InviteTeamspaceMemberCommand): Promise<TeamspaceInvitationResponseDto> {
@@ -106,6 +115,10 @@ export class InviteTeamspaceMemberHandler {
           invitedBy: command.userId,
           expiresAt: new Date(now.getTime() + TEAMSPACE_INVITATION_LIFETIME_MS),
         }), context);
+        this.realtime.publish(
+          workspaceRoom(teamspace.getWorkspaceId()),
+          teamspaceChanged(teamspace.getId()),
+        );
         await this.deliveryOutbox.enqueue(created.getId(), context);
         return created;
       });

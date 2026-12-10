@@ -130,6 +130,7 @@ function setup(invite: WorkspaceInvite | null = null) {
     assertWithinLimit: jest.fn().mockResolvedValue(undefined),
   };
   const transaction = { committed: false };
+  const realtime = { publish: jest.fn(), evict: jest.fn() };
   const uow = {
     runInTransaction: jest.fn(
       async (work: (ctx: unknown) => Promise<unknown>) => {
@@ -151,6 +152,7 @@ function setup(invite: WorkspaceInvite | null = null) {
     activities,
     entitlements,
     transaction,
+    realtime,
     invite: new InviteWorkspaceMemberHandler(
       invites as never,
       members as never,
@@ -160,6 +162,7 @@ function setup(invite: WorkspaceInvite | null = null) {
       mail as never,
       uow as never,
       entitlements as never,
+      realtime as never,
     ),
     accept: new AcceptWorkspaceInviteHandler(
       invites as never,
@@ -169,11 +172,13 @@ function setup(invite: WorkspaceInvite | null = null) {
       uow as never,
       activities as never,
       entitlements as never,
+      realtime as never,
     ),
     decline: new DeclineWorkspaceInviteHandler(
       invites as never,
       notifications as never,
       uow as never,
+      realtime as never,
     ),
     resend: new ResendWorkspaceInviteHandler(
       invites as never,
@@ -183,14 +188,17 @@ function setup(invite: WorkspaceInvite | null = null) {
       mail as never,
       uow as never,
       entitlements as never,
+      realtime as never,
     ),
     revoke: new RevokeWorkspaceInviteHandler(
       invites as never,
       members as never,
+      realtime as never,
     ),
     link: new CreateWorkspaceInviteLinkHandler(
       invites as never,
       members as never,
+      realtime as never,
     ),
   };
 }
@@ -240,6 +248,13 @@ describe('Workspace invite handlers', () => {
       );
 
       expect(result).toHaveLength(1);
+      expect(t.realtime.publish).toHaveBeenCalledWith(
+        `workspace:${WORKSPACE}`,
+        {
+          type: 'workspace.changed',
+          payload: { workspaceId: WORKSPACE },
+        },
+      );
       expect(t.entitlements.assertWithinLimit).toHaveBeenCalledWith(
         WORKSPACE,
         BillingFeatureCode.MAX_MEMBERS,
@@ -424,6 +439,13 @@ describe('Workspace invite handlers', () => {
       const result = await t.accept.execute(command());
 
       expect(result.status).toBe(WorkspaceInviteStatus.ACCEPTED);
+      expect(t.realtime.publish).toHaveBeenCalledWith(
+        `workspace:${WORKSPACE}`,
+        {
+          type: 'workspace.changed',
+          payload: { workspaceId: WORKSPACE },
+        },
+      );
       expect(t.entitlements.assertWithinLimit).toHaveBeenCalledWith(
         WORKSPACE,
         BillingFeatureCode.MAX_MEMBERS,
@@ -588,6 +610,13 @@ describe('Workspace invite handlers', () => {
 
       expect(result.status).toBe(WorkspaceInviteStatus.DECLINED);
       expect(t.invites.save).toHaveBeenCalledWith(invite, context);
+      expect(t.realtime.publish).toHaveBeenCalledWith(
+        `workspace:${WORKSPACE}`,
+        {
+          type: 'workspace.changed',
+          payload: { workspaceId: WORKSPACE },
+        },
+      );
       expect(
         t.notifications.updateInviteNotificationStatus,
       ).toHaveBeenCalledWith(
@@ -701,6 +730,13 @@ describe('Workspace invite handlers', () => {
 
       await t.resend.execute(command());
 
+      expect(t.realtime.publish).toHaveBeenCalledWith(
+        `workspace:${WORKSPACE}`,
+        {
+          type: 'workspace.changed',
+          payload: { workspaceId: WORKSPACE },
+        },
+      );
       expect(t.entitlements.assertWithinLimit).toHaveBeenCalledWith(
         WORKSPACE,
         BillingFeatureCode.MAX_MEMBERS,
@@ -845,6 +881,13 @@ describe('Workspace invite handlers', () => {
       const result = await t.revoke.execute(command());
 
       expect(result.status).toBe(WorkspaceInviteStatus.REVOKED);
+      expect(t.realtime.publish).toHaveBeenCalledWith(
+        `workspace:${WORKSPACE}`,
+        {
+          type: 'workspace.changed',
+          payload: { workspaceId: WORKSPACE },
+        },
+      );
     });
 
     it.each([
@@ -870,6 +913,7 @@ describe('Workspace invite handlers', () => {
         t.revoke.execute(command(actor, workspaceId)),
       ).rejects.toBeInstanceOf(error);
       expect(t.invites.save).not.toHaveBeenCalled();
+      expect(t.realtime.publish).not.toHaveBeenCalled();
     });
   });
 
@@ -892,6 +936,13 @@ describe('Workspace invite handlers', () => {
       const saved = t.invites.save.mock.calls[0][0];
       const lifetime = saved.getExpiresAt().getTime() - before;
       expect(saved.getMaxUses()).toBe(5);
+      expect(t.realtime.publish).toHaveBeenCalledWith(
+        `workspace:${WORKSPACE}`,
+        {
+          type: 'workspace.changed',
+          payload: { workspaceId: WORKSPACE },
+        },
+      );
       expect(lifetime).toBeGreaterThanOrEqual(2 * 24 * 60 * 60 * 1000);
       expect(lifetime).toBeLessThan(3 * 24 * 60 * 60 * 1000);
     });

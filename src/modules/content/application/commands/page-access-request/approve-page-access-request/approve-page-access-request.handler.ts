@@ -67,6 +67,14 @@ interface ApprovePageAccessRequestInternalResult extends ApprovePageAccessReques
   reviewerId: string;
 }
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  pageRoom,
+  userRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { pageAccessChanged } from 'src/modules/content/application/realtime/page-access-realtime.events';
+
 @Injectable()
 export class ApprovePageAccessRequestHandler {
   private readonly logger = new Logger(ApprovePageAccessRequestHandler.name);
@@ -94,6 +102,8 @@ export class ApprovePageAccessRequestHandler {
     private readonly unitOfWork: UnitOfWork,
 
     private readonly authorizationService: AuthorizationService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -290,6 +300,16 @@ export class ApprovePageAccessRequestHandler {
           },
 
           manager,
+        );
+
+        const accessChanged = pageAccessChanged(savedRequest.getPageId());
+        this.realtime.publish(
+          pageRoom(savedRequest.getPageId()),
+          accessChanged,
+        );
+        this.realtime.publish(
+          userRoom(savedRequest.getUserId()),
+          accessChanged,
         );
 
         return {

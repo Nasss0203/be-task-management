@@ -38,6 +38,14 @@ import { WorkspaceSoftDeleteService } from '../../../services/workspace-soft-del
 
 import { DeleteWorkspaceMemberCommand } from './delete-workspace-member.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  userRoom,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { workspaceChanged } from 'src/modules/workspace/application/realtime/workspace-realtime.events';
+
 @Injectable()
 export class DeleteWorkspaceMemberHandler {
   private readonly logger = new Logger(DeleteWorkspaceMemberHandler.name);
@@ -68,6 +76,8 @@ export class DeleteWorkspaceMemberHandler {
 
     @Inject(NOTIFICATION_TYPES.services.CreateNotificationService)
     private readonly notifications: CreateNotificationService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: DeleteWorkspaceMemberCommand): Promise<void> {
@@ -134,6 +144,7 @@ export class DeleteWorkspaceMemberHandler {
             manager,
           );
 
+          this.announceRemoval(command);
           return [];
         }
       }
@@ -212,6 +223,7 @@ export class DeleteWorkspaceMemberHandler {
         );
       }
 
+      this.announceRemoval(command);
       return teamspaceHandovers;
     });
 
@@ -220,6 +232,14 @@ export class DeleteWorkspaceMemberHandler {
         await this.notifyNewTeamspaceOwner(command, handover);
       }
     }
+  }
+
+  private announceRemoval(command: DeleteWorkspaceMemberCommand): void {
+    const room = workspaceRoom(command.workspaceId);
+    const changed = workspaceChanged(command.workspaceId);
+    this.realtime.publish(room, changed);
+    this.realtime.publish(userRoom(command.userId), changed);
+    this.realtime.evict(command.userId, room);
   }
 
   private async notifyNewTeamspaceOwner(

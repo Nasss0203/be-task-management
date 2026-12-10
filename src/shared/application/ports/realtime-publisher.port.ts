@@ -31,4 +31,5 @@ export const pageRoom = (pageId: string) => `page:${pageId}`;
 
 export interface RealtimePublisher {
   publish(room: string, event: RealtimeEvent): void;
+  evict(userId: string, room: string): void;
 }

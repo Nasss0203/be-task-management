@@ -22,6 +22,8 @@ import { TemplateEntitlementResponseDto } from '../../../../../marketplace/appli
 import { ClaimFreeTemplateCommand } from '../../../../../marketplace/application/commands/template-entitlement/claim-free-template/claim-free-template.command';
 import { ClaimFreeTemplateHandler } from '../../../../../marketplace/application/commands/template-entitlement/claim-free-template/claim-free-template.handler';
 
+const realtime = { publish: jest.fn(), evict: jest.fn() };
+
 describe('ClaimFreeTemplateHandler Regression Tests', () => {
   let pageTemplateRepository: jest.Mocked<PageTemplateRepository>;
   let templateListingRepository: jest.Mocked<TemplateListingRepository>;
@@ -91,6 +93,7 @@ describe('ClaimFreeTemplateHandler Regression Tests', () => {
     });
 
   beforeEach(() => {
+    realtime.publish.mockClear();
     const findMock = jest.fn();
     pageTemplateRepository = {
       findById: findMock,
@@ -125,6 +128,7 @@ describe('ClaimFreeTemplateHandler Regression Tests', () => {
       templateVersionRepository,
       templateEntitlementRepository,
       unitOfWork,
+      realtime as never,
     );
   });
 
@@ -181,6 +185,10 @@ describe('ClaimFreeTemplateHandler Regression Tests', () => {
       expect(result.template_id).toBe(templateId);
       expect(result.user_id).toBe(userId);
       expect(result.source).toBe(TemplateEntitlementSource.FREE_CLAIM);
+      expect(realtime.publish).toHaveBeenCalledWith(`user:${userId}`, {
+        type: 'template.purchased',
+        payload: { templateId },
+      });
     });
   });
 
@@ -234,6 +242,7 @@ describe('ClaimFreeTemplateHandler Regression Tests', () => {
       ).rejects.toThrow(new NotFoundException('Template not found'));
 
       expect(templateEntitlementRepository.create).not.toHaveBeenCalled();
+      expect(realtime.publish).not.toHaveBeenCalled();
     });
   });
 

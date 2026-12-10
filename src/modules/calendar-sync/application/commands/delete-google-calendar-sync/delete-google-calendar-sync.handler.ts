@@ -7,6 +7,13 @@ import type { GoogleCalendarClient } from '../../ports/google-calendar-client.po
 import { GoogleCalendarAccessTokenService } from '../../services/google-calendar-access-token.service';
 import { DeleteGoogleCalendarSyncCommand } from './delete-google-calendar-sync.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  userRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { calendarSyncChanged } from 'src/modules/calendar-sync/application/realtime/calendar-sync-realtime.events';
+
 @Injectable()
 export class DeleteGoogleCalendarSyncHandler {
   private readonly logger = new Logger(DeleteGoogleCalendarSyncHandler.name);
@@ -23,6 +30,8 @@ export class DeleteGoogleCalendarSyncHandler {
 
     @Inject(CALENDAR_SYNC_TYPES.services.GoogleCalendarAccessTokenService)
     private readonly accessTokenService: GoogleCalendarAccessTokenService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: DeleteGoogleCalendarSyncCommand): Promise<void> {
@@ -41,6 +50,10 @@ export class DeleteGoogleCalendarSyncHandler {
     }
 
     await this.syncRepository.delete(sync.id);
+    this.realtime.publish(
+      userRoom(command.userId),
+      calendarSyncChanged(command.databaseId),
+    );
 
     try {
       const accessToken = await this.accessTokenService.issue(connection);

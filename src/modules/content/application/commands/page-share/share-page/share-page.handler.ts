@@ -30,6 +30,14 @@ import { PageShareDto } from '../../../dto/page-share/page-share.dto';
 
 import { SharePageCommand } from './share-page.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  pageRoom,
+  userRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { pageAccessChanged } from 'src/modules/content/application/realtime/page-access-realtime.events';
+
 @Injectable()
 export class SharePageHandler {
   constructor(
@@ -46,6 +54,8 @@ export class SharePageHandler {
     private readonly uow: UnitOfWork,
 
     private readonly authorizationService: AuthorizationService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: SharePageCommand): Promise<PageShareDto> {
@@ -237,6 +247,10 @@ export class SharePageHandler {
 
         saved = await this.pageShareRepo.save(pageShare, manager);
       }
+
+      const accessChanged = pageAccessChanged(saved.getPageId());
+      this.realtime.publish(pageRoom(saved.getPageId()), accessChanged);
+      this.realtime.publish(userRoom(saved.getUserId()), accessChanged);
 
       return {
         id: saved.getId(),

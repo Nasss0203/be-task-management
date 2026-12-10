@@ -15,6 +15,13 @@ import { MARKETPLACE_TYPES } from '../../../../marketplace.types';
 import { TemplatePurchaseSettlementService } from '../../../services/template-purchase-settlement.service';
 import { ProcessMarketplaceStripeWebhookCommand } from './process-marketplace-stripe-webhook.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  userRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { templatePurchased } from 'src/modules/marketplace/application/realtime/marketplace-realtime.events';
+
 @Injectable()
 export class ProcessMarketplaceStripeWebhookHandler {
   constructor(
@@ -29,6 +36,8 @@ export class ProcessMarketplaceStripeWebhookHandler {
 
     @Inject(PERSISTENCE_TYPES.UnitOfWork)
     private readonly unitOfWork: UnitOfWork,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -180,6 +189,16 @@ export class ProcessMarketplaceStripeWebhookHandler {
 
       if (result === 'PROCESSED') {
         webhookEvent.markProcessed(processedAt);
+        const purchase = await this.purchaseRepository.findById(
+          purchaseId,
+          context,
+        );
+        if (purchase) {
+          this.realtime.publish(
+            userRoom(purchase.getBuyerId()),
+            templatePurchased(purchase.getTemplateId()),
+          );
+        }
       } else if (result === 'RECONCILIATION_REQUIRED') {
         webhookEvent.markReconciliationRequired(processedAt);
       }

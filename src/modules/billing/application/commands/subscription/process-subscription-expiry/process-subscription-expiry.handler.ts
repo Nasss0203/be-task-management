@@ -43,6 +43,13 @@ const billingDay = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit',
 });
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { workspaceBillingChanged } from 'src/modules/billing/application/realtime/billing-realtime.events';
+
 @Injectable()
 export class ProcessSubscriptionExpiryHandler {
   private readonly logger = new Logger(ProcessSubscriptionExpiryHandler.name);
@@ -62,6 +69,8 @@ export class ProcessSubscriptionExpiryHandler {
 
     @Inject(PERSISTENCE_TYPES.UnitOfWork)
     private readonly unitOfWork: UnitOfWork,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -150,12 +159,20 @@ export class ProcessSubscriptionExpiryHandler {
     if (now.getTime() >= downgradeAt.getTime()) {
       subscription.expire(now);
       subscription.fallbackToFree(freePlanId, now);
+      this.realtime.publish(
+        workspaceRoom(subscription.getWorkspaceId()),
+        workspaceBillingChanged(subscription.getWorkspaceId()),
+      );
       await this.subscriptionRepository.save(subscription, context);
 
       return { kind: 'DOWNGRADE', notice: silent ? null : notice };
     }
 
     subscription.markPastDue(now);
+    this.realtime.publish(
+      workspaceRoom(subscription.getWorkspaceId()),
+      workspaceBillingChanged(subscription.getWorkspaceId()),
+    );
     const today = billingDay.format(now);
 
     if (subscription.getExpiryNoticeSentOn() === today) {

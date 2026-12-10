@@ -269,6 +269,22 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     target.emit(REALTIME_EVENT, { room, ...event });
   }
 
+  async removeUserFromRoom(userId: string, room: string): Promise<void> {
+    const parsed = parseJoinableRoom(room);
+    if (parsed && parsed.type !== 'public-page') {
+      const access = ROOM_ACCESS[parsed.type];
+      const stillAllowed = await this.authorizationService.authorize({
+        userId,
+        permissions: [access.permission],
+        target: { type: access.target, id: parsed.id },
+      });
+      if (stillAllowed) return;
+    }
+
+    this.server.in(userRoom(userId)).socketsLeave(room);
+    if (room.startsWith('presence:')) await this.publishViewers(room);
+  }
+
   async emitToPublicPage(
     pageId: string,
     event: RealtimeEvent,

@@ -23,6 +23,14 @@ import { type UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-w
 
 import { AddWorkspaceMemberCommand } from './add-workspace-member.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  userRoom,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { workspaceChanged } from 'src/modules/workspace/application/realtime/workspace-realtime.events';
+
 @Injectable()
 export class AddWorkspaceMemberHandler {
   constructor(
@@ -37,6 +45,8 @@ export class AddWorkspaceMemberHandler {
 
     @Inject(BILLING_TYPES.services.WorkspaceEntitlementPort)
     private readonly entitlements: WorkspaceEntitlementPort,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -109,6 +119,10 @@ export class AddWorkspaceMemberHandler {
         },
         manager,
       );
+
+      const changed = workspaceChanged(command.workspaceId);
+      this.realtime.publish(workspaceRoom(command.workspaceId), changed);
+      this.realtime.publish(userRoom(command.userId), changed);
 
       return WorkspaceMemberResponseDto.fromDomain(member);
     });

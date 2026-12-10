@@ -87,6 +87,15 @@ const isUpToDate = (
   event.transparency === 'transparent' &&
   hasSameTime(event, input);
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  userRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { calendarSyncChanged } from 'src/modules/calendar-sync/application/realtime/calendar-sync-realtime.events';
+import type { GoogleCalendarConnection } from '../../../domain/repositories/google-calendar-connection.repository';
+import type { Database } from 'src/modules/database/domain/aggregates/database/database.aggregate';
+
 @Injectable()
 export class RunGoogleCalendarSyncHandler {
   constructor(
@@ -114,6 +123,8 @@ export class RunGoogleCalendarSyncHandler {
     private readonly peopleReader: DatabasePeopleReader,
 
     private readonly configService: ConfigService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: RunGoogleCalendarSyncCommand): Promise<void> {
@@ -129,6 +140,18 @@ export class RunGoogleCalendarSyncHandler {
       return;
     }
 
+    await this.syncDatabase(sync, connection, database);
+    this.realtime.publish(
+      userRoom(connection.userId),
+      calendarSyncChanged(sync.databaseId),
+    );
+  }
+
+  private async syncDatabase(
+    sync: GoogleCalendarSync,
+    connection: GoogleCalendarConnection,
+    database: Database,
+  ): Promise<void> {
     const allowed = await this.authorizationService.authorize({
       userId: connection.userId,
       permissions: [PERMISSIONS.PAGE_BLOCK_READ],

@@ -15,6 +15,13 @@ import type { WorkspaceMemberRepository } from 'src/modules/workspace/domain/rep
 import { WORKSPACE_TYPES } from 'src/modules/workspace/workspace.types';
 import { CreateWorkspaceInviteLinkCommand } from './create-workspace-invite-link.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { workspaceChanged } from 'src/modules/workspace/application/realtime/workspace-realtime.events';
+
 @Injectable()
 export class CreateWorkspaceInviteLinkHandler {
   constructor(
@@ -23,6 +30,8 @@ export class CreateWorkspaceInviteLinkHandler {
 
     @Inject(WORKSPACE_TYPES.repositories.WorkspaceMemberRepository)
     private readonly workspaceMemberRepository: WorkspaceMemberRepository,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -45,6 +54,10 @@ export class CreateWorkspaceInviteLinkHandler {
     await this.ensureCanInviteRole(workspaceId, invitedBy, dto.role_name);
 
     const invite = await this.createLinkInvite(workspaceId, invitedBy, dto);
+    this.realtime.publish(
+      workspaceRoom(workspaceId),
+      workspaceChanged(workspaceId),
+    );
 
     const acceptUrlBase =
       process.env.FRONTEND_URL?.replace(/\/$/, '') ||

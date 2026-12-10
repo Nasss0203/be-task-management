@@ -29,6 +29,8 @@ const member = (
     updatedAt: new Date('2024-01-01'),
   });
 
+const realtime = { publish: jest.fn(), evict: jest.fn() };
+
 describe('UpdateTeamspaceMemberRoleHandler', () => {
   const context = {};
   const command = (role: TeamspaceRole) =>
@@ -73,6 +75,7 @@ describe('UpdateTeamspaceMemberRoleHandler', () => {
         getRole: () => WorkspaceRole.MEMBER,
         isGuest: () => false,
       }),
+      findById: jest.fn().mockResolvedValue({ getUserId: () => 'target-user' }),
     };
     lock = { lockForMembershipChange: jest.fn().mockResolvedValue(undefined) };
     uow = { runInTransaction: jest.fn((fn) => fn(context)) };
@@ -86,6 +89,7 @@ describe('UpdateTeamspaceMemberRoleHandler', () => {
       uow,
       authorization,
       activities as never,
+      realtime as never,
     );
   });
 
@@ -104,6 +108,14 @@ describe('UpdateTeamspaceMemberRoleHandler', () => {
       context,
     );
     expect(memberRepo.save).toHaveBeenCalledWith(target, context);
+    const changed = {
+      type: 'teamspace.changed',
+      payload: { teamspaceId: 'teamspace' },
+    };
+    expect(realtime.publish.mock.calls).toEqual([
+      ['workspace:workspace', changed],
+      ['user:target-user', changed],
+    ]);
     expect(activities.create).toHaveBeenCalledWith(
       {
         workspaceId: 'workspace',

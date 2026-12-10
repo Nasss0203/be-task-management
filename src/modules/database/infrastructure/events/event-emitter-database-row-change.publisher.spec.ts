@@ -10,7 +10,7 @@ function setup() {
   const unitOfWork = new TypeOrmUnitOfWork({
     transaction: (run: (manager: object) => Promise<unknown>) => run({}),
   } as never);
-  const realtime = { publish: jest.fn() };
+  const realtime = { publish: jest.fn(), evict: jest.fn() };
   const eventEmitter = new EventEmitter2();
   const calendar = jest.fn();
   eventEmitter.on(DATABASE_ROWS_CHANGED_EVENT, calendar);

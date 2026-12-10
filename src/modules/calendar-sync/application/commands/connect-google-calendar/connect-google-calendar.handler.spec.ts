@@ -2,6 +2,8 @@ import { GoogleCalendarRequestError } from '../../ports/google-calendar-client.p
 import { ConnectGoogleCalendarCommand } from './connect-google-calendar.command';
 import { ConnectGoogleCalendarHandler } from './connect-google-calendar.handler';
 
+const realtime = { publish: jest.fn(), evict: jest.fn() };
+
 describe('ConnectGoogleCalendarHandler', () => {
   const client = { exchangeCode: jest.fn() };
   const connectionRepository = {
@@ -15,6 +17,7 @@ describe('ConnectGoogleCalendarHandler', () => {
     connectionRepository as never,
     stateTokenService as never,
     tokenCipher as never,
+    realtime as never,
   );
 
   beforeEach(() => {
@@ -45,6 +48,10 @@ describe('ConnectGoogleCalendarHandler', () => {
       refreshTokenEncrypted: 'enc(refresh-1)',
       lastError: null,
     });
+    expect(realtime.publish).toHaveBeenCalledWith('user:user-1', {
+      type: 'calendar-sync.changed',
+      payload: { databaseId: null },
+    });
   });
 
   it('reuses the existing connection and clears its error on reconnect', async () => {
@@ -69,6 +76,7 @@ describe('ConnectGoogleCalendarHandler', () => {
       handler.execute(new ConnectGoogleCalendarCommand('code-1', 'bad', null)),
     ).resolves.toEqual({ returnTo: '/', status: 'error' });
     expect(client.exchangeCode).not.toHaveBeenCalled();
+    expect(realtime.publish).not.toHaveBeenCalled();
   });
 
   it('returns to the page with an error when the user cancelled', async () => {

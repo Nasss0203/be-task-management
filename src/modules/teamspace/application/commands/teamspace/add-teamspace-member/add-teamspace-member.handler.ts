@@ -31,6 +31,13 @@ import { TeamspacePermissionPolicy } from 'src/modules/permission/domain/policie
 import type { TeamspaceMembershipLock } from '../../../ports/teamspace-membership-lock.port';
 import { AddTeamspaceMemberCommand } from './add-teamspace-member.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { teamspaceChanged } from 'src/modules/teamspace/application/realtime/teamspace-realtime.events';
+
 @Injectable()
 export class AddTeamspaceMemberHandler {
   constructor(
@@ -52,6 +59,8 @@ export class AddTeamspaceMemberHandler {
     private readonly authorizationService: AuthorizationService,
     @Inject(ACTIVITY_TYPES.services.CreateActivityService)
     private readonly createActivityService: CreateActivityService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: AddTeamspaceMemberCommand): Promise<TeamspaceMember> {
@@ -211,6 +220,10 @@ export class AddTeamspaceMemberHandler {
           },
         },
         manager,
+      );
+      this.realtime.publish(
+        workspaceRoom(teamspace.getWorkspaceId()),
+        teamspaceChanged(command.teamspaceId),
       );
       return savedMember;
     });

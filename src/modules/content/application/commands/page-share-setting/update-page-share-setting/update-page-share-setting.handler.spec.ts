@@ -6,6 +6,8 @@ import { TeamspaceVisibility } from 'src/modules/teamspace/domain/enums/teamspac
 import { UpdatePageShareSettingCommand } from './update-page-share-setting.command';
 import { UpdatePageShareSettingHandler } from './update-page-share-setting.handler';
 
+const realtime = { publish: jest.fn(), evict: jest.fn() };
+
 describe('UpdatePageShareSettingHandler on teamspace pages', () => {
   let teamspaceId: string | null;
   let visibility: TeamspaceVisibility;
@@ -34,6 +36,7 @@ describe('UpdatePageShareSettingHandler on teamspace pages', () => {
         findMembership: jest.fn(),
       },
       { authorize: jest.fn().mockResolvedValue(true) } as never,
+      realtime as never,
     );
   });
 
@@ -99,5 +102,9 @@ describe('UpdatePageShareSettingHandler on teamspace pages', () => {
 
     expect(workspace.workspaceAccessLevel).toBe(ResourceAccessLevel.EDITOR);
     expect(link.linkAccessLevel).toBe(ResourceAccessLevel.EDITOR);
+    expect(realtime.publish).toHaveBeenCalledWith('page:page', {
+      type: 'page.access-changed',
+      payload: { pageId: 'page' },
+    });
   });
 });

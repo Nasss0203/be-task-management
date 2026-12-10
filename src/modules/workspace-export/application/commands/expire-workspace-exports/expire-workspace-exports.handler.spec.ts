@@ -26,6 +26,10 @@ function record(overrides: Partial<WorkspaceExport> = {}): WorkspaceExport {
   };
 }
 
+const realtime = { publish: jest.fn(), evict: jest.fn() };
+
+beforeEach(() => realtime.publish.mockClear());
+
 describe('ExpireWorkspaceExportsHandler', () => {
   it('deletes expired objects, marks them EXPIRED and stops stale exports', async () => {
     const now = new Date('2026-11-28T03:00:00.000Z');
@@ -39,6 +43,7 @@ describe('ExpireWorkspaceExportsHandler', () => {
     const result = await new ExpireWorkspaceExportsHandler(
       exports as never,
       files as never,
+      realtime as never,
     ).execute(new ExpireWorkspaceExportsCommand(now));
 
     expect(files.delete).toHaveBeenCalledWith(`exports/${WORKSPACE_ID}/e1.zip`);
@@ -48,6 +53,10 @@ describe('ExpireWorkspaceExportsHandler', () => {
       'Export took too long and was stopped.',
     );
     expect(result).toEqual({ expired: 1, failed: 1 });
+    expect(realtime.publish).toHaveBeenCalledWith(`user:${OWNER_ID}`, {
+      type: 'workspace-export.changed',
+      payload: { exportId: 'old', workspaceId: WORKSPACE_ID },
+    });
   });
 
   it('leaves the row SUCCEEDED when deleting the object fails, so the next run retries', async () => {
@@ -62,8 +71,10 @@ describe('ExpireWorkspaceExportsHandler', () => {
       new ExpireWorkspaceExportsHandler(
         exports as never,
         files as never,
+        realtime as never,
       ).execute(new ExpireWorkspaceExportsCommand()),
     ).rejects.toThrow('R2 down');
     expect(exports.markExpired).not.toHaveBeenCalled();
+    expect(realtime.publish).not.toHaveBeenCalled();
   });
 });

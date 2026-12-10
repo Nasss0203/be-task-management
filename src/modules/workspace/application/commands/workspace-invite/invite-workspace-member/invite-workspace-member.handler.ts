@@ -43,6 +43,13 @@ import type { WorkspaceRepository } from 'src/modules/workspace/domain/repositor
 import { WORKSPACE_TYPES } from 'src/modules/workspace/workspace.types';
 import { InviteWorkspaceMemberCommand } from './invite-workspace-member.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { workspaceChanged } from 'src/modules/workspace/application/realtime/workspace-realtime.events';
+
 @Injectable()
 export class InviteWorkspaceMemberHandler {
   private readonly logger = new Logger(InviteWorkspaceMemberHandler.name);
@@ -70,6 +77,8 @@ export class InviteWorkspaceMemberHandler {
 
     @Inject(BILLING_TYPES.services.WorkspaceEntitlementPort)
     private readonly entitlements: WorkspaceEntitlementPort,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -184,6 +193,11 @@ export class InviteWorkspaceMemberHandler {
           ),
         );
       }
+
+      this.realtime.publish(
+        workspaceRoom(workspaceId),
+        workspaceChanged(workspaceId),
+      );
 
       return created;
     });

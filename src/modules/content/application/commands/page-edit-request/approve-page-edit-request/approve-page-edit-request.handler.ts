@@ -25,6 +25,14 @@ import { type UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-w
 import { PageEditRequestDto } from '../../../dto/page-edit-request/page-edit-request.dto';
 import { PageEditRequestNotifier } from '../../../services/page-edit-request-notifier.service';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  pageRoom,
+  userRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { pageAccessChanged } from 'src/modules/content/application/realtime/page-access-realtime.events';
+
 @Injectable()
 export class ApprovePageEditRequestHandler {
   constructor(
@@ -40,6 +48,8 @@ export class ApprovePageEditRequestHandler {
     private readonly unitOfWork: UnitOfWork,
 
     private readonly notifier: PageEditRequestNotifier,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -137,6 +147,10 @@ export class ApprovePageEditRequestHandler {
         editRequest,
         manager,
       );
+
+      const accessChanged = pageAccessChanged(savedRequest.getPageId());
+      this.realtime.publish(pageRoom(savedRequest.getPageId()), accessChanged);
+      this.realtime.publish(userRoom(savedRequest.getUserId()), accessChanged);
 
       return savedRequest;
     });

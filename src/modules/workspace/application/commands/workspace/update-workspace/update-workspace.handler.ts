@@ -10,6 +10,13 @@ import type { WorkspaceRepository } from 'src/modules/workspace/domain/repositor
 import { WORKSPACE_TYPES } from 'src/modules/workspace/workspace.types';
 import { UpdateWorkspaceCommand } from './update-workspace.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { workspaceChanged } from 'src/modules/workspace/application/realtime/workspace-realtime.events';
+
 @Injectable()
 export class UpdateWorkspaceHandler {
   constructor(
@@ -17,6 +24,8 @@ export class UpdateWorkspaceHandler {
     private readonly workspaceRepository: WorkspaceRepository,
     @Inject(ACTIVITY_TYPES.services.CreateActivityService)
     private readonly createActivityService: CreateActivityService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -41,6 +50,10 @@ export class UpdateWorkspaceHandler {
     }
 
     const updated = await this.workspaceRepository.save(workspace);
+    this.realtime.publish(
+      workspaceRoom(command.workspaceId),
+      workspaceChanged(command.workspaceId),
+    );
 
     const fields = [
       previousName !== workspace.getName() ? 'name' : null,

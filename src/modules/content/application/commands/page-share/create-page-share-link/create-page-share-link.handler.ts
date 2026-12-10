@@ -30,6 +30,13 @@ export interface CreatePageShareLinkResult {
   expiresAt: Date | null;
 }
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  pageRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { pageAccessChanged } from 'src/modules/content/application/realtime/page-access-realtime.events';
+
 @Injectable()
 export class CreatePageShareLinkHandler {
   constructor(
@@ -45,6 +52,8 @@ export class CreatePageShareLinkHandler {
     private readonly authorizationService: AuthorizationService,
 
     private readonly pageShareLinkTokenService: PageShareLinkTokenService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -155,6 +164,10 @@ export class CreatePageShareLinkHandler {
       });
 
       await this.pageShareLinkRepo.save(shareLink, manager);
+      this.realtime.publish(
+        pageRoom(shareLink.getPageId()),
+        pageAccessChanged(shareLink.getPageId()),
+      );
 
       return {
         token,

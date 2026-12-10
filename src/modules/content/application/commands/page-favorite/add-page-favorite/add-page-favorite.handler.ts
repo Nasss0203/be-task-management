@@ -22,6 +22,13 @@ import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-w
 
 import { AddPageFavoriteCommand } from './add-page-favorite.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  userRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { PAGE_TREE_CHANGED } from 'src/modules/content/application/realtime/page-tree-realtime.events';
+
 @Injectable()
 export class AddPageFavoriteHandler {
   constructor(
@@ -35,6 +42,8 @@ export class AddPageFavoriteHandler {
     private readonly uow: UnitOfWork,
 
     private readonly authorizationService: AuthorizationService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: AddPageFavoriteCommand): Promise<void> {
@@ -109,6 +118,7 @@ export class AddPageFavoriteHandler {
        * Save.
        */
       await this.pageFavoriteRepo.save(favorite, manager);
+      this.realtime.publish(userRoom(command.userId), PAGE_TREE_CHANGED);
     });
   }
 }

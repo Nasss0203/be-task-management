@@ -13,6 +13,7 @@ import { AuthorizationService } from 'src/modules/permission/application/service
 import { WorkspaceModule } from 'src/modules/workspace/workspace.module';
 import { WORKSPACE_TYPES } from 'src/modules/workspace/workspace.types';
 import { TEAMSPACE_INVITATION_DELIVERY_OUTBOX } from 'src/shared/infrastructure/outbox/teamspace-invitation-delivery.port';
+import { REALTIME_PUBLISHER } from 'src/shared/application/ports/realtime-publisher.port';
 import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
 import { InviteTeamspaceMemberHandler } from './application/commands/teamspace/invite-teamspace-member/invite-teamspace-member.handler';
 import { UpdateTeamspaceMemberRoleHandler } from './application/commands/teamspace/update-teamspace-member-role/update-teamspace-member-role.handler';
@@ -78,6 +79,10 @@ const externalDependencies: Provider[] = [
   {
     provide: NOTIFICATION_TYPES.services.CreateNotificationService,
     useValue: { createNotification: jest.fn() },
+  },
+  {
+    provide: REALTIME_PUBLISHER,
+    useValue: { publish: jest.fn(), evict: jest.fn() },
   },
 ];
 

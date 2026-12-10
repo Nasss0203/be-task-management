@@ -31,6 +31,13 @@ import {
 import { GoogleCalendarAccessTokenService } from '../../services/google-calendar-access-token.service';
 import { UpsertGoogleCalendarSyncCommand } from './upsert-google-calendar-sync.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  userRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { calendarSyncChanged } from 'src/modules/calendar-sync/application/realtime/calendar-sync-realtime.events';
+
 @Injectable()
 export class UpsertGoogleCalendarSyncHandler {
   constructor(
@@ -51,6 +58,8 @@ export class UpsertGoogleCalendarSyncHandler {
 
     @Inject(CALENDAR_SYNC_TYPES.services.GoogleCalendarAccessTokenService)
     private readonly accessTokenService: GoogleCalendarAccessTokenService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -111,6 +120,10 @@ export class UpsertGoogleCalendarSyncHandler {
     };
 
     await this.syncRepository.save(sync);
+    this.realtime.publish(
+      userRoom(command.userId),
+      calendarSyncChanged(command.databaseId),
+    );
     await this.jobQueue.enqueue(sync.id);
 
     return toGoogleCalendarSyncStatus(connection, sync);

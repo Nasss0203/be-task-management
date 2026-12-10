@@ -14,6 +14,8 @@ import {
   TEAMSPACE_OWNER_TRANSFER_REQUIRED,
 } from './leave-teamspace.handler';
 
+const realtime = { publish: jest.fn(), evict: jest.fn() };
+
 describe('LeaveTeamspaceHandler', () => {
   const context = 'tx';
   let teamspace: Teamspace;
@@ -112,6 +114,7 @@ describe('LeaveTeamspaceHandler', () => {
       uow as never,
       activities as never,
       notifications as never,
+      realtime as never,
     );
   });
 
@@ -195,6 +198,15 @@ describe('LeaveTeamspaceHandler', () => {
     expect(memberRepo.deleteById).toHaveBeenCalledWith('tm-b', context);
     expect(members[2].getRoleName()).toBe(TeamspaceRole.MEMBER);
     expect(notifications.createNotification).not.toHaveBeenCalled();
+    const changed = {
+      type: 'teamspace.changed',
+      payload: { teamspaceId: teamspace.getId() },
+    };
+    expect(realtime.publish).toHaveBeenCalledWith(
+      'workspace:workspace',
+      changed,
+    );
+    expect(realtime.publish).toHaveBeenCalledWith('user:actor-user', changed);
   });
 
   it('keeps the leave when the notification fails', async () => {

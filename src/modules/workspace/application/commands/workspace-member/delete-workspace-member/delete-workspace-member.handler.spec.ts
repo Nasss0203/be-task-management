@@ -18,6 +18,7 @@ import { NotificationType } from 'src/modules/notifications/domain/entities/noti
 import { NOTIFICATION_TYPES } from 'src/modules/notifications/notifications.types';
 import type { EntityManager } from 'typeorm';
 import { DeleteWorkspaceMemberCommand } from './delete-workspace-member.command';
+import { REALTIME_PUBLISHER } from 'src/shared/application/ports/realtime-publisher.port';
 import { DeleteWorkspaceMemberHandler } from './delete-workspace-member.handler';
 import { WorkspaceSoftDeleteService } from '../../../services/workspace-soft-delete.service';
 describe('DeleteWorkspaceMemberHandler', () => {
@@ -44,6 +45,7 @@ describe('DeleteWorkspaceMemberHandler', () => {
   };
 
   const mockManager = {} as EntityManager;
+  const mockRealtime = { publish: jest.fn(), evict: jest.fn() };
   const mockUow = {
     runInTransaction: jest
       .fn()
@@ -121,6 +123,10 @@ describe('DeleteWorkspaceMemberHandler', () => {
           provide: NOTIFICATION_TYPES.services.CreateNotificationService,
           useValue: mockNotifications,
         },
+        {
+          provide: REALTIME_PUBLISHER,
+          useValue: mockRealtime,
+        },
       ],
     }).compile();
 
@@ -187,6 +193,15 @@ describe('DeleteWorkspaceMemberHandler', () => {
       },
       mockManager,
     );
+    const changed = {
+      type: 'workspace.changed',
+      payload: { workspaceId: 'ws-1' },
+    };
+    expect(mockRealtime.publish.mock.calls).toEqual([
+      ['workspace:ws-1', changed],
+      ['user:user-1', changed],
+    ]);
+    expect(mockRealtime.evict).toHaveBeenCalledWith('user-1', 'workspace:ws-1');
   });
 
   it('should soft delete the workspace and keep membership when the last owner leaves', async () => {

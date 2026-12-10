@@ -21,6 +21,7 @@ describe('workspace activity', () => {
   const update = new UpdateWorkspaceHandler(
     repository as never,
     activities as never,
+    { publish: jest.fn(), evict: jest.fn() } as never,
   );
   const softDelete = new SoftDeleteWorkspaceHandler(
     repository as never,

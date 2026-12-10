@@ -16,6 +16,13 @@ import {
 } from '../../../services/free-template-claim.service';
 import { ClaimFreeTemplateCommand } from './claim-free-template.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  userRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { templatePurchased } from 'src/modules/marketplace/application/realtime/marketplace-realtime.events';
+
 @Injectable()
 export class ClaimFreeTemplateHandler {
   constructor(
@@ -33,6 +40,9 @@ export class ClaimFreeTemplateHandler {
 
     @Inject(PERSISTENCE_TYPES.UnitOfWork)
     private readonly unitOfWork: UnitOfWork,
+
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {
     // Built from the injected dependencies so the constructor (and DI) stay as they were.
     this.claims = new FreeTemplateClaimService(
@@ -49,11 +59,18 @@ export class ClaimFreeTemplateHandler {
     command: ClaimFreeTemplateCommand,
   ): Promise<TemplateEntitlementResponseDto> {
     try {
-      return await this.unitOfWork.runInTransaction(async (context) =>
-        TemplateEntitlementResponseDto.fromDomain(
-          await this.claims.claim(command.templateId, command.userId, context),
-        ),
-      );
+      return await this.unitOfWork.runInTransaction(async (context) => {
+        const entitlement = await this.claims.claim(
+          command.templateId,
+          command.userId,
+          context,
+        );
+        this.realtime.publish(
+          userRoom(command.userId),
+          templatePurchased(command.templateId),
+        );
+        return TemplateEntitlementResponseDto.fromDomain(entitlement);
+      });
     } catch (error) {
       if (isDuplicateEntitlementError(error)) {
         // The failed transaction has rolled back; never reuse its context.

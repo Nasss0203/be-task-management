@@ -62,6 +62,8 @@ const event = (
   end: { date: end },
 });
 
+const realtime = { publish: jest.fn(), evict: jest.fn() };
+
 describe('RunGoogleCalendarSyncHandler', () => {
   let sync: GoogleCalendarSync;
   let properties: ReturnType<typeof property>[];
@@ -106,6 +108,7 @@ describe('RunGoogleCalendarSyncHandler', () => {
     authorizationService as never,
     peopleReader as never,
     configService as never,
+    realtime as never,
   );
   const run = () => handler.execute(new RunGoogleCalendarSyncCommand('sync-1'));
 
@@ -157,6 +160,10 @@ describe('RunGoogleCalendarSyncHandler', () => {
       'sync-1',
       expect.any(Date),
     );
+    expect(realtime.publish).toHaveBeenCalledWith('user:user-1', {
+      type: 'calendar-sync.changed',
+      payload: { databaseId: 'database-1' },
+    });
   });
 
   it('only pushes rows assigned to the connected user when asked to', async () => {

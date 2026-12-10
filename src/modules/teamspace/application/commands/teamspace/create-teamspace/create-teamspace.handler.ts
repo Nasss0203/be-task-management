@@ -30,6 +30,13 @@ import { TeamspaceResponseDto } from '../../../dto/teamspace/response/teamspace.
 import { CreateTeamspaceCommand } from './create-teamspace.command';
 import type { TeamspaceMembershipLock } from '../../../ports/teamspace-membership-lock.port';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { teamspaceChanged } from 'src/modules/teamspace/application/realtime/teamspace-realtime.events';
+
 @Injectable()
 export class CreateTeamspaceHandler {
   constructor(
@@ -51,6 +58,8 @@ export class CreateTeamspaceHandler {
     private readonly createActivityService: CreateActivityService,
     @Inject(BILLING_TYPES.services.WorkspaceEntitlementPort)
     private readonly entitlements: WorkspaceEntitlementPort,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -129,6 +138,11 @@ export class CreateTeamspaceHandler {
           action: ActivityAction.TEAMSPACE_CREATED,
         },
         context,
+      );
+
+      this.realtime.publish(
+        workspaceRoom(command.workspaceId),
+        teamspaceChanged(savedTeamspace.getId()),
       );
 
       return TeamspaceResponseDto.fromDomain(savedTeamspace);

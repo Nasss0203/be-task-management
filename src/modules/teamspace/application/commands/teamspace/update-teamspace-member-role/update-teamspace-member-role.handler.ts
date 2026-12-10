@@ -37,6 +37,14 @@ import type { WorkspaceMemberRepository } from 'src/modules/workspace/domain/rep
 import type { TeamspaceMembershipLock } from '../../../ports/teamspace-membership-lock.port';
 import { UpdateTeamspaceMemberRoleCommand } from './update-teamspace-member-role.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  userRoom,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { teamspaceChanged } from 'src/modules/teamspace/application/realtime/teamspace-realtime.events';
+
 @Injectable()
 export class UpdateTeamspaceMemberRoleHandler {
   constructor(
@@ -58,6 +66,8 @@ export class UpdateTeamspaceMemberRoleHandler {
     private readonly authorizationService: AuthorizationService,
     @Inject(ACTIVITY_TYPES.services.CreateActivityService)
     private readonly createActivityService: CreateActivityService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -197,6 +207,13 @@ export class UpdateTeamspaceMemberRoleHandler {
         },
         context,
       );
+      const changed = teamspaceChanged(command.teamspaceId);
+      this.realtime.publish(workspaceRoom(teamspace.getWorkspaceId()), changed);
+      const target = await this.workspaceMemberRepo.findById(
+        member.getWorkspaceMemberId(),
+        context,
+      );
+      if (target) this.realtime.publish(userRoom(target.getUserId()), changed);
       return savedMember;
     });
   }

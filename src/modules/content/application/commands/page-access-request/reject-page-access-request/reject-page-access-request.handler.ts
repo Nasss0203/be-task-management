@@ -53,6 +53,14 @@ interface RejectPageAccessRequestInternalResult extends RejectPageAccessRequestR
   reviewerId: string;
 }
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  pageRoom,
+  userRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { pageAccessChanged } from 'src/modules/content/application/realtime/page-access-realtime.events';
+
 @Injectable()
 export class RejectPageAccessRequestHandler {
   private readonly logger = new Logger(RejectPageAccessRequestHandler.name);
@@ -74,6 +82,8 @@ export class RejectPageAccessRequestHandler {
     private readonly unitOfWork: UnitOfWork,
 
     private readonly authorizationService: AuthorizationService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -174,6 +184,10 @@ export class RejectPageAccessRequestHandler {
 
           manager,
         );
+
+        const accessChanged = pageAccessChanged(saved.getPageId());
+        this.realtime.publish(pageRoom(saved.getPageId()), accessChanged);
+        this.realtime.publish(userRoom(saved.getUserId()), accessChanged);
 
         return {
           requestId: saved.getId(),

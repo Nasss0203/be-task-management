@@ -31,6 +31,13 @@ import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persist
 import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-work.interface';
 import { ResendWorkspaceInviteCommand } from './resend-workspace-invite.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { workspaceChanged } from 'src/modules/workspace/application/realtime/workspace-realtime.events';
+
 @Injectable()
 export class ResendWorkspaceInviteHandler {
   private readonly logger = new Logger(ResendWorkspaceInviteHandler.name);
@@ -55,6 +62,8 @@ export class ResendWorkspaceInviteHandler {
 
     @Inject(BILLING_TYPES.services.WorkspaceEntitlementPort)
     private readonly entitlements: WorkspaceEntitlementPort,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -149,6 +158,11 @@ export class ResendWorkspaceInviteHandler {
       }
 
       current.renew(new Date(now.getTime() + EMAIL_INVITE_LIFETIME_MS));
+
+      this.realtime.publish(
+        workspaceRoom(command.workspaceId),
+        workspaceChanged(command.workspaceId),
+      );
 
       return this.workspaceInviteRepository.save(current, context);
     });

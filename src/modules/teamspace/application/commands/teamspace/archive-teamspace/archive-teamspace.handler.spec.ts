@@ -8,6 +8,8 @@ import { Teamspace } from 'src/modules/teamspace/domain/aggregates/teamspace/tea
 import { ArchiveTeamspaceCommand } from './archive-teamspace.command';
 import { ArchiveTeamspaceHandler } from './archive-teamspace.handler';
 
+const realtime = { publish: jest.fn(), evict: jest.fn() };
+
 describe('ArchiveTeamspaceHandler', () => {
   let teamspace: Teamspace;
   let teamspaceRepo: any;
@@ -32,12 +34,17 @@ describe('ArchiveTeamspaceHandler', () => {
       teamspaceRepo,
       authorization,
       activities as never,
+      realtime as never,
     );
   });
 
   it('soft deletes the teamspace and records who archived it', async () => {
     await handler.execute(new ArchiveTeamspaceCommand('teamspace', 'owner'));
 
+    expect(realtime.publish).toHaveBeenCalledWith('workspace:workspace', {
+      type: 'teamspace.changed',
+      payload: { teamspaceId: teamspace.getId() },
+    });
     expect(authorization.authorize).toHaveBeenCalledWith({
       userId: 'owner',
       permissions: [PERMISSIONS.TEAMSPACE_DELETE],

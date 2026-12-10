@@ -7,6 +7,8 @@ import { ResumeSubscriptionHandler } from '../resume-subscription/resume-subscri
 import { CancelSubscriptionCommand } from './cancel-subscription.command';
 import { CancelSubscriptionHandler } from './cancel-subscription.handler';
 
+const realtime = { publish: jest.fn(), evict: jest.fn() };
+
 describe('Cancel and resume subscription', () => {
   let subscription: WorkspaceSubscription;
 
@@ -23,10 +25,12 @@ describe('Cancel and resume subscription', () => {
   const cancel = new CancelSubscriptionHandler(
     subscriptionRepository as never,
     unitOfWork as never,
+    realtime as never,
   );
   const resume = new ResumeSubscriptionHandler(
     subscriptionRepository as never,
     unitOfWork as never,
+    realtime as never,
   );
 
   function activate(periodEnd: Date) {
@@ -59,12 +63,17 @@ describe('Cancel and resume subscription', () => {
       'subscription-1',
       'tx',
     );
+    expect(realtime.publish).toHaveBeenCalledWith('workspace:workspace-1', {
+      type: 'workspace.billing-changed',
+      payload: { workspaceId: 'workspace-1' },
+    });
   });
 
   it('rejects cancelling a FREE workspace', async () => {
     await expect(
       cancel.execute(new CancelSubscriptionCommand('workspace-1')),
     ).rejects.toBeInstanceOf(BadRequestException);
+    expect(realtime.publish).not.toHaveBeenCalled();
   });
 
   it('rejects cancelling a past due plan', async () => {
@@ -86,6 +95,10 @@ describe('Cancel and resume subscription', () => {
 
     expect(subscription.getCancelAtPeriodEnd()).toBe(false);
     expect(subscription.getBillingContactUserId()).toBe('owner-2');
+    expect(realtime.publish).toHaveBeenCalledWith('workspace:workspace-1', {
+      type: 'workspace.billing-changed',
+      payload: { workspaceId: 'workspace-1' },
+    });
   });
 
   it('rejects resuming a plan that is not scheduled for cancellation', async () => {

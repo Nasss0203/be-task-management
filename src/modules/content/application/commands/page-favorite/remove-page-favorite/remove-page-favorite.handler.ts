@@ -10,6 +10,13 @@ import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-w
 
 import { RemovePageFavoriteCommand } from './remove-page-favorite.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  userRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { PAGE_TREE_CHANGED } from 'src/modules/content/application/realtime/page-tree-realtime.events';
+
 @Injectable()
 export class RemovePageFavoriteHandler {
   constructor(
@@ -18,6 +25,8 @@ export class RemovePageFavoriteHandler {
 
     @Inject(PERSISTENCE_TYPES.UnitOfWork)
     private readonly uow: UnitOfWork,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: RemovePageFavoriteCommand): Promise<void> {
@@ -27,6 +36,7 @@ export class RemovePageFavoriteHandler {
         command.pageId,
         manager,
       );
+      this.realtime.publish(userRoom(command.userId), PAGE_TREE_CHANGED);
     });
   }
 }

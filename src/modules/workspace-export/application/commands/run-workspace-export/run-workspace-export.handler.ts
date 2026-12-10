@@ -56,6 +56,13 @@ import type { RunWorkspaceExportCommand } from './run-workspace-export.command';
 const GENERIC_FAILURE = 'Export failed. Please try again later.';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  userRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { workspaceExportChanged } from 'src/modules/workspace-export/application/realtime/workspace-export-realtime.events';
+
 @Injectable()
 export class RunWorkspaceExportHandler {
   private readonly logger = new Logger(RunWorkspaceExportHandler.name);
@@ -80,6 +87,8 @@ export class RunWorkspaceExportHandler {
 
     @Inject(NOTIFICATION_TYPES.services.CreateNotificationService)
     private readonly notifications: CreateNotificationService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute({
@@ -97,11 +106,13 @@ export class RunWorkspaceExportHandler {
     }
 
     await this.exports.markRunning(exportId);
+    this.announce(record);
     const tempFile = join(tmpdir(), `workspace-export-${exportId}.zip`);
 
     try {
       const result = await this.build(record, tempFile);
       await this.exports.markSucceeded(exportId, result);
+      this.announce(record);
       await this.notify(record, true);
     } catch (error) {
       const isLimit = error instanceof WorkspaceExportLimitError;
@@ -115,12 +126,20 @@ export class RunWorkspaceExportHandler {
         exportId,
         isLimit ? (error as Error).message : GENERIC_FAILURE,
       );
+      this.announce(record);
       await this.notify(record, false);
 
       if (!isLimit) throw error;
     } finally {
       await rm(tempFile, { force: true });
     }
+  }
+
+  private announce(record: WorkspaceExport): void {
+    this.realtime.publish(
+      userRoom(record.requestedBy),
+      workspaceExportChanged(record),
+    );
   }
 
   private async build(

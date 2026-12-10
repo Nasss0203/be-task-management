@@ -26,6 +26,14 @@ import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-w
 import type { TeamspaceMembershipLock } from '../../../ports/teamspace-membership-lock.port';
 import { RemoveTeamspaceMemberCommand } from './remove-teamspace-member.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  userRoom,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { teamspaceChanged } from 'src/modules/teamspace/application/realtime/teamspace-realtime.events';
+
 @Injectable()
 export class RemoveTeamspaceMemberHandler {
   constructor(
@@ -47,6 +55,8 @@ export class RemoveTeamspaceMemberHandler {
     private readonly authorizationService: AuthorizationService,
     @Inject(ACTIVITY_TYPES.services.CreateActivityService)
     private readonly createActivityService: CreateActivityService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: RemoveTeamspaceMemberCommand): Promise<void> {
@@ -155,6 +165,13 @@ export class RemoveTeamspaceMemberHandler {
         },
         context,
       );
+      const changed = teamspaceChanged(command.teamspaceId);
+      this.realtime.publish(workspaceRoom(teamspace.getWorkspaceId()), changed);
+      const target = await this.workspaceMemberRepo.findById(
+        member.getWorkspaceMemberId(),
+        context,
+      );
+      if (target) this.realtime.publish(userRoom(target.getUserId()), changed);
     });
   }
 }

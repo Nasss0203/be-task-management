@@ -25,6 +25,13 @@ import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-w
 import type { TeamspaceMembershipLock } from '../../../ports/teamspace-membership-lock.port';
 import { UpdateTeamspaceCommand } from './update-teamspace.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { teamspaceChanged } from 'src/modules/teamspace/application/realtime/teamspace-realtime.events';
+
 @Injectable()
 export class UpdateTeamspaceHandler {
   constructor(
@@ -41,6 +48,8 @@ export class UpdateTeamspaceHandler {
     private readonly authorizationService: AuthorizationService,
     @Inject(ACTIVITY_TYPES.services.CreateActivityService)
     private readonly createActivityService: CreateActivityService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -161,6 +170,10 @@ export class UpdateTeamspaceHandler {
           context,
         );
       }
+      this.realtime.publish(
+        workspaceRoom(teamspace.getWorkspaceId()),
+        teamspaceChanged(teamspace.getId()),
+      );
       return savedTeamspace;
     });
     return TeamspaceResponseDto.fromDomain(saved);

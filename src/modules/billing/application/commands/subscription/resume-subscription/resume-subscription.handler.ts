@@ -7,6 +7,13 @@ import { SubscriptionStatus } from '../../../../domain/constants/subscription-st
 import type { WorkspaceSubscriptionRepository } from '../../../../domain/repositories/workspace-subscription.repository';
 import { ResumeSubscriptionCommand } from './resume-subscription.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { workspaceBillingChanged } from 'src/modules/billing/application/realtime/billing-realtime.events';
+
 @Injectable()
 export class ResumeSubscriptionHandler {
   constructor(
@@ -15,6 +22,8 @@ export class ResumeSubscriptionHandler {
 
     @Inject(PERSISTENCE_TYPES.UnitOfWork)
     private readonly unitOfWork: UnitOfWork,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: ResumeSubscriptionCommand): Promise<void> {
@@ -45,6 +54,10 @@ export class ResumeSubscriptionHandler {
 
       subscription.resume(command.userId, now);
       await this.subscriptionRepository.save(subscription, context);
+      this.realtime.publish(
+        workspaceRoom(command.workspaceId),
+        workspaceBillingChanged(command.workspaceId),
+      );
     });
   }
 }

@@ -134,6 +134,7 @@ function setup(overrides: { record?: WorkspaceExport | null } = {}) {
     pages as never,
     authorization as unknown as AuthorizationService,
     notifications as never,
+    realtime as never,
   );
 
   return {
@@ -147,6 +148,10 @@ function setup(overrides: { record?: WorkspaceExport | null } = {}) {
     notifications,
   };
 }
+
+const realtime = { publish: jest.fn(), evict: jest.fn() };
+
+beforeEach(() => realtime.publish.mockClear());
 
 describe('RunWorkspaceExportHandler', () => {
   it('exports only readable pages, CSV, readable files and README, then notifies once', async () => {
@@ -185,6 +190,11 @@ describe('RunWorkspaceExportHandler', () => {
       },
     );
     expect(existsSync(TEMP_FILE)).toBe(false);
+    expect(realtime.publish).toHaveBeenCalledTimes(2);
+    expect(realtime.publish).toHaveBeenLastCalledWith(`user:${USER_ID}`, {
+      type: 'workspace-export.changed',
+      payload: { exportId: EXPORT_ID, workspaceId: WORKSPACE_ID },
+    });
   });
 
   it('uses the same notification id on every run of the same export', async () => {
@@ -258,6 +268,7 @@ describe('RunWorkspaceExportHandler', () => {
     expect(notifications.createNotificationOnce).not.toHaveBeenCalled();
     expect(writer.abort).not.toHaveBeenCalled();
     expect(existsSync(TEMP_FILE)).toBe(false);
+    expect(realtime.publish).toHaveBeenCalledTimes(1);
   });
 
   it('marks FAILED with a short message on the last attempt and removes the temp file', async () => {
@@ -277,6 +288,7 @@ describe('RunWorkspaceExportHandler', () => {
     );
     expect(notifications.createNotificationOnce).toHaveBeenCalledTimes(1);
     expect(existsSync(TEMP_FILE)).toBe(false);
+    expect(realtime.publish).toHaveBeenCalledTimes(2);
   });
 
   it('exports an empty workspace with only the README', async () => {

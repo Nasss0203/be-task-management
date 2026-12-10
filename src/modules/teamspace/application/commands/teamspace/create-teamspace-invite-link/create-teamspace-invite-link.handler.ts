@@ -18,6 +18,13 @@ import { CreateTeamspaceInviteLinkCommand } from './create-teamspace-invite-link
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { teamspaceChanged } from 'src/modules/teamspace/application/realtime/teamspace-realtime.events';
+
 @Injectable()
 export class CreateTeamspaceInviteLinkHandler {
   constructor(
@@ -34,6 +41,8 @@ export class CreateTeamspaceInviteLinkHandler {
     @Inject(PERSISTENCE_TYPES.UnitOfWork)
     private readonly uow: UnitOfWork,
     private readonly authorizationService: AuthorizationService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: CreateTeamspaceInviteLinkCommand): Promise<CreatedTeamspaceInviteLinkResponseDto> {
@@ -91,6 +100,10 @@ export class CreateTeamspaceInviteLinkHandler {
       if (expiresAt <= new Date()) {
         throw new BadRequestException('Invite link expiration has passed');
       }
+      this.realtime.publish(
+        workspaceRoom(teamspace.getWorkspaceId()),
+        teamspaceChanged(teamspace.getId()),
+      );
       return this.linkRepo.save(TeamspaceInviteLink.create({
         teamspaceId: teamspace.getId(),
         tokenHash: hashTeamspaceInviteToken(token),

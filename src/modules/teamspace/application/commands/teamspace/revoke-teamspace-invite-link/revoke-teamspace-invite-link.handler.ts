@@ -13,6 +13,13 @@ import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-w
 import type { TeamspaceMembershipLock } from '../../../ports/teamspace-membership-lock.port';
 import { RevokeTeamspaceInviteLinkCommand } from './revoke-teamspace-invite-link.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { teamspaceChanged } from 'src/modules/teamspace/application/realtime/teamspace-realtime.events';
+
 @Injectable()
 export class RevokeTeamspaceInviteLinkHandler {
   constructor(
@@ -29,6 +36,8 @@ export class RevokeTeamspaceInviteLinkHandler {
     @Inject(PERSISTENCE_TYPES.UnitOfWork)
     private readonly uow: UnitOfWork,
     private readonly authorizationService: AuthorizationService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: RevokeTeamspaceInviteLinkCommand): Promise<void> {
@@ -74,6 +83,10 @@ export class RevokeTeamspaceInviteLinkHandler {
       }
       link.revoke();
       await this.linkRepo.save(link, context);
+      this.realtime.publish(
+        workspaceRoom(teamspace.getWorkspaceId()),
+        teamspaceChanged(teamspace.getId()),
+      );
     });
   }
 }

@@ -211,7 +211,16 @@ function setup() {
       });
       return people[index];
     },
-    create: new CreateTeamspaceHandler(t, m, w, u, k, c, entitlements as never),
+    create: new CreateTeamspaceHandler(
+      t,
+      m,
+      w,
+      u,
+      k,
+      c,
+      entitlements as never,
+      realtime as never,
+    ),
     invite: new InviteTeamspaceMemberHandler(
       t,
       m,
@@ -221,6 +230,7 @@ function setup() {
       u,
       a,
       outbox as never,
+      realtime as never,
     ),
     resend: new ResendTeamspaceInvitationHandler(
       t,
@@ -231,17 +241,87 @@ function setup() {
       u,
       a,
       outbox as never,
+      realtime as never,
     ),
-    accept: new AcceptTeamspaceInvitationHandler(t, m, i, w, k, u, c),
-    decline: new DeclineTeamspaceInvitationHandler(t, i, w, k, u),
-    revoke: new RevokeTeamspaceInvitationHandler(t, m, i, w, k, u, a),
-    join: new JoinTeamspaceHandler(t, m, w, k, u, c),
-    joinByLink: new JoinTeamspaceByLinkHandler(l, t, m, w, k, u, c),
-    createLink: new CreateTeamspaceInviteLinkHandler(t, m, l, w, k, u, a),
-    revokeLink: new RevokeTeamspaceInviteLinkHandler(t, m, l, w, k, u, a),
-    remove: new RemoveTeamspaceMemberHandler(t, m, w, k, u, a, c),
-    update: new UpdateTeamspaceHandler(t, m, w, k, u, a, c),
-    settings: new UpdateTeamspaceJoinSettingsHandler(t, m, w, k, u, a),
+    accept: new AcceptTeamspaceInvitationHandler(
+      t,
+      m,
+      i,
+      w,
+      k,
+      u,
+      c,
+      realtime as never,
+    ),
+    decline: new DeclineTeamspaceInvitationHandler(
+      t,
+      i,
+      w,
+      k,
+      u,
+      realtime as never,
+    ),
+    revoke: new RevokeTeamspaceInvitationHandler(
+      t,
+      m,
+      i,
+      w,
+      k,
+      u,
+      a,
+      realtime as never,
+    ),
+    join: new JoinTeamspaceHandler(t, m, w, k, u, c, realtime as never),
+    joinByLink: new JoinTeamspaceByLinkHandler(
+      l,
+      t,
+      m,
+      w,
+      k,
+      u,
+      c,
+      realtime as never,
+    ),
+    createLink: new CreateTeamspaceInviteLinkHandler(
+      t,
+      m,
+      l,
+      w,
+      k,
+      u,
+      a,
+      realtime as never,
+    ),
+    revokeLink: new RevokeTeamspaceInviteLinkHandler(
+      t,
+      m,
+      l,
+      w,
+      k,
+      u,
+      a,
+      realtime as never,
+    ),
+    remove: new RemoveTeamspaceMemberHandler(
+      t,
+      m,
+      w,
+      k,
+      u,
+      a,
+      c,
+      realtime as never,
+    ),
+    update: new UpdateTeamspaceHandler(t, m, w, k, u, a, c, realtime as never),
+    settings: new UpdateTeamspaceJoinSettingsHandler(
+      t,
+      m,
+      w,
+      k,
+      u,
+      a,
+      realtime as never,
+    ),
   };
 }
 
@@ -278,7 +358,20 @@ const createLink = (
     ...overrides,
   });
 
+const realtime = { publish: jest.fn(), evict: jest.fn() };
+
+const expectTeamspaceChanged = (t: Setup) =>
+  expect(realtime.publish).toHaveBeenCalledWith(
+    `workspace:${t.teamspace.getWorkspaceId()}`,
+    {
+      type: 'teamspace.changed',
+      payload: { teamspaceId: t.teamspace.getId() },
+    },
+  );
+
 describe('Teamspace access handlers', () => {
+  beforeEach(() => realtime.publish.mockClear());
+
   describe('owner-only changes', () => {
     const actions: [
       string,
@@ -443,6 +536,7 @@ describe('Teamspace access handlers', () => {
       );
       expect(savedContext).toBe(context);
       expect(t.outbox.enqueue).toHaveBeenCalledWith(saved.getId(), context);
+      expectTeamspaceChanged(t);
     });
 
     it('rejects a guest, someone outside the workspace and an existing member', async () => {
@@ -518,6 +612,7 @@ describe('Teamspace access handlers', () => {
       expect(t.invitations.save).toHaveBeenCalledTimes(1);
       expect(result.id).toBe('invitation-1');
       expect(t.outbox.enqueue).toHaveBeenCalledWith('invitation-1', context);
+      expectTeamspaceChanged(t);
     });
 
     it('closes an expired invitation and sends a usable new one', async () => {
@@ -637,6 +732,7 @@ describe('Teamspace access handlers', () => {
         }),
         context,
       );
+      expectTeamspaceChanged(t);
     });
 
     it('declines without adding a member', async () => {
@@ -647,6 +743,7 @@ describe('Teamspace access handlers', () => {
 
       expect(invitation.getStatus()).toBe(TeamspaceInvitationStatus.DECLINED);
       expect(t.members.save).not.toHaveBeenCalled();
+      expectTeamspaceChanged(t);
     });
 
     describe.each([
@@ -725,6 +822,7 @@ describe('Teamspace access handlers', () => {
 
       expect(invitation.getStatus()).toBe(TeamspaceInvitationStatus.REVOKED);
       expect(t.invitations.save).toHaveBeenCalledTimes(1);
+      expectTeamspaceChanged(t);
     });
 
     it('rejects a missing, accepted or expired invitation', async () => {
@@ -761,6 +859,7 @@ describe('Teamspace access handlers', () => {
         }),
         context,
       );
+      expectTeamspaceChanged(t);
     });
 
     it('rejects a teamspace made private before the lock', async () => {
@@ -826,6 +925,7 @@ describe('Teamspace access handlers', () => {
       const lifetime = saved.getExpiresAt().getTime() - before;
       expect(lifetime).toBeGreaterThanOrEqual(7 * DAY_MS);
       expect(lifetime).toBeLessThan(8 * DAY_MS);
+      expectTeamspaceChanged(t);
     });
 
     it.each([
@@ -857,6 +957,7 @@ describe('Teamspace access handlers', () => {
 
       await expect(join(t, token)).rejects.toBeInstanceOf(ConflictException);
       expect(t.members.save).toHaveBeenCalledTimes(1);
+      expectTeamspaceChanged(t);
     });
 
     it('rejects an expired link and one revoked before the lock', async () => {
@@ -930,6 +1031,7 @@ describe('Teamspace access handlers', () => {
       await run();
       expect(link.getStatus()).toBe('REVOKED');
       expect(t.links.save).toHaveBeenCalledWith(link, context);
+      expectTeamspaceChanged(t);
     });
   });
 
@@ -960,6 +1062,7 @@ describe('Teamspace access handlers', () => {
         }),
         context,
       );
+      expectTeamspaceChanged(t);
     });
 
     it('keeps the last owner but allows removing one of two', async () => {
@@ -1026,6 +1129,7 @@ describe('Teamspace access handlers', () => {
         }),
         context,
       );
+      expectTeamspaceChanged(t);
     });
 
     it('records nothing when the values stay the same', async () => {
@@ -1065,6 +1169,7 @@ describe('Teamspace access handlers', () => {
       await run(TeamspaceVisibility.PRIVATE);
       expect(t.teamspace.getVisibility()).toBe(TeamspaceVisibility.PRIVATE);
       expect(t.teamspaces.save).toHaveBeenCalledWith(t.teamspace, context);
+      expectTeamspaceChanged(t);
     });
   });
 
@@ -1092,6 +1197,10 @@ describe('Teamspace access handlers', () => {
       expect(member.getTeamspaceId()).toBe(result.id);
       expect(member.getWorkspaceMemberId()).toBe(t.target.getId());
       expect(member.getRoleName()).toBe(TeamspaceRole.OWNER);
+      expect(realtime.publish).toHaveBeenCalledWith(
+        expect.stringMatching(/^workspace:/),
+        expect.objectContaining({ type: 'teamspace.changed' }),
+      );
     });
 
     it('uses another slug when the first is taken', async () => {

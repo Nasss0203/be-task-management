@@ -126,6 +126,9 @@ function setup(stored: TemplatePurchase | null = null) {
     findByIdForUpdate: jest.fn((id: string) =>
       Promise.resolve(state.stored?.getId() === id ? state.stored : null),
     ),
+    findById: jest.fn((id: string) =>
+      Promise.resolve(state.stored?.getId() === id ? state.stored : null),
+    ),
     findByOrderCodeForUpdate: jest.fn((code: string) =>
       Promise.resolve(
         state.stored?.getOrderCode() === code ? state.stored : null,
@@ -196,6 +199,7 @@ function setup(stored: TemplatePurchase | null = null) {
       purchases as never,
       rates as never,
       uow as never,
+      realtime as never,
     ).execute(new CreateTemplatePurchaseCommand(templateId, buyerId, key));
   const checkout = (
     purchaseId: string,
@@ -221,6 +225,7 @@ function setup(stored: TemplatePurchase | null = null) {
       purchases as never,
       events as never,
       uow as never,
+      realtime as never,
     ).execute(new ProcessMarketplaceStripeWebhookCommand(event as never));
 
   return {
@@ -249,6 +254,8 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+const realtime = { publish: jest.fn(), evict: jest.fn() };
+
 describe('CreateTemplatePurchaseHandler', () => {
   it('stores the current price, version and commission for one hour', async () => {
     const s = setup();
@@ -275,6 +282,10 @@ describe('CreateTemplatePurchaseHandler', () => {
       TEMPLATE,
       context,
     );
+    expect(realtime.publish).toHaveBeenCalledWith(`user:${BUYER}`, {
+      type: 'template.purchased',
+      payload: { templateId: TEMPLATE },
+    });
   });
 
   it('uses the latest published version when the listing has none', async () => {
@@ -588,9 +599,16 @@ describe('ProcessMarketplaceStripeWebhookHandler', () => {
   it('grants the template once when Stripe repeats the event', async () => {
     const { purchase, s } = setupWebhook();
     const completed = event(purchase);
+    realtime.publish.mockClear();
 
     await s.webhook(completed);
     await s.webhook(completed);
+
+    expect(realtime.publish).toHaveBeenCalledTimes(1);
+    expect(realtime.publish).toHaveBeenCalledWith(`user:${BUYER}`, {
+      type: 'template.purchased',
+      payload: { templateId: TEMPLATE },
+    });
 
     expect(purchase.getStatus()).toBe(PAID);
     expect(purchase.getPaidAt()).toEqual(new Date(completed.created * 1000));

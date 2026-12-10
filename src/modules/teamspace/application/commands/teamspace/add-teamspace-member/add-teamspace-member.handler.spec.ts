@@ -8,6 +8,8 @@ import { WorkspaceRole } from 'src/modules/workspace/domain/enums/workspace-role
 import { AddTeamspaceMemberCommand } from './add-teamspace-member.command';
 import { AddTeamspaceMemberHandler } from './add-teamspace-member.handler';
 
+const realtime = { publish: jest.fn(), evict: jest.fn() };
+
 describe('AddTeamspaceMemberHandler transactional authorization', () => {
   const context = {};
   let teamspaceRepo: any;
@@ -63,6 +65,7 @@ describe('AddTeamspaceMemberHandler transactional authorization', () => {
       uow,
       authorization,
       activities as never,
+      realtime as never,
     );
   });
 
@@ -96,6 +99,10 @@ describe('AddTeamspaceMemberHandler transactional authorization', () => {
         },
         context,
       );
+      expect(realtime.publish).toHaveBeenCalledWith('workspace:workspace', {
+        type: 'teamspace.changed',
+        payload: { teamspaceId: 'teamspace' },
+      });
     },
   );
 

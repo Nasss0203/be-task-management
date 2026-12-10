@@ -190,6 +190,15 @@ afterAll(() => {
   else process.env.SHARE_LINK_SECRET = originalSecret;
 });
 
+const realtime = { publish: jest.fn(), evict: jest.fn() };
+const expectAccessChanged = () =>
+  expect(realtime.publish).toHaveBeenCalledWith(`page:${PAGE}`, {
+    type: 'page.access-changed',
+    payload: { pageId: PAGE },
+  });
+
+beforeEach(() => realtime.publish.mockClear());
+
 describe('SharePageHandler', () => {
   function run(
     s: Setup,
@@ -202,6 +211,7 @@ describe('SharePageHandler', () => {
       s.members as never,
       s.uow as never,
       s.authorization as never,
+      realtime as never,
     ).execute(new SharePageCommand(OWNER, PAGE, target, accessLevel));
   }
 
@@ -221,6 +231,7 @@ describe('SharePageHandler', () => {
       accessLevel: EDITOR,
       createdBy: OWNER,
     });
+    expectAccessChanged();
   });
 
   it('does not change an existing workspace membership', async () => {
@@ -299,6 +310,7 @@ describe('UpdatePageShareHandler', () => {
       s.shares as never,
       s.uow as never,
       s.authorization as never,
+      realtime as never,
     ).execute(new UpdatePageShareCommand(OWNER, shareId, EDITOR));
   }
 
@@ -317,6 +329,7 @@ describe('UpdatePageShareHandler', () => {
       target: { type: 'page', id: PAGE },
     });
     expect(s.shares.save).toHaveBeenCalledWith(share, context);
+    expectAccessChanged();
   });
 
   it('keeps the level when the share is missing or permission is denied', async () => {
@@ -342,6 +355,7 @@ describe('CreatePageShareLinkHandler', () => {
       s.uow as never,
       s.authorization as never,
       s.tokens,
+      realtime as never,
     ).execute(new CreatePageShareLinkCommand(OWNER, PAGE, expiresAt));
   }
 
@@ -360,6 +374,7 @@ describe('CreatePageShareLinkHandler', () => {
 
     await expect(run(s)).resolves.toEqual(first);
     expect(s.links.save).toHaveBeenCalledTimes(1);
+    expectAccessChanged();
   });
 
   it('creates a new link when the active one was signed with another secret', async () => {
@@ -399,6 +414,7 @@ describe('answering a share link invitation', () => {
         s.uow as never,
         s.generalAccess as never,
         s.tokens,
+        realtime as never,
       ).execute(new AcceptPageShareLinkCommand(GUEST, token)),
     reject: (s: Setup, token: string) =>
       new RejectPageShareLinkHandler(
@@ -407,6 +423,7 @@ describe('answering a share link invitation', () => {
         s.generalAccess as never,
         s.uow as never,
         s.tokens,
+        realtime as never,
       ).execute(new RejectPageShareLinkCommand(GUEST, token)),
   };
   const both = ['accept', 'reject'] as const;
@@ -429,6 +446,7 @@ describe('answering a share link invitation', () => {
       ConflictException,
     );
     expect(s.shares.save).toHaveBeenCalledTimes(1);
+    expectAccessChanged();
   });
 
   it('rejects once without adding the user to the workspace', async () => {
@@ -447,6 +465,7 @@ describe('answering a share link invitation', () => {
     await expect(answers.reject(s, token)).rejects.toBeInstanceOf(
       ConflictException,
     );
+    expectAccessChanged();
   });
 
   it('accepts as an existing workspace member without adding a guest', async () => {
@@ -630,6 +649,7 @@ describe('reviewing an access request', () => {
         notificationRepository as never,
         s.uow as never,
         s.authorization as never,
+        realtime as never,
       ).execute(new ApprovePageAccessRequestCommand(OWNER, id, EDITOR));
     const reject = (id = request.getId()) =>
       new RejectPageAccessRequestHandler(
@@ -639,6 +659,7 @@ describe('reviewing an access request', () => {
         notificationRepository as never,
         s.uow as never,
         s.authorization as never,
+        realtime as never,
       ).execute(new RejectPageAccessRequestCommand(OWNER, id));
     return {
       ...s,
@@ -691,6 +712,7 @@ describe('reviewing an access request', () => {
       status: PageAccessRequestStatus.APPROVED,
       accessLevel: EDITOR,
     });
+    expectAccessChanged();
   });
 
   it.each([
@@ -734,6 +756,7 @@ describe('reviewing an access request', () => {
       context,
     );
     expect(s.order).toEqual(['commit', 'notify requester']);
+    expectAccessChanged();
   });
 
   describe.each(['approve', 'reject'] as const)('%s', (action) => {
@@ -828,6 +851,7 @@ describe('edit requests', () => {
         s.authorization as never,
         s.uow as never,
         notifier as never,
+        realtime as never,
       ).execute(new ApprovePageEditRequestCommand(OWNER, id));
     const reject = (id = request.getId()) =>
       new RejectPageEditRequestHandler(
@@ -835,12 +859,14 @@ describe('edit requests', () => {
         s.authorization as never,
         s.uow as never,
         notifier as never,
+        realtime as never,
       ).execute(new RejectPageEditRequestCommand(OWNER, id));
     const create = () =>
       new CreatePageEditRequestHandler(
         requests as never,
         reader as never,
         notifier as never,
+        realtime as never,
       ).execute(new CreatePageEditRequestCommand(GUEST, 'child-page'));
     return {
       ...s,
@@ -870,6 +896,7 @@ describe('edit requests', () => {
     const [saved] = s.requests.save.mock.calls[0];
     expect(saved.getPageShareId()).toBe(s.share.getId());
     expect(s.notifier.notifyReviewers).toHaveBeenCalledWith(saved);
+    expectAccessChanged();
   });
 
   it('reuses a pending edit request', async () => {
@@ -925,6 +952,7 @@ describe('edit requests', () => {
     expect(s.share.getAccessLevel()).toBe(VIEWER);
     expect(s.shares.save).not.toHaveBeenCalled();
     expect(s.notifier.notifyReviewed).toHaveBeenCalledWith(s.request, OWNER);
+    expectAccessChanged();
   });
 
   it.each([

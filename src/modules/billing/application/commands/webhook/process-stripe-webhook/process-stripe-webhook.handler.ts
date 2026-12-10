@@ -11,6 +11,13 @@ import type { PaymentOrderRepository } from '../../../../domain/repositories/pay
 import { BillingPaymentSettlementService } from '../../../services/billing-payment-settlement.service';
 import { ProcessStripeWebhookCommand } from './process-stripe-webhook.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { workspaceBillingChanged } from 'src/modules/billing/application/realtime/billing-realtime.events';
+
 @Injectable()
 export class ProcessStripeWebhookHandler {
   constructor(
@@ -25,6 +32,8 @@ export class ProcessStripeWebhookHandler {
 
     @Inject(PERSISTENCE_TYPES.UnitOfWork)
     private readonly unitOfWork: UnitOfWork,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(command: ProcessStripeWebhookCommand): Promise<void> {
@@ -117,6 +126,10 @@ export class ProcessStripeWebhookHandler {
         paymentOrder.markExpired(expiredAt);
 
         await this.paymentOrderRepository.save(paymentOrder, context);
+        this.realtime.publish(
+          workspaceRoom(paymentOrder.getWorkspaceId()),
+          workspaceBillingChanged(paymentOrder.getWorkspaceId()),
+        );
 
         webhookEvent.markProcessed(processedAt);
 
@@ -195,6 +208,10 @@ export class ProcessStripeWebhookHandler {
 
       if (result === 'PROCESSED') {
         webhookEvent.markProcessed(processedAt);
+        this.realtime.publish(
+          workspaceRoom(paymentOrder.getWorkspaceId()),
+          workspaceBillingChanged(paymentOrder.getWorkspaceId()),
+        );
       }
 
       await this.webhookEventRepository.save(webhookEvent, context);

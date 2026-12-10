@@ -20,6 +20,14 @@ import { PageEditRequestDto } from '../../../dto/page-edit-request/page-edit-req
 import { PageEditRequestNotifier } from '../../../services/page-edit-request-notifier.service';
 import { RejectPageEditRequestCommand } from './reject-page-edit-request.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  pageRoom,
+  userRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { pageAccessChanged } from 'src/modules/content/application/realtime/page-access-realtime.events';
+
 @Injectable()
 export class RejectPageEditRequestHandler {
   constructor(
@@ -32,6 +40,8 @@ export class RejectPageEditRequestHandler {
     private readonly unitOfWork: UnitOfWork,
 
     private readonly notifier: PageEditRequestNotifier,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -94,6 +104,10 @@ export class RejectPageEditRequestHandler {
         editRequest,
         manager,
       );
+
+      const accessChanged = pageAccessChanged(savedRequest.getPageId());
+      this.realtime.publish(pageRoom(savedRequest.getPageId()), accessChanged);
+      this.realtime.publish(userRoom(savedRequest.getUserId()), accessChanged);
 
       return savedRequest;
     });

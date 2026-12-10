@@ -21,6 +21,13 @@ import { WORKSPACE_TYPES } from 'src/modules/workspace/workspace.types';
 import type { PersistenceContext } from 'src/shared/infrastructure/persistence/persistence-context';
 import { RestoreTeamspaceCommand } from './restore-teamspace.command';
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { teamspaceChanged } from 'src/modules/teamspace/application/realtime/teamspace-realtime.events';
+
 @Injectable()
 export class RestoreTeamspaceHandler {
   constructor(
@@ -36,6 +43,8 @@ export class RestoreTeamspaceHandler {
     private readonly memberRepo: TeamspaceMemberRepository,
     @Inject(WORKSPACE_TYPES.repositories.WorkspaceMemberRepository)
     private readonly workspaceMemberRepo: WorkspaceMemberRepository,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -82,6 +91,10 @@ export class RestoreTeamspaceHandler {
           action: ActivityAction.TEAMSPACE_RESTORED,
         },
         context,
+      );
+      this.realtime.publish(
+        workspaceRoom(teamspace.getWorkspaceId()),
+        teamspaceChanged(teamspace.getId()),
       );
       return saved;
     });

@@ -30,6 +30,14 @@ export interface AcceptPageShareLinkResult {
   shareId: string;
 }
 
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  pageRoom,
+  userRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { pageAccessChanged } from 'src/modules/content/application/realtime/page-access-realtime.events';
+
 @Injectable()
 export class AcceptPageShareLinkHandler {
   constructor(
@@ -52,6 +60,8 @@ export class AcceptPageShareLinkHandler {
     private readonly pageGeneralAccessReader: PageGeneralAccessReader,
 
     private readonly pageShareLinkTokenService: PageShareLinkTokenService,
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -165,6 +175,10 @@ export class AcceptPageShareLinkHandler {
       pageShare.accept();
 
       const saved = await this.pageShareRepository.save(pageShare, manager);
+
+      const accessChanged = pageAccessChanged(saved.getPageId());
+      this.realtime.publish(pageRoom(saved.getPageId()), accessChanged);
+      this.realtime.publish(userRoom(saved.getUserId()), accessChanged);
 
       return {
         pageId: saved.getPageId(),
