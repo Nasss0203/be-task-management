@@ -861,11 +861,6 @@
       "count": 34
     }
   },
-  "src/modules/teamspace/application/commands/teamspace/create-teamspace/create-teamspace.handler.ts": {
-    "prettier/prettier": {
-      "count": 65
-    }
-  },
   "src/modules/teamspace/application/commands/teamspace/decline-teamspace-invitation/decline-teamspace-invitation.handler.ts": {
     "prettier/prettier": {
       "count": 19
