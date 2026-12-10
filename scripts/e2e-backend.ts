@@ -12,6 +12,7 @@ const TARGET = {
 };
 const TEST_EMAIL_DOMAIN = '@e2e.example.test';
 const FRONTEND_URL = 'http://localhost:3100';
+const ADMIN_URL = 'http://localhost:3200';
 const CLOSED_HOST = '127.0.0.1';
 const CLOSED_PORT = '1';
 const DATABASE_CREDENTIALS = ['DB_USER', 'DB_PASSWORD'];
@@ -35,7 +36,7 @@ function applyTestEnvironment(): void {
     REDIS_PORT: '6380',
     CLIENT_URL: FRONTEND_URL,
     FRONTEND_URL,
-    ADMIN_CLIENT_URL: FRONTEND_URL,
+    ADMIN_CLIENT_URL: ADMIN_URL,
     PUBLIC_SITE_DOMAIN: '',
     DB_SYNCHRONIZE: 'false',
     OUTBOX_PROCESSING_ENABLED: 'false',
@@ -183,6 +184,23 @@ async function verifyEmail(email: string | undefined): Promise<void> {
   if (verified !== 1) throw new Error('E2E test account not found');
 }
 
+async function promoteAdmin(email: string | undefined): Promise<void> {
+  if (!email?.endsWith(TEST_EMAIL_DOMAIN))
+    throw new Error('E2E refused: not a test account');
+  const promoted = await withDatabase(async (db) => {
+    await db.query(
+      `UPDATE public.users SET system_role = 'SYSTEM_ADMIN' WHERE email = $1`,
+      [email],
+    );
+    return count(
+      db,
+      `SELECT count(*)::int AS count FROM public.users WHERE email = $1 AND system_role = 'SYSTEM_ADMIN'`,
+      [email],
+    );
+  });
+  if (promoted !== 1) throw new Error('E2E test account not found');
+}
+
 async function enablePublicSites(
   email: string | undefined,
   workspaceId: string | undefined,
@@ -223,12 +241,13 @@ async function main(): Promise<void> {
   const [command, argument, workspaceId] = process.argv.slice(2);
   if (command === 'prepare') return prepare();
   if (command === 'verify-email') return verifyEmail(argument);
+  if (command === 'promote-admin') return promoteAdmin(argument);
   if (command === 'enable-public-sites')
     return enablePublicSites(argument, workspaceId);
   if (command === 'start')
     return run('src/main.ts', [], {}, 'ts-node/register/transpile-only');
   throw new Error(
-    'Use prepare, start, verify-email <email>, or enable-public-sites <email> <workspace-id>',
+    'Use prepare, start, verify-email <email>, promote-admin <email>, or enable-public-sites <email> <workspace-id>',
   );
 }
 
