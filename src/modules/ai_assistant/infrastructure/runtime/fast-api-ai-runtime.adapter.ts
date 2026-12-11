@@ -432,9 +432,13 @@ export class FastApiAiRuntimeAdapter
     const value = response.result;
     if (
       Object.keys(response).sort().join(',') !== 'model,provider,result' ||
-      typeof response.provider !== 'string' || !response.provider.trim() ||
-      typeof response.model !== 'string' || !response.model.trim() ||
-      !value || typeof value !== 'object' || Array.isArray(value)
+      typeof response.provider !== 'string' ||
+      !response.provider.trim() ||
+      typeof response.model !== 'string' ||
+      !response.model.trim() ||
+      !value ||
+      typeof value !== 'object' ||
+      Array.isArray(value)
     ) {
       throw new BadGatewayException('AI service returned an invalid response');
     }
@@ -454,7 +458,7 @@ export class FastApiAiRuntimeAdapter
           : result.referenceType === 'CONTENT'
             ? keys === `${base},topic`
             : keys === base ||
-            (result.referenceType === 'TITLE' && keys === `${base},scope`);
+              (result.referenceType === 'TITLE' && keys === `${base},scope`);
     const intent = result.intent;
     const referenceType = result.referenceType;
     const needsClarification = result.needsClarification;
@@ -462,17 +466,29 @@ export class FastApiAiRuntimeAdapter
     const editInstruction = result.instruction;
     let valid = validKeys && typeof needsClarification === 'boolean';
     if (intent === 'MODIFY_PAGE') {
-      valid = valid && typeof editInstruction === 'string' && !!editInstruction.trim()
-        && editInstruction.length <= 4000;
+      valid =
+        valid &&
+        typeof editInstruction === 'string' &&
+        !!editInstruction.trim() &&
+        editInstruction.length <= 4000;
       if (referenceType === 'TITLE') {
-        valid = valid && typeof pageReference === 'string' && !!pageReference.trim()
-          && instruction.normalize('NFC').toLocaleLowerCase('vi').includes(
-            pageReference.normalize('NFC').toLocaleLowerCase('vi'),
-          ) && !needsClarification
-          && (result.scope === undefined || isPageScope(result.scope, instruction));
+        valid =
+          valid &&
+          typeof pageReference === 'string' &&
+          !!pageReference.trim() &&
+          instruction
+            .normalize('NFC')
+            .toLocaleLowerCase('vi')
+            .includes(pageReference.normalize('NFC').toLocaleLowerCase('vi')) &&
+          !needsClarification &&
+          (result.scope === undefined ||
+            isPageScope(result.scope, instruction));
       } else if (referenceType === 'CURRENT_PAGE') {
-        valid = valid && pageReference === null && !needsClarification
-          && hasSourceBackedCurrentPage(instruction, currentPageId);
+        valid =
+          valid &&
+          pageReference === null &&
+          !needsClarification &&
+          hasSourceBackedCurrentPage(instruction, currentPageId);
       } else if (referenceType === 'UNRESOLVED') {
         valid = valid && pageReference === null && needsClarification === true;
       } else if (referenceType === 'ACTIVITY') {
@@ -497,8 +513,12 @@ export class FastApiAiRuntimeAdapter
         valid = false;
       }
     } else if (intent === 'OTHER' || intent === 'UNCLEAR') {
-      valid = valid && referenceType === 'UNRESOLVED' && pageReference === null
-        && editInstruction === null && needsClarification === (intent === 'UNCLEAR');
+      valid =
+        valid &&
+        referenceType === 'UNRESOLVED' &&
+        pageReference === null &&
+        editInstruction === null &&
+        needsClarification === (intent === 'UNCLEAR');
     } else {
       valid = false;
     }
@@ -626,9 +646,7 @@ export class FastApiAiRuntimeAdapter
     const payload: FastApiModificationPlannerRequest = {
       instruction: request.content,
       context: request.context,
-      ...(Array.isArray(references) && references.length
-        ? { references }
-        : {}),
+      ...(Array.isArray(references) && references.length ? { references } : {}),
     };
 
     const response = await this.post<FastApiModificationPlannerResponse>(

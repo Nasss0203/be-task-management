@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { TeamspaceInvitation } from 'src/modules/teamspace/domain/entities/teamspace-invitation.entity';
 import { TeamspaceInvitationStatus } from 'src/modules/teamspace/domain/enums/teamspace-invitation-status.enum';
-import type { RecipientTeamspaceInvitation, TeamspaceInvitationRepository } from 'src/modules/teamspace/domain/repositories/teamspace-invitation.repository';
+import type {
+  RecipientTeamspaceInvitation,
+  TeamspaceInvitationRepository,
+} from 'src/modules/teamspace/domain/repositories/teamspace-invitation.repository';
 import type { PersistenceContext } from 'src/shared/infrastructure/persistence/persistence-context';
 import { EntityManager, Repository } from 'typeorm';
 import { TeamspaceInvitationOrmEntity } from '../entities/teamspace-invitation.orm-entity';
@@ -15,18 +18,28 @@ export class TypeOrmTeamspaceInvitationRepository implements TeamspaceInvitation
     private readonly repository: Repository<TeamspaceInvitationOrmEntity>,
   ) {}
 
-  private getRepository(context?: PersistenceContext): Repository<TeamspaceInvitationOrmEntity> {
+  private getRepository(
+    context?: PersistenceContext,
+  ): Repository<TeamspaceInvitationOrmEntity> {
     return context
       ? (context as EntityManager).getRepository(TeamspaceInvitationOrmEntity)
       : this.repository;
   }
 
-  async save(invitation: TeamspaceInvitation, context?: PersistenceContext): Promise<TeamspaceInvitation> {
-    const saved = await this.getRepository(context).save(TeamspaceInvitationMapper.toOrm(invitation));
+  async save(
+    invitation: TeamspaceInvitation,
+    context?: PersistenceContext,
+  ): Promise<TeamspaceInvitation> {
+    const saved = await this.getRepository(context).save(
+      TeamspaceInvitationMapper.toOrm(invitation),
+    );
     return TeamspaceInvitationMapper.toDomain(saved);
   }
 
-  async findById(id: string, context?: PersistenceContext): Promise<TeamspaceInvitation | null> {
+  async findById(
+    id: string,
+    context?: PersistenceContext,
+  ): Promise<TeamspaceInvitation | null> {
     const row = await this.getRepository(context).findOne({ where: { id } });
     return row ? TeamspaceInvitationMapper.toDomain(row) : null;
   }
@@ -37,9 +50,13 @@ export class TypeOrmTeamspaceInvitationRepository implements TeamspaceInvitation
     }
   }
 
-  async findByIdForUpdate(id: string, context: PersistenceContext): Promise<TeamspaceInvitation | null> {
+  async findByIdForUpdate(
+    id: string,
+    context: PersistenceContext,
+  ): Promise<TeamspaceInvitation | null> {
     this.assertTransaction(context);
-    const row = await this.getRepository(context).createQueryBuilder('invitation')
+    const row = await this.getRepository(context)
+      .createQueryBuilder('invitation')
       .where('invitation.id = :id', { id })
       .setLock('pessimistic_write')
       .getOne();
@@ -52,7 +69,11 @@ export class TypeOrmTeamspaceInvitationRepository implements TeamspaceInvitation
     context?: PersistenceContext,
   ): Promise<TeamspaceInvitation | null> {
     const row = await this.getRepository(context).findOne({
-      where: { teamspaceId, workspaceMemberId, status: TeamspaceInvitationStatus.PENDING },
+      where: {
+        teamspaceId,
+        workspaceMemberId,
+        status: TeamspaceInvitationStatus.PENDING,
+      },
     });
     return row ? TeamspaceInvitationMapper.toDomain(row) : null;
   }
@@ -63,10 +84,15 @@ export class TypeOrmTeamspaceInvitationRepository implements TeamspaceInvitation
     context: PersistenceContext,
   ): Promise<TeamspaceInvitation | null> {
     this.assertTransaction(context);
-    const row = await this.getRepository(context).createQueryBuilder('invitation')
+    const row = await this.getRepository(context)
+      .createQueryBuilder('invitation')
       .where('invitation.teamspaceId = :teamspaceId', { teamspaceId })
-      .andWhere('invitation.workspaceMemberId = :workspaceMemberId', { workspaceMemberId })
-      .andWhere('invitation.status = :status', { status: TeamspaceInvitationStatus.PENDING })
+      .andWhere('invitation.workspaceMemberId = :workspaceMemberId', {
+        workspaceMemberId,
+      })
+      .andWhere('invitation.status = :status', {
+        status: TeamspaceInvitationStatus.PENDING,
+      })
       .setLock('pessimistic_write')
       .getOne();
     return row ? TeamspaceInvitationMapper.toDomain(row) : null;
@@ -80,8 +106,11 @@ export class TypeOrmTeamspaceInvitationRepository implements TeamspaceInvitation
     now: Date;
   }): Promise<{ invitations: TeamspaceInvitation[]; total: number }> {
     const effectiveStatus = `CASE WHEN invitation.status = 'PENDING' AND invitation.expires_at <= :now THEN 'EXPIRED' ELSE invitation.status END`;
-    const query = this.repository.createQueryBuilder('invitation')
-      .where('invitation.teamspaceId = :teamspaceId', { teamspaceId: params.teamspaceId })
+    const query = this.repository
+      .createQueryBuilder('invitation')
+      .where('invitation.teamspaceId = :teamspaceId', {
+        teamspaceId: params.teamspaceId,
+      })
       .setParameter('now', params.now);
     if (params.status) {
       query.andWhere(`${effectiveStatus} = :status`, { status: params.status });
@@ -95,15 +124,34 @@ export class TypeOrmTeamspaceInvitationRepository implements TeamspaceInvitation
     return { invitations: rows.map(TeamspaceInvitationMapper.toDomain), total };
   }
 
-  async findByRecipientUserId(userId: string, context?: PersistenceContext): Promise<RecipientTeamspaceInvitation[]> {
+  async findByRecipientUserId(
+    userId: string,
+    context?: PersistenceContext,
+  ): Promise<RecipientTeamspaceInvitation[]> {
     const rows = await this.getRepository(context)
       .createQueryBuilder('invitation')
       .innerJoin('invitation.workspaceMember', 'recipient')
-      .innerJoin('invitation.teamspace', 'teamspace', 'teamspace.deleted_at IS NULL')
-      .innerJoin('teamspace.workspace', 'workspace', 'workspace.deleted_at IS NULL')
+      .innerJoin(
+        'invitation.teamspace',
+        'teamspace',
+        'teamspace.deleted_at IS NULL',
+      )
+      .innerJoin(
+        'teamspace.workspace',
+        'workspace',
+        'workspace.deleted_at IS NULL',
+      )
       .leftJoin('invitation.inviter', 'inviter', 'inviter.deleted_at IS NULL')
       // Only display columns; never load the inviter's full user row.
-      .addSelect(['teamspace.id', 'teamspace.name', 'teamspace.icon', 'workspace.id', 'workspace.name', 'inviter.id', 'inviter.username'])
+      .addSelect([
+        'teamspace.id',
+        'teamspace.name',
+        'teamspace.icon',
+        'workspace.id',
+        'workspace.name',
+        'inviter.id',
+        'inviter.username',
+      ])
       .where('recipient.user_id = :userId', { userId })
       .orderBy('invitation.createdAt', 'DESC')
       .getMany();

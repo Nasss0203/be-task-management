@@ -179,7 +179,11 @@ describe('FastAPI M0 intent contract', () => {
       expect(logged).not.toMatch(/private-|internal-token|test-token/u);
       expect(spies[0]).not.toHaveBeenCalled();
       expect(spies[2].mock.calls).toEqual([
-        [expect.stringMatching(/^ai_runtime_call path=\/internal\/v1\/intent ms=\d+ status=\w+$/u)],
+        [
+          expect.stringMatching(
+            /^ai_runtime_call path=\/internal\/v1\/intent ms=\d+ status=\w+$/u,
+          ),
+        ],
       ]);
     } finally {
       for (const spy of spies) spy.mockRestore();

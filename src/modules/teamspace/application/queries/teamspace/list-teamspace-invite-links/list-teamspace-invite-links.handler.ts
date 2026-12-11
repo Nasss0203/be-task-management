@@ -1,4 +1,9 @@
-import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { AuthorizationService } from 'src/modules/permission/application/services/authorization.service';
 import { PERMISSIONS } from 'src/modules/permission/constants/permission.constant';
 import { TeamspaceInviteLinkResponseDto } from 'src/modules/teamspace/application/dto/teamspace/response/teamspace-invite-link.response.dto';
@@ -17,16 +22,22 @@ export class ListTeamspaceInviteLinksHandler {
     private readonly authorizationService: AuthorizationService,
   ) {}
 
-  async execute(query: ListTeamspaceInviteLinksQuery): Promise<TeamspaceInviteLinkResponseDto[]> {
+  async execute(
+    query: ListTeamspaceInviteLinksQuery,
+  ): Promise<TeamspaceInviteLinkResponseDto[]> {
     if (!(await this.teamspaceRepo.findById(query.teamspaceId))) {
       throw new NotFoundException('Teamspace not found');
     }
-    if (!(await this.authorizationService.authorize({
-      userId: query.userId,
-      permissions: [PERMISSIONS.TEAMSPACE_MEMBER_ADD],
-      target: { type: 'teamspace', id: query.teamspaceId },
-    }))) {
-      throw new ForbiddenException('You do not have permission to list teamspace invite links');
+    if (
+      !(await this.authorizationService.authorize({
+        userId: query.userId,
+        permissions: [PERMISSIONS.TEAMSPACE_MEMBER_ADD],
+        target: { type: 'teamspace', id: query.teamspaceId },
+      }))
+    ) {
+      throw new ForbiddenException(
+        'You do not have permission to list teamspace invite links',
+      );
     }
     const links = await this.linkRepo.findByTeamspaceId(query.teamspaceId);
     return links.map(TeamspaceInviteLinkResponseDto.fromDomain);

@@ -9,11 +9,7 @@ import { promisify } from 'node:util';
 import { execFile, spawnSync } from 'node:child_process';
 import { DataSource } from 'typeorm';
 
-import {
-  checkpointEvidenceGaps,
-  postgresTool,
-  loadBaseline,
-} from './baseline';
+import { checkpointEvidenceGaps, postgresTool, loadBaseline } from './baseline';
 import {
   type AutomaticCheckpoint,
   GENERAL_VERIFIED_POLICY,
@@ -62,7 +58,8 @@ describe('Migration Workflow & Safety Architecture', () => {
       });
 
       expect(db.options.extra).toMatchObject({
-        options: '-c default_transaction_read_only=on -c statement_timeout=30000',
+        options:
+          '-c default_transaction_read_only=on -c statement_timeout=30000',
       });
     });
 
@@ -73,7 +70,9 @@ describe('Migration Workflow & Safety Architecture', () => {
       ) as AutomaticCheckpoint | undefined;
 
       expect(previewModeCheckpoint).toBeDefined();
-      expect(previewModeCheckpoint?.approval?.policy).toBe(GENERAL_VERIFIED_POLICY);
+      expect(previewModeCheckpoint?.approval?.policy).toBe(
+        GENERAL_VERIFIED_POLICY,
+      );
       expect(previewModeCheckpoint?.schemaSha256).toMatch(/^[a-f0-9]{64}$/);
     });
 
@@ -108,7 +107,9 @@ describe('Migration Workflow & Safety Architecture', () => {
 
       const gaps = checkpointEvidenceGaps(activeNamesWithUnapproved, baseline);
       expect(gaps.length).toBe(1);
-      expect(gaps[0]).toContain('FutureUnverifiedMigration1799999999999 has no approved schema checkpoint');
+      expect(gaps[0]).toContain(
+        'FutureUnverifiedMigration1799999999999 has no approved schema checkpoint',
+      );
     });
   });
 
@@ -128,7 +129,8 @@ describe('Migration Workflow & Safety Architecture', () => {
       writeFileSync(passwordFile, password, { flag: 'wx', mode: 0o600 });
 
       binDir = dirname(postgresTool('psql'));
-      const exe = (name: string) => join(binDir, `${name}${process.platform === 'win32' ? '.exe' : ''}`);
+      const exe = (name: string) =>
+        join(binDir, `${name}${process.platform === 'win32' ? '.exe' : ''}`);
 
       port = await findUnusedPort();
 
@@ -147,7 +149,18 @@ describe('Migration Workflow & Safety Architecture', () => {
       // Start cluster
       const start = spawnSync(
         exe('pg_ctl'),
-        ['-D', data, '-l', join(root, 'server.log'), '-o', `-h 127.0.0.1 -p ${port}`, '-w', '-t', '20', 'start'],
+        [
+          '-D',
+          data,
+          '-l',
+          join(root, 'server.log'),
+          '-o',
+          `-h 127.0.0.1 -p ${port}`,
+          '-w',
+          '-t',
+          '20',
+          'start',
+        ],
         { stdio: 'ignore', timeout: 25000, windowsHide: true },
       );
       if (start.status !== 0) {
@@ -173,12 +186,17 @@ describe('Migration Workflow & Safety Architecture', () => {
         await db.destroy();
       }
       if (!stopped && existsSync(join(data, 'postmaster.pid'))) {
-        const exe = (name: string) => join(binDir, `${name}${process.platform === 'win32' ? '.exe' : ''}`);
-        spawnSync(exe('pg_ctl'), ['-D', data, '-m', 'fast', '-w', '-t', '20', 'stop'], {
-          stdio: 'ignore',
-          timeout: 25000,
-          windowsHide: true,
-        });
+        const exe = (name: string) =>
+          join(binDir, `${name}${process.platform === 'win32' ? '.exe' : ''}`);
+        spawnSync(
+          exe('pg_ctl'),
+          ['-D', data, '-m', 'fast', '-w', '-t', '20', 'stop'],
+          {
+            stdio: 'ignore',
+            timeout: 25000,
+            windowsHide: true,
+          },
+        );
         stopped = true;
       }
       try {
@@ -225,7 +243,10 @@ describe('Migration Workflow & Safety Architecture', () => {
           WHERE pg_type.typname = 'template_listings_preview_mode_enum'
           ORDER BY enumsortorder
         `);
-        expect(enumValues.map((r: any) => r.enumlabel)).toEqual(['IMAGE', 'INTERACTIVE']);
+        expect(enumValues.map((r: any) => r.enumlabel)).toEqual([
+          'IMAGE',
+          'INTERACTIVE',
+        ]);
 
         // 5. Verify column preview_mode created with NOT NULL and default 'IMAGE'
         const columnInfo = await db.query(`
@@ -267,7 +288,9 @@ describe('Migration Workflow & Safety Architecture', () => {
         expect(postDownEnum.length).toBe(0);
 
         // Verify original rows still exist intact
-        const rowsAfterDown = await db.query(`SELECT count(*)::int as count FROM "public"."template_listings"`);
+        const rowsAfterDown = await db.query(
+          `SELECT count(*)::int as count FROM "public"."template_listings"`,
+        );
         expect(rowsAfterDown[0].count).toBe(2);
       } finally {
         await queryRunner.release();
@@ -280,7 +303,9 @@ describe('Migration Workflow & Safety Architecture', () => {
       await runner.startTransaction();
 
       try {
-        await runner.query(`CREATE TABLE "public"."temp_table_roll" ("id" serial PRIMARY KEY)`);
+        await runner.query(
+          `CREATE TABLE "public"."temp_table_roll" ("id" serial PRIMARY KEY)`,
+        );
         // Intentionally invalid SQL
         await runner.query(`CREATE INVALID SQL SYNTAX ERROR`);
         await runner.commitTransaction();

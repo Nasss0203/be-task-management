@@ -1,4 +1,13 @@
-import { IsEnum, IsInt, IsObject, IsString, IsUUID, Max, Min, ValidateIf } from 'class-validator';
+import {
+  IsEnum,
+  IsInt,
+  IsObject,
+  IsString,
+  IsUUID,
+  Max,
+  Min,
+  ValidateIf,
+} from 'class-validator';
 import { TemplateOfferType } from '../../../domain/enums/template-offer-type.enum';
 import { TemplatePreviewMode } from '../../../domain/enums/template-preview-mode.enum';
 

@@ -25,7 +25,7 @@ export class GetTemplateVersionHandler {
     private readonly templateVersionRepository: TemplateVersionRepository,
 
     private readonly authorizationService: AuthorizationService,
-  ) { }
+  ) {}
 
   async execute(
     query: GetTemplateVersionQuery,

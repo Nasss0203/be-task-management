@@ -13,8 +13,11 @@ describePostgres('Teamspace last-owner PostgreSQL locking', () => {
   let dataSource: DataSource;
 
   beforeAll(async () => {
-    if (!connectionUrl) throw new Error('TEAMSPACE_OWNER_TEST_DATABASE_URL is required');
-    const databaseName = decodeURIComponent(new URL(connectionUrl).pathname.slice(1));
+    if (!connectionUrl)
+      throw new Error('TEAMSPACE_OWNER_TEST_DATABASE_URL is required');
+    const databaseName = decodeURIComponent(
+      new URL(connectionUrl).pathname.slice(1),
+    );
     if (!databaseName.endsWith('_test') || databaseName === 'task_manly_v2') {
       throw new Error('Refusing to run against a non-test database');
     }
@@ -58,7 +61,10 @@ describePostgres('Teamspace last-owner PostgreSQL locking', () => {
     const workspaceId = randomUUID();
     const teamspaceId = randomUUID();
     const members = Array.from({ length: ownerCount }, () => randomUUID());
-    await dataSource.query(`INSERT INTO "${schema}".workspaces (id) VALUES ($1)`, [workspaceId]);
+    await dataSource.query(
+      `INSERT INTO "${schema}".workspaces (id) VALUES ($1)`,
+      [workspaceId],
+    );
     for (const memberId of members) {
       await dataSource.query(
         `INSERT INTO "${schema}".workspace_members (id, workspace_id) VALUES ($1, $2)`,
@@ -114,7 +120,11 @@ describePostgres('Teamspace last-owner PostgreSQL locking', () => {
     const transaction = await runner();
     try {
       await expect(
-        guard.assertCanRemoveWorkspaceMember(workspaceId, members[0], transaction.manager),
+        guard.assertCanRemoveWorkspaceMember(
+          workspaceId,
+          members[0],
+          transaction.manager,
+        ),
       ).rejects.toBeInstanceOf(ConflictException);
     } finally {
       await transaction.rollbackTransaction();
@@ -132,11 +142,18 @@ describePostgres('Teamspace last-owner PostgreSQL locking', () => {
     const { workspaceId, teamspaceId, members } = await fixture(2);
     const transaction = await runner();
     try {
-      await guard.assertCanRemoveWorkspaceMember(workspaceId, members[0], transaction.manager);
-      await transaction.query('DELETE FROM workspace_members WHERE id = $1', [members[0]]);
+      await guard.assertCanRemoveWorkspaceMember(
+        workspaceId,
+        members[0],
+        transaction.manager,
+      );
+      await transaction.query('DELETE FROM workspace_members WHERE id = $1', [
+        members[0],
+      ]);
       await transaction.commitTransaction();
     } finally {
-      if (transaction.isTransactionActive) await transaction.rollbackTransaction();
+      if (transaction.isTransactionActive)
+        await transaction.rollbackTransaction();
       await transaction.release();
     }
     expect(await ownerCount(teamspaceId)).toBe(1);
@@ -147,8 +164,14 @@ describePostgres('Teamspace last-owner PostgreSQL locking', () => {
     async function remove(memberId: string): Promise<'removed' | 'blocked'> {
       const transaction = await runner();
       try {
-        await guard.assertCanRemoveWorkspaceMember(workspaceId, memberId, transaction.manager);
-        await transaction.query('DELETE FROM workspace_members WHERE id = $1', [memberId]);
+        await guard.assertCanRemoveWorkspaceMember(
+          workspaceId,
+          memberId,
+          transaction.manager,
+        );
+        await transaction.query('DELETE FROM workspace_members WHERE id = $1', [
+          memberId,
+        ]);
         await transaction.commitTransaction();
         return 'removed';
       } catch (error) {
@@ -165,11 +188,16 @@ describePostgres('Teamspace last-owner PostgreSQL locking', () => {
   });
 
   it('rolls back removal when one of several Teamspaces has a last owner', async () => {
-    const { workspaceId, teamspaceId, secondTeamspaceId, members } = await fixture(2, true);
+    const { workspaceId, teamspaceId, secondTeamspaceId, members } =
+      await fixture(2, true);
     const transaction = await runner();
     try {
       await expect(
-        guard.assertCanRemoveWorkspaceMember(workspaceId, members[0], transaction.manager),
+        guard.assertCanRemoveWorkspaceMember(
+          workspaceId,
+          members[0],
+          transaction.manager,
+        ),
       ).rejects.toBeInstanceOf(ConflictException);
     } finally {
       await transaction.rollbackTransaction();
@@ -184,10 +212,17 @@ describePostgres('Teamspace last-owner PostgreSQL locking', () => {
     const holder = await runner();
     const writer = await runner();
     try {
-      await guard.assertCanRemoveWorkspaceMember(workspaceId, members[0], holder.manager);
+      await guard.assertCanRemoveWorkspaceMember(
+        workspaceId,
+        members[0],
+        holder.manager,
+      );
       await writer.query("SET LOCAL lock_timeout = '200ms'");
       await expect(
-        writer.query('UPDATE teamspaces SET deleted_at = deleted_at WHERE id = $1', [teamspaceId]),
+        writer.query(
+          'UPDATE teamspaces SET deleted_at = deleted_at WHERE id = $1',
+          [teamspaceId],
+        ),
       ).rejects.toMatchObject({ code: '55P03' });
     } finally {
       await writer.rollbackTransaction();

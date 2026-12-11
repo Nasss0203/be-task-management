@@ -267,9 +267,7 @@ describe('TemplateListingAggregate', () => {
         TemplatePrice.create({ amount: 100000, currency: 'VND' }),
         TemplatePreviewMode.INTERACTIVE,
       );
-      expect(listing.getPreviewMode()).toBe(
-        TemplatePreviewMode.INTERACTIVE,
-      );
+      expect(listing.getPreviewMode()).toBe(TemplatePreviewMode.INTERACTIVE);
     });
   });
 
@@ -283,12 +281,16 @@ describe('TemplateListingAggregate', () => {
         previewMode: TemplatePreviewMode.INTERACTIVE,
       });
 
-      const changed = listing.setDemoPreview('demo-version-uuid', { tab: 'overview' });
+      const changed = listing.setDemoPreview('demo-version-uuid', {
+        tab: 'overview',
+      });
       expect(changed).toBe(true);
       expect(listing.getDemoVersionId()).toBe('demo-version-uuid');
       expect(listing.getDemoConfig()).toEqual({ tab: 'overview' });
 
-      const idempotent = listing.setDemoPreview('demo-version-uuid', { tab: 'overview' });
+      const idempotent = listing.setDemoPreview('demo-version-uuid', {
+        tab: 'overview',
+      });
       expect(idempotent).toBe(false);
     });
 
@@ -310,7 +312,9 @@ describe('TemplateListingAggregate', () => {
 
       expect(() => {
         listing.setDemoPreview(publishedVerId);
-      }).toThrow('A paid demo that uses the released version requires a LIMITED demo_config');
+      }).toThrow(
+        'A paid demo that uses the released version requires a LIMITED demo_config',
+      );
     });
 
     it('rejects selectPublishedVersion if it matches demoVersionId for PAID listing', () => {
@@ -330,9 +334,11 @@ describe('TemplateListingAggregate', () => {
           getTemplateId: () => validTemplateId,
           isDraft: () => false,
         });
-      }).toThrow('A paid demo that uses the released version requires a LIMITED demo_config');
+      }).toThrow(
+        'A paid demo that uses the released version requires a LIMITED demo_config',
+      );
     });
-      describe('same-version LIMITED demo', () => {
+    describe('same-version LIMITED demo', () => {
       const releaseId = 'release-ver-uuid';
       const limitedConfig = {
         schema: 1,
@@ -363,16 +369,23 @@ describe('TemplateListingAggregate', () => {
 
       it('rejects a FULL_VERSION or legacy config for the released version', () => {
         expect(() =>
-          paidListing().setDemoPreview(releaseId, { schema: 1, scope: 'FULL_VERSION' }),
+          paidListing().setDemoPreview(releaseId, {
+            schema: 1,
+            scope: 'FULL_VERSION',
+          }),
         ).toThrow('requires a LIMITED demo_config');
-        expect(() => paidListing().setDemoPreview(releaseId, { sandbox: true })).toThrow(
-          'requires a LIMITED demo_config',
-        );
+        expect(() =>
+          paidListing().setDemoPreview(releaseId, { sandbox: true }),
+        ).toThrow('requires a LIMITED demo_config');
       });
 
       it('rejects an invalid schema-1 config', () => {
         expect(() =>
-          paidListing().setDemoPreview(releaseId, { schema: 1, scope: 'LIMITED', block_ids: [] }),
+          paidListing().setDemoPreview(releaseId, {
+            schema: 1,
+            scope: 'LIMITED',
+            block_ids: [],
+          }),
         ).toThrow('block_ids');
       });
 
@@ -418,7 +431,9 @@ describe('TemplateListingAggregate', () => {
 
       it('keeps the separate-demo behaviour unchanged', () => {
         const listing = paidListing();
-        expect(listing.setDemoPreview('separate-demo-uuid', { tab: 'overview' })).toBe(true);
+        expect(
+          listing.setDemoPreview('separate-demo-uuid', { tab: 'overview' }),
+        ).toBe(true);
         expect(listing.getDemoConfig()).toEqual({ tab: 'overview' });
       });
 
@@ -442,9 +457,16 @@ describe('TemplateListingAggregate', () => {
 
       it('allows switching an existing demo to LIMITED while re-releasing that version', () => {
         const listing = paidListing();
-        listing.setDemoPreview('old-demo-uuid', { schema: 1, scope: 'FULL_VERSION' });
+        listing.setDemoPreview('old-demo-uuid', {
+          schema: 1,
+          scope: 'FULL_VERSION',
+        });
         expect(() => {
-          listing.setDemoPreview('old-demo-uuid', limitedConfig, 'old-demo-uuid');
+          listing.setDemoPreview(
+            'old-demo-uuid',
+            limitedConfig,
+            'old-demo-uuid',
+          );
           listing.selectPublishedVersion(release('old-demo-uuid'));
         }).not.toThrow();
       });

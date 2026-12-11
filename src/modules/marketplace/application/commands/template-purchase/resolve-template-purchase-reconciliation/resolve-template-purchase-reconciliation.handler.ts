@@ -86,7 +86,9 @@ export class ResolveTemplatePurchaseReconciliationHandler {
         );
       }
 
-      if (command.resolution === TemplatePurchaseReconciliationResolution.REFUND) {
+      if (
+        command.resolution === TemplatePurchaseReconciliationResolution.REFUND
+      ) {
         locked.resolveReconciliationAsRefunded();
       } else {
         locked.resolveReconciliationAsPaid(

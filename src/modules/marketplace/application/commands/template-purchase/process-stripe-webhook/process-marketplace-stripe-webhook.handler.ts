@@ -114,11 +114,10 @@ export class ProcessMarketplaceStripeWebhookHandler {
           return;
         }
 
-        const purchase =
-          await this.purchaseRepository.findByOrderCodeForUpdate(
-            orderCode!,
-            context,
-          );
+        const purchase = await this.purchaseRepository.findByOrderCodeForUpdate(
+          orderCode!,
+          context,
+        );
 
         if (!purchase || purchase.getId() !== purchaseId) {
           await this.webhookEventRepository.save(webhookEvent, context);

@@ -48,9 +48,7 @@ export class GetPublicTemplateDetailHandler {
       );
     const [tagsByTemplate, creators, feedback] = await Promise.all([
       this.templateListingRepository.findTagsByTemplateIds([templateId]),
-      this.creatorReader.findProfiles([
-        result.template.getCreatedBy(),
-      ]),
+      this.creatorReader.findProfiles([result.template.getCreatedBy()]),
       this.feedbackReader.getSummaries([templateId]),
     ]);
     return {

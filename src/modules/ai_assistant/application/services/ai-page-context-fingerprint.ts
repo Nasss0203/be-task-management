@@ -91,7 +91,9 @@ export function fingerprintAiPageContext(
   };
 }
 
-export function hasCompleteAiPageContext(context: AiPageContextResponseDto): boolean {
+export function hasCompleteAiPageContext(
+  context: AiPageContextResponseDto,
+): boolean {
   const completeness = context.completeness;
   return (
     !completeness.textTruncated &&

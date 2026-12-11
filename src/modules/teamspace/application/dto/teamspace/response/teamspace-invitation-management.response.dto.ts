@@ -12,7 +12,10 @@ export class TeamspaceInvitationManagementResponseDto {
   expiresAt: Date;
   acceptedAt: Date | null;
 
-  static fromDomain(invitation: TeamspaceInvitation, now = new Date()): TeamspaceInvitationManagementResponseDto {
+  static fromDomain(
+    invitation: TeamspaceInvitation,
+    now = new Date(),
+  ): TeamspaceInvitationManagementResponseDto {
     return {
       id: invitation.getId(),
       teamspaceId: invitation.getTeamspaceId(),

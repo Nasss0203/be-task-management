@@ -4,7 +4,13 @@ import {
   ActivityAction,
   ActivityEntityType,
 } from 'src/modules/activity/domain/entities/activity.entity';
-import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { TeamspaceMember } from 'src/modules/teamspace/domain/entities/teamspace-member.entity';
 import { TeamspaceRole } from 'src/modules/teamspace/domain/enums/teamspace-role.enum';
 import type { TeamspaceMemberRepository } from 'src/modules/teamspace/domain/repositories/teamspace-member.repository';
@@ -46,32 +52,59 @@ export class JoinTeamspaceHandler {
   async execute(command: JoinTeamspaceCommand): Promise<TeamspaceMember> {
     try {
       return await this.uow.runInTransaction(async (context) => {
-        const initialTeamspace = await this.teamspaceRepo.findById(command.teamspaceId, context);
-        if (!initialTeamspace) throw new NotFoundException('Teamspace not found');
-        const initialActor = await this.workspaceMemberRepo.findByWorkspaceAndUser(
-          initialTeamspace.getWorkspaceId(), command.userId, context,
+        const initialTeamspace = await this.teamspaceRepo.findById(
+          command.teamspaceId,
+          context,
         );
+        if (!initialTeamspace)
+          throw new NotFoundException('Teamspace not found');
+        const initialActor =
+          await this.workspaceMemberRepo.findByWorkspaceAndUser(
+            initialTeamspace.getWorkspaceId(),
+            command.userId,
+            context,
+          );
         if (!initialActor || initialActor.isGuest()) {
           throw new NotFoundException('Teamspace not found');
         }
 
         await this.membershipLock.lockForMembershipChange(
-          initialActor.getId(), command.teamspaceId, command.userId, context,
+          initialActor.getId(),
+          command.teamspaceId,
+          command.userId,
+          context,
         );
-        const teamspace = await this.teamspaceRepo.findById(command.teamspaceId, context);
+        const teamspace = await this.teamspaceRepo.findById(
+          command.teamspaceId,
+          context,
+        );
         if (!teamspace) throw new NotFoundException('Teamspace not found');
         const actor = await this.workspaceMemberRepo.findByWorkspaceAndUser(
-          teamspace.getWorkspaceId(), command.userId, context,
+          teamspace.getWorkspaceId(),
+          command.userId,
+          context,
         );
-        if (!actor || actor.getId() !== initialActor.getId() ||
-          actor.getWorkspaceId() !== teamspace.getWorkspaceId() || actor.isGuest()) {
+        if (
+          !actor ||
+          actor.getId() !== initialActor.getId() ||
+          actor.getWorkspaceId() !== teamspace.getWorkspaceId() ||
+          actor.isGuest()
+        ) {
           throw new NotFoundException('Teamspace not found');
         }
         if (!teamspace.canJoinWithoutInvitation()) {
           throw new ForbiddenException('This teamspace requires an invitation');
         }
-        if (await this.memberRepo.exists(teamspace.getId(), actor.getId(), context)) {
-          throw new ConflictException('Workspace member already belongs to teamspace');
+        if (
+          await this.memberRepo.exists(
+            teamspace.getId(),
+            actor.getId(),
+            context,
+          )
+        ) {
+          throw new ConflictException(
+            'Workspace member already belongs to teamspace',
+          );
         }
         const member = await this.memberRepo.save(
           TeamspaceMember.create({
@@ -102,10 +135,17 @@ export class JoinTeamspaceHandler {
         return member;
       });
     } catch (error) {
-      const driverError = (error as { driverError?: { code?: string; constraint?: string } }).driverError;
-      if (driverError?.code === '23505' &&
-        driverError.constraint === 'UQ_teamspace_members_teamspace_workspace_member') {
-        throw new ConflictException('Workspace member already belongs to teamspace');
+      const driverError = (
+        error as { driverError?: { code?: string; constraint?: string } }
+      ).driverError;
+      if (
+        driverError?.code === '23505' &&
+        driverError.constraint ===
+          'UQ_teamspace_members_teamspace_workspace_member'
+      ) {
+        throw new ConflictException(
+          'Workspace member already belongs to teamspace',
+        );
       }
       throw error;
     }

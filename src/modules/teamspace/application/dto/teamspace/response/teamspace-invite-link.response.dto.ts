@@ -1,4 +1,7 @@
-import { TeamspaceInviteLink, TeamspaceInviteLinkStatus } from 'src/modules/teamspace/domain/entities/teamspace-invite-link.entity';
+import {
+  TeamspaceInviteLink,
+  TeamspaceInviteLinkStatus,
+} from 'src/modules/teamspace/domain/entities/teamspace-invite-link.entity';
 
 export class TeamspaceInviteLinkResponseDto {
   id: string;
@@ -31,9 +34,13 @@ export class CreatedTeamspaceInviteLinkResponseDto extends TeamspaceInviteLinkRe
   url: string | null;
   relativePath: string;
 
-  static fromCreated(link: TeamspaceInviteLink, token: string): CreatedTeamspaceInviteLinkResponseDto {
+  static fromCreated(
+    link: TeamspaceInviteLink,
+    token: string,
+  ): CreatedTeamspaceInviteLinkResponseDto {
     const relativePath = `/join/teamspace/${token}`;
-    const baseUrl = process.env.FRONTEND_URL?.trim().replace(/\/$/, '') ||
+    const baseUrl =
+      process.env.FRONTEND_URL?.trim().replace(/\/$/, '') ||
       process.env.CLIENT_URL?.trim().replace(/\/$/, '');
     return {
       ...TeamspaceInviteLinkResponseDto.fromDomain(link),

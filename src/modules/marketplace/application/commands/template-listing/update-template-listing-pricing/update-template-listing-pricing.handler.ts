@@ -192,7 +192,10 @@ export class UpdateTemplateListingPricingHandler {
         listing,
         categories.get(command.templateId) ?? [],
         (
-          await this.listings.findTagsByTemplateIds([command.templateId], context)
+          await this.listings.findTagsByTemplateIds(
+            [command.templateId],
+            context,
+          )
         ).get(command.templateId) ?? [],
       );
     });

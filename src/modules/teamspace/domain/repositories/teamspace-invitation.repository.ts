@@ -3,9 +3,18 @@ import type { TeamspaceInvitation } from '../entities/teamspace-invitation.entit
 import type { TeamspaceInvitationStatus } from '../enums/teamspace-invitation-status.enum';
 
 export interface TeamspaceInvitationRepository {
-  save(invitation: TeamspaceInvitation, context?: PersistenceContext): Promise<TeamspaceInvitation>;
-  findById(id: string, context?: PersistenceContext): Promise<TeamspaceInvitation | null>;
-  findByIdForUpdate(id: string, context: PersistenceContext): Promise<TeamspaceInvitation | null>;
+  save(
+    invitation: TeamspaceInvitation,
+    context?: PersistenceContext,
+  ): Promise<TeamspaceInvitation>;
+  findById(
+    id: string,
+    context?: PersistenceContext,
+  ): Promise<TeamspaceInvitation | null>;
+  findByIdForUpdate(
+    id: string,
+    context: PersistenceContext,
+  ): Promise<TeamspaceInvitation | null>;
   findPendingByTeamspaceAndWorkspaceMember(
     teamspaceId: string,
     workspaceMemberId: string,
@@ -23,7 +32,10 @@ export interface TeamspaceInvitationRepository {
     limit: number;
     now: Date;
   }): Promise<{ invitations: TeamspaceInvitation[]; total: number }>;
-  findByRecipientUserId(userId: string, context?: PersistenceContext): Promise<RecipientTeamspaceInvitation[]>;
+  findByRecipientUserId(
+    userId: string,
+    context?: PersistenceContext,
+  ): Promise<RecipientTeamspaceInvitation[]>;
 }
 
 /** Invitation plus the display names its recipient needs to decide. */

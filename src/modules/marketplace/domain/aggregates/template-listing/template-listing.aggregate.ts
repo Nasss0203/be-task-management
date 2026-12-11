@@ -255,7 +255,8 @@ export class TemplateListingAggregate {
     demoConfig?: Record<string, any> | null,
     targetPublishedVersionId: string | null = this.publishedVersionId,
   ): boolean {
-    const nextDemoVersionId = demoVersionId !== undefined ? demoVersionId : this.demoVersionId;
+    const nextDemoVersionId =
+      demoVersionId !== undefined ? demoVersionId : this.demoVersionId;
     const nextDemoConfig = this.resolveNextDemoConfig(
       nextDemoVersionId,
       demoConfig,

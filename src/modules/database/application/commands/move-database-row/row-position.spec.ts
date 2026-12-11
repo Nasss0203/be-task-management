@@ -12,12 +12,21 @@ describe('planRowMove', () => {
   });
 
   it('places a row before the first or after the last neighbour', () => {
-    expect(planRowMove(rows(1, 2, 3), 'r3', null, 'r1')).toEqual({ kind: 'single', position: 0 });
-    expect(planRowMove(rows(1, 2, 3), 'r1', 'r3', null)).toEqual({ kind: 'single', position: 4 });
+    expect(planRowMove(rows(1, 2, 3), 'r3', null, 'r1')).toEqual({
+      kind: 'single',
+      position: 0,
+    });
+    expect(planRowMove(rows(1, 2, 3), 'r1', 'r3', null)).toEqual({
+      kind: 'single',
+      position: 4,
+    });
   });
 
   it('moves to the end of the database when no neighbour is given', () => {
-    expect(planRowMove(rows(1, 7), 'r1', null, null)).toEqual({ kind: 'single', position: 8 });
+    expect(planRowMove(rows(1, 7), 'r1', null, null)).toEqual({
+      kind: 'single',
+      position: 8,
+    });
   });
 
   it('renumbers every row when neighbours share a position, as legacy rows do', () => {

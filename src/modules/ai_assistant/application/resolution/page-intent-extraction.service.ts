@@ -11,8 +11,14 @@ export class PageIntentExtractionService {
   ) {}
 
   extract(instruction: string, currentPageId?: string, pageTitles?: string[]) {
-    if (typeof instruction !== 'string' || !instruction.trim() || instruction.length > 4000) {
-      throw new BadRequestException('AI page instruction must be 1-4000 characters');
+    if (
+      typeof instruction !== 'string' ||
+      !instruction.trim() ||
+      instruction.length > 4000
+    ) {
+      throw new BadRequestException(
+        'AI page instruction must be 1-4000 characters',
+      );
     }
     if (pageTitles?.length) {
       return this.extractor.extract(instruction, currentPageId, pageTitles);

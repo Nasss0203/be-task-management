@@ -13,4 +13,3 @@ export interface PageTemplateDatabaseSnapshotRepository {
     context?: PersistenceContext,
   ): Promise<PageTemplateDatabase[]>;
 }
-  

@@ -48,6 +48,9 @@ export function planRowMove(
 
   return {
     kind: 'renumber',
-    positions: ordered.map((row, index) => ({ id: row.id, position: index + 1 })),
+    positions: ordered.map((row, index) => ({
+      id: row.id,
+      position: index + 1,
+    })),
   };
 }

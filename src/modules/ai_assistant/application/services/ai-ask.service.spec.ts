@@ -919,14 +919,23 @@ describe('AiAskService', () => {
 describe('AiAskService real Page titles (G2a)', () => {
   function setup(titles: string[]) {
     const classify = jest.fn().mockResolvedValue({
-      result: { intent: 'OTHER', writingAction: null, language: null, needsClarification: false },
+      result: {
+        intent: 'OTHER',
+        writingAction: null,
+        language: null,
+        needsClarification: false,
+      },
       provider: 'test',
       model: 'test',
     });
     const titlesInSentence = jest.fn().mockResolvedValue(titles);
     const service = new AiAskService(
       { classify } as never,
-      { assertWorkspaceRead: jest.fn(), getReadablePage: jest.fn(), assertCanRead: jest.fn() } as never,
+      {
+        assertWorkspaceRead: jest.fn(),
+        getReadablePage: jest.fn(),
+        assertCanRead: jest.fn(),
+      } as never,
       { findByIdAndUserId: jest.fn() } as never,
       { execute: jest.fn() } as never,
       { submit: jest.fn() } as never,
@@ -964,7 +973,9 @@ describe('AiAskService real Page titles (G2a)', () => {
   it('sends no titles field when none is found', async () => {
     const f = setup([]);
     await f.service.ask(input);
-    expect(f.classify).toHaveBeenCalledWith({ instruction: 'trang Hội họp tuần họp lúc mấy giờ' });
+    expect(f.classify).toHaveBeenCalledWith({
+      instruction: 'trang Hội họp tuần họp lúc mấy giờ',
+    });
   });
 });
 

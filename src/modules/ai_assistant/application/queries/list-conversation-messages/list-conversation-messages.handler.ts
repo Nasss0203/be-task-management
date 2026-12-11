@@ -5,7 +5,10 @@ import type { AiMessageRepository } from '../../../domain/repositories/ai-messag
 import { AiMessageResponseDto } from '../../dto/response/ai-message.response.dto';
 import type { AiHistoryPageResponseDto } from '../../dto/response/ai-history-page.response.dto';
 import { AiConversationAccessService } from '../../services/ai-conversation-access.service';
-import { decodeAiHistoryCursor, encodeAiHistoryCursor } from '../ai-history-cursor';
+import {
+  decodeAiHistoryCursor,
+  encodeAiHistoryCursor,
+} from '../ai-history-cursor';
 import { ListConversationMessagesQuery } from './list-conversation-messages.query';
 
 @Injectable()

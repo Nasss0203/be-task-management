@@ -50,7 +50,7 @@ export class PublishTemplateToMarketplaceHandler {
     @Inject(MARKETPLACE_TYPES.repositories.TemplateMarketplaceReleaseRepository)
     private readonly releases: TemplateMarketplaceReleaseRepository,
     private readonly previewLoader: TemplatePreviewLoader,
-  ) { }
+  ) {}
   async execute(command: PublishTemplateToMarketplaceCommand) {
     const pricing = resolveTemplateListingPricing(
       command.offerType,
@@ -246,7 +246,11 @@ export class PublishTemplateToMarketplaceHandler {
         );
       }
       if (normalizedTags !== undefined) {
-        await this.listings.replaceTags(listing.getId(), normalizedTags, context);
+        await this.listings.replaceTags(
+          listing.getId(),
+          normalizedTags,
+          context,
+        );
       }
       const listingCategories = await this.listings.findCategoriesByTemplateIds(
         [listing.getTemplateId()],

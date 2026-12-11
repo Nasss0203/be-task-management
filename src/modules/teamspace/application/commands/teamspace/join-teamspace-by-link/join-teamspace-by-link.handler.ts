@@ -4,8 +4,18 @@ import {
   ActivityAction,
   ActivityEntityType,
 } from 'src/modules/activity/domain/entities/activity.entity';
-import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { hashTeamspaceInviteToken, isTeamspaceInviteToken } from 'src/modules/teamspace/application/services/teamspace-invite-token';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  hashTeamspaceInviteToken,
+  isTeamspaceInviteToken,
+} from 'src/modules/teamspace/application/services/teamspace-invite-token';
 import { TeamspaceMember } from 'src/modules/teamspace/domain/entities/teamspace-member.entity';
 import { TeamspaceRole } from 'src/modules/teamspace/domain/enums/teamspace-role.enum';
 import type { TeamspaceInviteLinkRepository } from 'src/modules/teamspace/domain/repositories/teamspace-invite-link.repository';
@@ -53,48 +63,83 @@ export class JoinTeamspaceByLinkHandler {
     }
     const tokenHash = hashTeamspaceInviteToken(command.token);
     const initialLink = await this.linkRepo.findByTokenHash(tokenHash);
-    if (!initialLink) throw new NotFoundException('Teamspace invite link not found');
+    if (!initialLink)
+      throw new NotFoundException('Teamspace invite link not found');
 
     return this.uow.runInTransaction(async (context) => {
       const preliminaryTeamspace = await this.teamspaceRepo.findById(
-        initialLink.getTeamspaceId(), context,
+        initialLink.getTeamspaceId(),
+        context,
       );
-      if (!preliminaryTeamspace) throw new NotFoundException('Teamspace not found');
-      const preliminaryActor = await this.workspaceMemberRepo.findByWorkspaceAndUser(
-        preliminaryTeamspace.getWorkspaceId(), command.userId, context,
-      );
+      if (!preliminaryTeamspace)
+        throw new NotFoundException('Teamspace not found');
+      const preliminaryActor =
+        await this.workspaceMemberRepo.findByWorkspaceAndUser(
+          preliminaryTeamspace.getWorkspaceId(),
+          command.userId,
+          context,
+        );
       if (!preliminaryActor || preliminaryActor.isGuest()) {
-        throw new ForbiddenException('Workspace membership required to join this teamspace');
+        throw new ForbiddenException(
+          'Workspace membership required to join this teamspace',
+        );
       }
 
       await this.membershipLock.lockForMembershipChange(
-        preliminaryActor.getId(), initialLink.getTeamspaceId(), command.userId, context,
+        preliminaryActor.getId(),
+        initialLink.getTeamspaceId(),
+        command.userId,
+        context,
       );
-      const link = await this.linkRepo.findByIdForUpdate(initialLink.getId(), context);
-      if (!link || link.getTokenHash() !== tokenHash ||
-        link.getTeamspaceId() !== initialLink.getTeamspaceId()) {
+      const link = await this.linkRepo.findByIdForUpdate(
+        initialLink.getId(),
+        context,
+      );
+      if (
+        !link ||
+        link.getTokenHash() !== tokenHash ||
+        link.getTeamspaceId() !== initialLink.getTeamspaceId()
+      ) {
         throw new NotFoundException('Teamspace invite link not found');
       }
-      const teamspace = await this.teamspaceRepo.findById(link.getTeamspaceId(), context);
+      const teamspace = await this.teamspaceRepo.findById(
+        link.getTeamspaceId(),
+        context,
+      );
       if (!teamspace) throw new NotFoundException('Teamspace not found');
       const actor = await this.workspaceMemberRepo.findByWorkspaceAndUser(
-        teamspace.getWorkspaceId(), command.userId, context,
+        teamspace.getWorkspaceId(),
+        command.userId,
+        context,
       );
-      if (!actor || actor.getId() !== preliminaryActor.getId() || actor.isGuest()) {
-        throw new ForbiddenException('Workspace membership required to join this teamspace');
+      if (
+        !actor ||
+        actor.getId() !== preliminaryActor.getId() ||
+        actor.isGuest()
+      ) {
+        throw new ForbiddenException(
+          'Workspace membership required to join this teamspace',
+        );
       }
       const now = new Date();
       if (!link.canBeUsed(now)) {
         throw new ConflictException('Teamspace invite link is no longer valid');
       }
-      if (await this.memberRepo.exists(teamspace.getId(), actor.getId(), context)) {
-        throw new ConflictException('Workspace member already belongs to teamspace');
+      if (
+        await this.memberRepo.exists(teamspace.getId(), actor.getId(), context)
+      ) {
+        throw new ConflictException(
+          'Workspace member already belongs to teamspace',
+        );
       }
-      const member = await this.memberRepo.save(TeamspaceMember.create({
-        teamspaceId: teamspace.getId(),
-        workspaceMemberId: actor.getId(),
-        roleName: TeamspaceRole.MEMBER,
-      }), context);
+      const member = await this.memberRepo.save(
+        TeamspaceMember.create({
+          teamspaceId: teamspace.getId(),
+          workspaceMemberId: actor.getId(),
+          roleName: TeamspaceRole.MEMBER,
+        }),
+        context,
+      );
       link.recordSuccessfulUse(now);
       await this.linkRepo.save(link, context);
       await this.createActivityService.create(

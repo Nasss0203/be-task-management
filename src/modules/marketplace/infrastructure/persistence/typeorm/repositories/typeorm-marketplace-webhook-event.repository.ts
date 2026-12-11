@@ -9,9 +9,7 @@ import { MarketplaceWebhookEventOrmEntity } from '../entities/marketplace-webhoo
 import { MarketplaceWebhookEventMapper } from '../mappers/marketplace-webhook-event.mapper';
 
 @Injectable()
-export class TypeOrmMarketplaceWebhookEventRepository
-  implements MarketplaceWebhookEventRepository
-{
+export class TypeOrmMarketplaceWebhookEventRepository implements MarketplaceWebhookEventRepository {
   constructor(
     @InjectRepository(MarketplaceWebhookEventOrmEntity)
     private readonly repository: Repository<MarketplaceWebhookEventOrmEntity>,
@@ -21,7 +19,9 @@ export class TypeOrmMarketplaceWebhookEventRepository
     context?: PersistenceContext,
   ): Repository<MarketplaceWebhookEventOrmEntity> {
     return context
-      ? (context as EntityManager).getRepository(MarketplaceWebhookEventOrmEntity)
+      ? (context as EntityManager).getRepository(
+          MarketplaceWebhookEventOrmEntity,
+        )
       : this.repository;
   }
 

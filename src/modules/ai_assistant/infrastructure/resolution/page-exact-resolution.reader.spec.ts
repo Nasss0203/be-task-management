@@ -19,17 +19,24 @@ describe('PageExactResolutionReader', () => {
 
   it('leaves the title comparison to the scoped query, keeping only live Pages of the workspace', async () => {
     // M1: the repository compares the title in SQL.
-    const findAccessibleByExactTitle = jest.fn().mockResolvedValue([
-      page('one', 'Phát Hành 2.0'),
-      page('two', 'Phát hành 2.0', 'workspace-2'),
-      page('three', 'Phát hành 2.0', 'workspace-1', true),
-    ]);
-    const reader = new PageExactResolutionReader({
-      findAccessibleByExactTitle,
-    } as unknown as PageRepository, {} as DataSource);
+    const findAccessibleByExactTitle = jest
+      .fn()
+      .mockResolvedValue([
+        page('one', 'Phát Hành 2.0'),
+        page('two', 'Phát hành 2.0', 'workspace-2'),
+        page('three', 'Phát hành 2.0', 'workspace-1', true),
+      ]);
+    const reader = new PageExactResolutionReader(
+      {
+        findAccessibleByExactTitle,
+      } as unknown as PageRepository,
+      {} as DataSource,
+    );
 
     const result = await reader.findAccessibleByExactTitle(
-      'user-1', 'workspace-1', ' phát hành 2.0 ',
+      'user-1',
+      'workspace-1',
+      ' phát hành 2.0 ',
     );
     expect(result.map((candidate) => candidate.getId())).toEqual(['one']);
     expect(findAccessibleByExactTitle).toHaveBeenCalledWith(

@@ -10,7 +10,9 @@ export class TeamspaceInvitationResponseDto {
   acceptedAt: Date | null;
   createdAt: Date;
 
-  static fromDomain(invitation: TeamspaceInvitation): TeamspaceInvitationResponseDto {
+  static fromDomain(
+    invitation: TeamspaceInvitation,
+  ): TeamspaceInvitationResponseDto {
     return {
       id: invitation.getId(),
       teamspaceId: invitation.getTeamspaceId(),
@@ -29,7 +31,9 @@ export class MyTeamspaceInvitationResponseDto extends TeamspaceInvitationRespons
   workspaceName: string;
   inviterName: string | null;
 
-  static fromRecipientView(view: RecipientTeamspaceInvitation): MyTeamspaceInvitationResponseDto {
+  static fromRecipientView(
+    view: RecipientTeamspaceInvitation,
+  ): MyTeamspaceInvitationResponseDto {
     return {
       ...TeamspaceInvitationResponseDto.fromDomain(view.invitation),
       teamspaceName: view.teamspaceName,

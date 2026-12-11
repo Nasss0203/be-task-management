@@ -2,9 +2,24 @@ import type { PersistenceContext } from 'src/shared/infrastructure/persistence/p
 import type { TeamspaceInviteLink } from '../entities/teamspace-invite-link.entity';
 
 export interface TeamspaceInviteLinkRepository {
-  save(link: TeamspaceInviteLink, context?: PersistenceContext): Promise<TeamspaceInviteLink>;
-  findById(id: string, context?: PersistenceContext): Promise<TeamspaceInviteLink | null>;
-  findByIdForUpdate(id: string, context: PersistenceContext): Promise<TeamspaceInviteLink | null>;
-  findByTokenHash(tokenHash: string, context?: PersistenceContext): Promise<TeamspaceInviteLink | null>;
-  findByTeamspaceId(teamspaceId: string, context?: PersistenceContext): Promise<TeamspaceInviteLink[]>;
+  save(
+    link: TeamspaceInviteLink,
+    context?: PersistenceContext,
+  ): Promise<TeamspaceInviteLink>;
+  findById(
+    id: string,
+    context?: PersistenceContext,
+  ): Promise<TeamspaceInviteLink | null>;
+  findByIdForUpdate(
+    id: string,
+    context: PersistenceContext,
+  ): Promise<TeamspaceInviteLink | null>;
+  findByTokenHash(
+    tokenHash: string,
+    context?: PersistenceContext,
+  ): Promise<TeamspaceInviteLink | null>;
+  findByTeamspaceId(
+    teamspaceId: string,
+    context?: PersistenceContext,
+  ): Promise<TeamspaceInviteLink[]>;
 }

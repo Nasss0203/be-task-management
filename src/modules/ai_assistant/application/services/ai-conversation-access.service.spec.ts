@@ -130,9 +130,11 @@ describe('AiConversationAccessService', () => {
     const handler = new ListConversationsHandler(
       { findByUserId } as unknown as AiConversationRepository,
       {
-        findFirstUserContentsByConversationIds: jest.fn().mockResolvedValue(
-          new Map([['page-chat-1', 'The permitted page request']]),
-        ),
+        findFirstUserContentsByConversationIds: jest
+          .fn()
+          .mockResolvedValue(
+            new Map([['page-chat-1', 'The permitted page request']]),
+          ),
       } as unknown as AiMessageRepository,
       f.access,
     );

@@ -231,7 +231,11 @@ export class AiPageInstructionPlannerService {
     const sentenceSupported =
       admitted !== null &&
       (unresolved ||
-        isSupportedModification(admitted, extractedNames, this.admission(input)));
+        isSupportedModification(
+          admitted,
+          extractedNames,
+          this.admission(input),
+        ));
     const commandFirst =
       commandSupported &&
       admitted !== null &&

@@ -63,7 +63,9 @@ export class PageReferenceResolver {
     private readonly accessService: AiConversationAccessService,
   ) {}
 
-  async resolve(input: ResolvePageReferenceInput): Promise<PageResolutionResult> {
+  async resolve(
+    input: ResolvePageReferenceInput,
+  ): Promise<PageResolutionResult> {
     if (!input.userId?.trim() || !input.workspaceId?.trim()) {
       throw new BadRequestException('User and workspace are required');
     }
@@ -89,7 +91,8 @@ export class PageReferenceResolver {
         .map((page) => this.toCandidate(page));
 
       if (matches.length === 0) return { status: 'NOT_FOUND', candidates: [] };
-      if (matches.length > 1) return { status: 'AMBIGUOUS', candidates: matches };
+      if (matches.length > 1)
+        return { status: 'AMBIGUOUS', candidates: matches };
       return {
         status: 'RESOLVED',
         page: matches[0],
@@ -297,7 +300,10 @@ export class PageReferenceResolver {
       // No target may escape the explicitly selected workspace.
       return page.getWorkspaceId() === input.workspaceId ? page : null;
     } catch (error) {
-      if (error instanceof NotFoundException || error instanceof ForbiddenException) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof ForbiddenException
+      ) {
         return null;
       }
       throw error;

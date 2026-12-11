@@ -335,7 +335,9 @@ describe('UseTemplateHandler Regression Tests', () => {
           ),
         ),
       ).rejects.toThrow(
-        new ForbiddenException('This template is not available on the marketplace'),
+        new ForbiddenException(
+          'This template is not available on the marketplace',
+        ),
       );
       expect(freeClaims.claim).not.toHaveBeenCalled();
       expect(realtime.publish).not.toHaveBeenCalled();
@@ -1598,7 +1600,12 @@ describe('UseTemplateHandler Regression Tests', () => {
   describe('Implicit FREE claim on Use', () => {
     const useAs = (userId = claimingUserId, version = versionId) =>
       handler.execute(
-        new UseTemplateCommand(templateId, version, destinationWorkspaceId, userId),
+        new UseTemplateCommand(
+          templateId,
+          version,
+          destinationWorkspaceId,
+          userId,
+        ),
       );
     const freeRelease = (offerTypeAtRelease: TemplateOfferType) =>
       releaseRepository.findByTemplateAndVersion.mockImplementation(
@@ -1630,7 +1637,9 @@ describe('UseTemplateHandler Regression Tests', () => {
         createListing(TemplateListingStatus.PUBLISHED),
       );
       templateVersionRepository.findById.mockResolvedValue(createVersion());
-      templateEntitlementRepository.findByTemplateAndUser.mockResolvedValue(null);
+      templateEntitlementRepository.findByTemplateAndUser.mockResolvedValue(
+        null,
+      );
     });
 
     it('does not claim again when a FREE_CLAIM already exists', async () => {
@@ -1642,7 +1651,9 @@ describe('UseTemplateHandler Regression Tests', () => {
     });
 
     it('keeps a PAID_PURCHASE untouched and lets the buyer use a paid release', async () => {
-      templateListingRepository.findByTemplateId.mockResolvedValue(paidListing());
+      templateListingRepository.findByTemplateId.mockResolvedValue(
+        paidListing(),
+      );
       freeRelease(TemplateOfferType.PAID);
       templateEntitlementRepository.findByTemplateAndUser.mockResolvedValue(
         TemplateEntitlement.restore({
@@ -1658,9 +1669,13 @@ describe('UseTemplateHandler Regression Tests', () => {
     });
 
     it('rejects a PAID template the user has not bought, without claiming', async () => {
-      templateListingRepository.findByTemplateId.mockResolvedValue(paidListing());
+      templateListingRepository.findByTemplateId.mockResolvedValue(
+        paidListing(),
+      );
       await expect(useAs()).rejects.toThrow(
-        new ForbiddenException('You must purchase this template before using it'),
+        new ForbiddenException(
+          'You must purchase this template before using it',
+        ),
       );
       expect(freeClaims.claim).not.toHaveBeenCalled();
       expect(pageProvisioningPort.createPageShell).not.toHaveBeenCalled();
@@ -1670,7 +1685,9 @@ describe('UseTemplateHandler Regression Tests', () => {
       // Listing is FREE now, but the requested version was released as PAID.
       freeRelease(TemplateOfferType.PAID);
       await expect(useAs()).rejects.toThrow(
-        new ForbiddenException('Free claim does not grant access to paid releases'),
+        new ForbiddenException(
+          'Free claim does not grant access to paid releases',
+        ),
       );
       expect(pageProvisioningPort.createPageShell).not.toHaveBeenCalled();
     });
@@ -1710,7 +1727,9 @@ describe('UseTemplateHandler Regression Tests', () => {
         createVersion({ published: false }),
       );
       await expect(useAs()).rejects.toThrow(BadRequestException);
-      expect(releaseRepository.findByTemplateAndVersion).toHaveBeenCalledTimes(1);
+      expect(releaseRepository.findByTemplateAndVersion).toHaveBeenCalledTimes(
+        1,
+      );
       expect(pageProvisioningPort.createPageShell).not.toHaveBeenCalled();
     });
 

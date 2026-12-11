@@ -6,7 +6,10 @@ import { AiConversationResponseDto } from '../../dto/response/ai-conversation.re
 import type { AiHistoryPageResponseDto } from '../../dto/response/ai-history-page.response.dto';
 import { AiConversationAccessService } from '../../services/ai-conversation-access.service';
 import { toAiConversationTitle } from '../../services/ai-conversation-title';
-import { decodeAiHistoryCursor, encodeAiHistoryCursor } from '../ai-history-cursor';
+import {
+  decodeAiHistoryCursor,
+  encodeAiHistoryCursor,
+} from '../ai-history-cursor';
 import { ListConversationsQuery } from './list-conversations.query';
 
 @Injectable()
@@ -45,9 +48,10 @@ export class ListConversationsHandler {
     // Historical GLOBAL chats were saved with a fixed placeholder title.
     // Enrich their responses from the first USER message, without mutating DB.
     const genericIds = visible
-      .filter((conversation) =>
-        !conversation.getTitle()?.trim() ||
-        conversation.getTitle()?.trim() === 'AI Assistant',
+      .filter(
+        (conversation) =>
+          !conversation.getTitle()?.trim() ||
+          conversation.getTitle()?.trim() === 'AI Assistant',
       )
       .map((conversation) => conversation.getId());
     const firstUserContents =

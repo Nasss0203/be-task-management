@@ -1,4 +1,9 @@
-import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { AuthorizationService } from 'src/modules/permission/application/services/authorization.service';
 import { PERMISSIONS } from 'src/modules/permission/constants/permission.constant';
 import { TeamspacePermissionPolicy } from 'src/modules/permission/domain/policies/teamspace-permission.policy';
@@ -44,42 +49,77 @@ export class RevokeTeamspaceInviteLinkHandler {
     if (!(await this.teamspaceRepo.findById(command.teamspaceId))) {
       throw new NotFoundException('Teamspace not found');
     }
-    if (!(await this.authorizationService.authorize({
-      userId: command.userId,
-      permissions: [PERMISSIONS.TEAMSPACE_MEMBER_ADD],
-      target: { type: 'teamspace', id: command.teamspaceId },
-    }))) {
-      throw new ForbiddenException('You do not have permission to revoke teamspace invite links');
+    if (
+      !(await this.authorizationService.authorize({
+        userId: command.userId,
+        permissions: [PERMISSIONS.TEAMSPACE_MEMBER_ADD],
+        target: { type: 'teamspace', id: command.teamspaceId },
+      }))
+    ) {
+      throw new ForbiddenException(
+        'You do not have permission to revoke teamspace invite links',
+      );
     }
 
     await this.uow.runInTransaction(async (context) => {
-      const preliminaryTeamspace = await this.teamspaceRepo.findById(command.teamspaceId, context);
-      if (!preliminaryTeamspace) throw new NotFoundException('Teamspace not found');
-      const preliminaryActor = await this.workspaceMemberRepo.findByWorkspaceAndUser(
-        preliminaryTeamspace.getWorkspaceId(), command.userId, context,
+      const preliminaryTeamspace = await this.teamspaceRepo.findById(
+        command.teamspaceId,
+        context,
       );
-      if (!preliminaryActor) throw new ForbiddenException('Workspace membership required');
+      if (!preliminaryTeamspace)
+        throw new NotFoundException('Teamspace not found');
+      const preliminaryActor =
+        await this.workspaceMemberRepo.findByWorkspaceAndUser(
+          preliminaryTeamspace.getWorkspaceId(),
+          command.userId,
+          context,
+        );
+      if (!preliminaryActor)
+        throw new ForbiddenException('Workspace membership required');
       await this.membershipLock.lockForMembershipChange(
-        preliminaryActor.getId(), command.teamspaceId, command.userId, context,
+        preliminaryActor.getId(),
+        command.teamspaceId,
+        command.userId,
+        context,
       );
-      const link = await this.linkRepo.findByIdForUpdate(command.linkId, context);
+      const link = await this.linkRepo.findByIdForUpdate(
+        command.linkId,
+        context,
+      );
       if (!link || link.getTeamspaceId() !== command.teamspaceId) {
         throw new NotFoundException('Teamspace invite link not found');
       }
-      const teamspace = await this.teamspaceRepo.findById(command.teamspaceId, context);
+      const teamspace = await this.teamspaceRepo.findById(
+        command.teamspaceId,
+        context,
+      );
       if (!teamspace) throw new NotFoundException('Teamspace not found');
       const actor = await this.workspaceMemberRepo.findByWorkspaceAndUser(
-        teamspace.getWorkspaceId(), command.userId, context,
+        teamspace.getWorkspaceId(),
+        command.userId,
+        context,
       );
       const actorMember = actor
         ? await this.memberRepo.findByTeamspaceAndWorkspaceMember(
-            command.teamspaceId, actor.getId(), context,
+            command.teamspaceId,
+            actor.getId(),
+            context,
           )
         : null;
       const actorRole = actorMember?.getRoleName();
-      if (!actor || actor.getId() !== preliminaryActor.getId() || actor.isGuest() || !actorRole ||
-        !TeamspacePermissionPolicy.hasPermission(actorRole, PERMISSIONS.TEAMSPACE_MEMBER_ADD)) {
-        throw new ForbiddenException('You do not have permission to revoke teamspace invite links');
+      if (
+        !actor ||
+        actor.getId() !== preliminaryActor.getId() ||
+        actor.isGuest() ||
+        !actorRole ||
+        !TeamspacePermissionPolicy.hasPermission(
+          actorRole,
+          PERMISSIONS.TEAMSPACE_MEMBER_ADD,
+        )
+      ) {
+        throw new ForbiddenException(
+          'You do not have permission to revoke teamspace invite links',
+        );
       }
       link.revoke();
       await this.linkRepo.save(link, context);

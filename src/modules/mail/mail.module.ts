@@ -22,9 +22,32 @@ import { buildSmtpTransportOptions } from './infrastructure/smtp-transport-optio
         },
         // preview: true,
         template: {
-          dir: existsSync(join(process.cwd(), 'src', 'modules', 'mail', 'infrastructure', 'templates'))
-            ? join(process.cwd(), 'src', 'modules', 'mail', 'infrastructure', 'templates')
-            : join(process.cwd(), 'dist', 'modules', 'mail', 'infrastructure', 'templates'),
+          dir: existsSync(
+            join(
+              process.cwd(),
+              'src',
+              'modules',
+              'mail',
+              'infrastructure',
+              'templates',
+            ),
+          )
+            ? join(
+                process.cwd(),
+                'src',
+                'modules',
+                'mail',
+                'infrastructure',
+                'templates',
+              )
+            : join(
+                process.cwd(),
+                'dist',
+                'modules',
+                'mail',
+                'infrastructure',
+                'templates',
+              ),
           adapter: new HandlebarsTemplateAdapter(),
           options: {
             strict: true,

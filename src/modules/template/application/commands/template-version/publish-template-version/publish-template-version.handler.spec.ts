@@ -26,12 +26,10 @@ describe('PublishTemplateVersionHandler listing pin', () => {
     };
     const handler = new PublishTemplateVersionHandler(
       {
-        findById: jest
-          .fn()
-          .mockResolvedValue({
-            getCreatedBy: () => userId,
-            getWorkspaceId: () => 'workspace',
-          }),
+        findById: jest.fn().mockResolvedValue({
+          getCreatedBy: () => userId,
+          getWorkspaceId: () => 'workspace',
+        }),
       } as never,
       versionRepository as never,
       {
@@ -84,7 +82,11 @@ describe('PublishTemplateVersionHandler listing pin', () => {
 
     await expect(
       handler.execute(
-        new PublishTemplateVersionCommand(templateId, published.getId(), userId),
+        new PublishTemplateVersionCommand(
+          templateId,
+          published.getId(),
+          userId,
+        ),
       ),
     ).rejects.toBeInstanceOf(ConflictException);
     expect(versionRepository.save).not.toHaveBeenCalled();

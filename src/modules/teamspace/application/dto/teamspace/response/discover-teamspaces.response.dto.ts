@@ -9,7 +9,10 @@ export class DiscoverTeamspaceItemResponseDto {
   visibility: TeamspaceVisibility;
   isMember: boolean;
 
-  static fromDomain(teamspace: Teamspace, isMember: boolean): DiscoverTeamspaceItemResponseDto {
+  static fromDomain(
+    teamspace: Teamspace,
+    isMember: boolean,
+  ): DiscoverTeamspaceItemResponseDto {
     return {
       id: teamspace.getId(),
       workspaceId: teamspace.getWorkspaceId(),

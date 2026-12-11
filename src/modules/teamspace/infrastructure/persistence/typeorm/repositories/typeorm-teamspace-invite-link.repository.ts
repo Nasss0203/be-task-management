@@ -14,23 +14,36 @@ export class TypeOrmTeamspaceInviteLinkRepository implements TeamspaceInviteLink
     private readonly repository: Repository<TeamspaceInviteLinkOrmEntity>,
   ) {}
 
-  private getRepository(context?: PersistenceContext): Repository<TeamspaceInviteLinkOrmEntity> {
+  private getRepository(
+    context?: PersistenceContext,
+  ): Repository<TeamspaceInviteLinkOrmEntity> {
     return context
       ? (context as EntityManager).getRepository(TeamspaceInviteLinkOrmEntity)
       : this.repository;
   }
 
-  async save(link: TeamspaceInviteLink, context?: PersistenceContext): Promise<TeamspaceInviteLink> {
-    const saved = await this.getRepository(context).save(TeamspaceInviteLinkMapper.toOrm(link));
+  async save(
+    link: TeamspaceInviteLink,
+    context?: PersistenceContext,
+  ): Promise<TeamspaceInviteLink> {
+    const saved = await this.getRepository(context).save(
+      TeamspaceInviteLinkMapper.toOrm(link),
+    );
     return TeamspaceInviteLinkMapper.toDomain(saved);
   }
 
-  async findById(id: string, context?: PersistenceContext): Promise<TeamspaceInviteLink | null> {
+  async findById(
+    id: string,
+    context?: PersistenceContext,
+  ): Promise<TeamspaceInviteLink | null> {
     const row = await this.getRepository(context).findOne({ where: { id } });
     return row ? TeamspaceInviteLinkMapper.toDomain(row) : null;
   }
 
-  async findByIdForUpdate(id: string, context: PersistenceContext): Promise<TeamspaceInviteLink | null> {
+  async findByIdForUpdate(
+    id: string,
+    context: PersistenceContext,
+  ): Promise<TeamspaceInviteLink | null> {
     const manager = context as EntityManager;
     if (!manager.queryRunner?.isTransactionActive) {
       throw new Error('Invite link row lock requires an active transaction');
@@ -43,14 +56,23 @@ export class TypeOrmTeamspaceInviteLinkRepository implements TeamspaceInviteLink
     return row ? TeamspaceInviteLinkMapper.toDomain(row) : null;
   }
 
-  async findByTokenHash(tokenHash: string, context?: PersistenceContext): Promise<TeamspaceInviteLink | null> {
-    const row = await this.getRepository(context).findOne({ where: { tokenHash } });
+  async findByTokenHash(
+    tokenHash: string,
+    context?: PersistenceContext,
+  ): Promise<TeamspaceInviteLink | null> {
+    const row = await this.getRepository(context).findOne({
+      where: { tokenHash },
+    });
     return row ? TeamspaceInviteLinkMapper.toDomain(row) : null;
   }
 
-  async findByTeamspaceId(teamspaceId: string, context?: PersistenceContext): Promise<TeamspaceInviteLink[]> {
+  async findByTeamspaceId(
+    teamspaceId: string,
+    context?: PersistenceContext,
+  ): Promise<TeamspaceInviteLink[]> {
     const rows = await this.getRepository(context).find({
-      where: { teamspaceId }, order: { createdAt: 'DESC' },
+      where: { teamspaceId },
+      order: { createdAt: 'DESC' },
     });
     return rows.map(TeamspaceInviteLinkMapper.toDomain);
   }

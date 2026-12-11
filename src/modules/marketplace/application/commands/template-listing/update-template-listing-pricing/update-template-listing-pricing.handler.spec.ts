@@ -1,4 +1,8 @@
-import { ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { UpdateTemplateListingPricingHandler } from './update-template-listing-pricing.handler';
 import { UpdateTemplateListingPricingCommand } from './update-template-listing-pricing.command';
 import { TemplateOfferType } from '../../../../domain/enums/template-offer-type.enum';
@@ -49,7 +53,9 @@ describe('UpdateTemplateListingPricingHandler previewMode', () => {
       ),
     };
     templateListingRepository = {
-      findByTemplateId: jest.fn().mockImplementation(() => Promise.resolve(mockListing)),
+      findByTemplateId: jest
+        .fn()
+        .mockImplementation(() => Promise.resolve(mockListing)),
       save: jest.fn().mockImplementation((listing) => Promise.resolve(listing)),
       findTagsByTemplateIds: jest.fn().mockResolvedValue(new Map()),
       findCategoriesByTemplateIds: jest.fn().mockResolvedValue(new Map()),
@@ -249,7 +255,9 @@ describe('UpdateTemplateListingPricingHandler previewMode', () => {
           publishedVerId,
         ),
       ),
-    ).rejects.toThrow('A paid demo that uses the released version requires a LIMITED demo_config');
+    ).rejects.toThrow(
+      'A paid demo that uses the released version requires a LIMITED demo_config',
+    );
   });
   describe('same-version LIMITED demo', () => {
     const publishedVerId = '88888888-8888-4888-8888-888888888888';
@@ -324,7 +332,11 @@ describe('UpdateTemplateListingPricingHandler previewMode', () => {
 
     it('rejects an invalid schema-1 config', async () => {
       await expect(
-        update(publishedVerId, { schema: 1, scope: 'LIMITED', block_ids: ['x'] }),
+        update(publishedVerId, {
+          schema: 1,
+          scope: 'LIMITED',
+          block_ids: ['x'],
+        }),
       ).rejects.toThrow(BadRequestException);
     });
 

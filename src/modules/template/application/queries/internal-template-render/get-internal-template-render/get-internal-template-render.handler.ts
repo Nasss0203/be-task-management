@@ -6,9 +6,7 @@ import { GetInternalTemplateRenderQuery } from './get-internal-template-render.q
 
 @Injectable()
 export class GetInternalTemplateRenderHandler {
-  constructor(
-    private readonly templatePreviewLoader: TemplatePreviewLoader,
-  ) {}
+  constructor(private readonly templatePreviewLoader: TemplatePreviewLoader) {}
 
   execute(
     query: GetInternalTemplateRenderQuery,

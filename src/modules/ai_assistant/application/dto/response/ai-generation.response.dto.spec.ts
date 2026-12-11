@@ -25,7 +25,9 @@ describe('AiGenerationResponseDto sources (M8)', () => {
       }),
     );
 
-    expect(dto.sources).toEqual([{ pageId: 'page-bugs', title: 'Bug tracker' }]);
+    expect(dto.sources).toEqual([
+      { pageId: 'page-bugs', title: 'Bug tracker' },
+    ]);
   });
 
   it('omits sources when the draft had none', () => {

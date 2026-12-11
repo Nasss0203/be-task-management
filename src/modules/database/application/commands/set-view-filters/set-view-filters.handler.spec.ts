@@ -10,14 +10,55 @@ import { SetViewFiltersHandler } from './set-view-filters.handler';
 
 describe('SetViewFiltersHandler', () => {
   const properties = [
-    new DatabaseProperty('name', 'db', 'Name', PropertyType.TITLE, true, false, '0'),
-    new DatabaseProperty('points', 'db', 'Points', PropertyType.NUMBER, false, true, '1'),
-    new DatabaseProperty('due', 'db', 'Due', PropertyType.DATE, false, true, '2'),
-    new DatabaseProperty('status', 'db', 'Status', PropertyType.STATUS, false, true, '3', [
-      new PropertyOption('todo', 'Todo', null, '0'),
-      new PropertyOption('done', 'Done', null, '1'),
-    ]),
-    new DatabaseProperty('people', 'db', 'People', PropertyType.PERSON, false, true, '4'),
+    new DatabaseProperty(
+      'name',
+      'db',
+      'Name',
+      PropertyType.TITLE,
+      true,
+      false,
+      '0',
+    ),
+    new DatabaseProperty(
+      'points',
+      'db',
+      'Points',
+      PropertyType.NUMBER,
+      false,
+      true,
+      '1',
+    ),
+    new DatabaseProperty(
+      'due',
+      'db',
+      'Due',
+      PropertyType.DATE,
+      false,
+      true,
+      '2',
+    ),
+    new DatabaseProperty(
+      'status',
+      'db',
+      'Status',
+      PropertyType.STATUS,
+      false,
+      true,
+      '3',
+      [
+        new PropertyOption('todo', 'Todo', null, '0'),
+        new PropertyOption('done', 'Done', null, '1'),
+      ],
+    ),
+    new DatabaseProperty(
+      'people',
+      'db',
+      'People',
+      PropertyType.PERSON,
+      false,
+      true,
+      '4',
+    ),
   ];
   let view: DatabaseView;
   const viewRepository = {
@@ -25,7 +66,9 @@ describe('SetViewFiltersHandler', () => {
     save: jest.fn(),
   };
   const databaseRepository = {
-    findById: jest.fn(() => Promise.resolve({ getProperties: () => properties })),
+    findById: jest.fn(() =>
+      Promise.resolve({ getProperties: () => properties }),
+    ),
   };
   const publisher = { publish: jest.fn() };
   const handler = new SetViewFiltersHandler(
@@ -63,12 +106,30 @@ describe('SetViewFiltersHandler', () => {
   });
 
   it.each([
-    ['operator of another type', { propertyId: 'points', operator: 'contains', value: '3' }],
-    ['unsupported property type', { propertyId: 'people', operator: 'is_empty' }],
-    ['number given as string', { propertyId: 'points', operator: 'gt', value: '3' }],
-    ['malformed date', { propertyId: 'due', operator: 'on', value: '30/10/2026' }],
-    ['option from elsewhere', { propertyId: 'status', operator: 'is', value: 'other' }],
-    ['text given as number', { propertyId: 'name', operator: 'equals', value: 3 }],
+    [
+      'operator of another type',
+      { propertyId: 'points', operator: 'contains', value: '3' },
+    ],
+    [
+      'unsupported property type',
+      { propertyId: 'people', operator: 'is_empty' },
+    ],
+    [
+      'number given as string',
+      { propertyId: 'points', operator: 'gt', value: '3' },
+    ],
+    [
+      'malformed date',
+      { propertyId: 'due', operator: 'on', value: '30/10/2026' },
+    ],
+    [
+      'option from elsewhere',
+      { propertyId: 'status', operator: 'is', value: 'other' },
+    ],
+    [
+      'text given as number',
+      { propertyId: 'name', operator: 'equals', value: 3 },
+    ],
   ])('rejects %s', async (_, filter) => {
     await expect(run([filter])).rejects.toBeInstanceOf(BadRequestException);
     expect(viewRepository.save).not.toHaveBeenCalled();

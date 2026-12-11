@@ -87,7 +87,11 @@ export class TypeOrmTemplatePurchaseRepository implements TemplatePurchaseReposi
   ): Promise<FindPurchaseHistoryResult> {
     const qb = this.getRepo(context)
       .createQueryBuilder('purchase')
-      .leftJoin(PageTemplateOrmEntity, 'template', 'template.id = purchase.templateId')
+      .leftJoin(
+        PageTemplateOrmEntity,
+        'template',
+        'template.id = purchase.templateId',
+      )
       .leftJoin(
         PageTemplateVersionOrmEntity,
         'version',

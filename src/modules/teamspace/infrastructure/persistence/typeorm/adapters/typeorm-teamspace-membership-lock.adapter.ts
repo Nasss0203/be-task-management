@@ -22,16 +22,21 @@ export class TypeOrmTeamspaceMembershipLock implements TeamspaceMembershipLock {
       `SELECT id FROM workspace_members WHERE id = $1 AND workspace_id = $2 FOR UPDATE`,
       [workspaceMemberId, workspaceId],
     );
-    if (member.length === 0) throw new NotFoundException('Workspace member not found');
+    if (member.length === 0)
+      throw new NotFoundException('Workspace member not found');
     await this.lockActiveWorkspace(workspaceId, manager);
   }
 
-  private async lockActiveWorkspace(workspaceId: string, manager: EntityManager): Promise<void> {
+  private async lockActiveWorkspace(
+    workspaceId: string,
+    manager: EntityManager,
+  ): Promise<void> {
     const workspace = await manager.query<Array<{ id: string }>>(
       `SELECT id FROM workspaces WHERE id = $1 AND deleted_at IS NULL FOR SHARE`,
       [workspaceId],
     );
-    if (workspace.length === 0) throw new NotFoundException('Workspace not found');
+    if (workspace.length === 0)
+      throw new NotFoundException('Workspace not found');
   }
 
   async lockForMembershipChange(

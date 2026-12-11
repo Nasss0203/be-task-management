@@ -1,6 +1,10 @@
 import { randomUUID } from 'crypto';
 
-export type TeamspaceInviteLinkStatus = 'ACTIVE' | 'REVOKED' | 'EXPIRED' | 'EXHAUSTED';
+export type TeamspaceInviteLinkStatus =
+  | 'ACTIVE'
+  | 'REVOKED'
+  | 'EXPIRED'
+  | 'EXHAUSTED';
 
 export class TeamspaceInviteLink {
   private constructor(
@@ -25,8 +29,16 @@ export class TeamspaceInviteLink {
   }): TeamspaceInviteLink {
     const now = new Date();
     return new TeamspaceInviteLink(
-      randomUUID(), params.teamspaceId, params.tokenHash, params.createdBy,
-      params.expiresAt, params.maxUses, 0, null, now, now,
+      randomUUID(),
+      params.teamspaceId,
+      params.tokenHash,
+      params.createdBy,
+      params.expiresAt,
+      params.maxUses,
+      0,
+      null,
+      now,
+      now,
     );
   }
 
@@ -43,26 +55,59 @@ export class TeamspaceInviteLink {
     updatedAt: Date;
   }): TeamspaceInviteLink {
     return new TeamspaceInviteLink(
-      params.id, params.teamspaceId, params.tokenHash, params.createdBy,
-      params.expiresAt, params.maxUses, params.useCount, params.revokedAt,
-      params.createdAt, params.updatedAt,
+      params.id,
+      params.teamspaceId,
+      params.tokenHash,
+      params.createdBy,
+      params.expiresAt,
+      params.maxUses,
+      params.useCount,
+      params.revokedAt,
+      params.createdAt,
+      params.updatedAt,
     );
   }
 
-  getId(): string { return this.id; }
-  getTeamspaceId(): string { return this.teamspaceId; }
-  getTokenHash(): string { return this.tokenHash; }
-  getCreatedBy(): string | null { return this.createdBy; }
-  getExpiresAt(): Date { return this.expiresAt; }
-  getMaxUses(): number | null { return this.maxUses; }
-  getUseCount(): number { return this.useCount; }
-  getRevokedAt(): Date | null { return this.revokedAt; }
-  getCreatedAt(): Date { return this.createdAt; }
-  getUpdatedAt(): Date { return this.updatedAt; }
+  getId(): string {
+    return this.id;
+  }
+  getTeamspaceId(): string {
+    return this.teamspaceId;
+  }
+  getTokenHash(): string {
+    return this.tokenHash;
+  }
+  getCreatedBy(): string | null {
+    return this.createdBy;
+  }
+  getExpiresAt(): Date {
+    return this.expiresAt;
+  }
+  getMaxUses(): number | null {
+    return this.maxUses;
+  }
+  getUseCount(): number {
+    return this.useCount;
+  }
+  getRevokedAt(): Date | null {
+    return this.revokedAt;
+  }
+  getCreatedAt(): Date {
+    return this.createdAt;
+  }
+  getUpdatedAt(): Date {
+    return this.updatedAt;
+  }
 
-  isRevoked(): boolean { return this.revokedAt !== null; }
-  isExpired(now = new Date()): boolean { return this.expiresAt <= now; }
-  isExhausted(): boolean { return this.maxUses !== null && this.useCount >= this.maxUses; }
+  isRevoked(): boolean {
+    return this.revokedAt !== null;
+  }
+  isExpired(now = new Date()): boolean {
+    return this.expiresAt <= now;
+  }
+  isExhausted(): boolean {
+    return this.maxUses !== null && this.useCount >= this.maxUses;
+  }
 
   getStatus(now = new Date()): TeamspaceInviteLinkStatus {
     if (this.isRevoked()) return 'REVOKED';
@@ -71,7 +116,9 @@ export class TeamspaceInviteLink {
     return 'ACTIVE';
   }
 
-  canBeUsed(now = new Date()): boolean { return this.getStatus(now) === 'ACTIVE'; }
+  canBeUsed(now = new Date()): boolean {
+    return this.getStatus(now) === 'ACTIVE';
+  }
 
   recordSuccessfulUse(now = new Date()): void {
     if (!this.canBeUsed(now)) throw new Error('Invite link cannot be used');

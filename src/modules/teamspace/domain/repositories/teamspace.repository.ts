@@ -49,7 +49,10 @@ export interface TeamspaceRepository {
     limit: number,
     offset: number,
     context?: PersistenceContext,
-  ): Promise<{ items: Array<{ teamspace: Teamspace; isMember: boolean }>; total: number }>;
+  ): Promise<{
+    items: Array<{ teamspace: Teamspace; isMember: boolean }>;
+    total: number;
+  }>;
 
   findPrivateSummariesNotJoined(
     workspaceId: string,

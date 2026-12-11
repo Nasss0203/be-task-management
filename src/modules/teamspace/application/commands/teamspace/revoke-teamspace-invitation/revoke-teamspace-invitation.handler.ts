@@ -1,4 +1,10 @@
-import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { AuthorizationService } from 'src/modules/permission/application/services/authorization.service';
 import { PERMISSIONS } from 'src/modules/permission/constants/permission.constant';
 import { TeamspacePermissionPolicy } from 'src/modules/permission/domain/policies/teamspace-permission.policy';
@@ -47,41 +53,74 @@ export class RevokeTeamspaceInvitationHandler {
     if (!(await this.teamspaceRepo.findById(initial.getTeamspaceId()))) {
       throw new NotFoundException('Teamspace not found');
     }
-    if (!(await this.authorizationService.authorize({
-      userId: command.userId,
-      permissions: [PERMISSIONS.TEAMSPACE_MEMBER_ADD],
-      target: { type: 'teamspace', id: initial.getTeamspaceId() },
-    }))) {
-      throw new ForbiddenException('You do not have permission to revoke teamspace invitations');
+    if (
+      !(await this.authorizationService.authorize({
+        userId: command.userId,
+        permissions: [PERMISSIONS.TEAMSPACE_MEMBER_ADD],
+        target: { type: 'teamspace', id: initial.getTeamspaceId() },
+      }))
+    ) {
+      throw new ForbiddenException(
+        'You do not have permission to revoke teamspace invitations',
+      );
     }
 
     await this.uow.runInTransaction(async (context) => {
       await this.membershipLock.lockForMembershipChange(
-        initial.getWorkspaceMemberId(), initial.getTeamspaceId(), command.userId, context,
+        initial.getWorkspaceMemberId(),
+        initial.getTeamspaceId(),
+        command.userId,
+        context,
       );
-      const invitation = await this.invitationRepo.findByIdForUpdate(command.invitationId, context);
-      if (!invitation || invitation.getTeamspaceId() !== initial.getTeamspaceId() ||
-        invitation.getWorkspaceMemberId() !== initial.getWorkspaceMemberId()) {
+      const invitation = await this.invitationRepo.findByIdForUpdate(
+        command.invitationId,
+        context,
+      );
+      if (
+        !invitation ||
+        invitation.getTeamspaceId() !== initial.getTeamspaceId() ||
+        invitation.getWorkspaceMemberId() !== initial.getWorkspaceMemberId()
+      ) {
         throw new NotFoundException('Teamspace invitation not found');
       }
-      const teamspace = await this.teamspaceRepo.findById(invitation.getTeamspaceId(), context);
+      const teamspace = await this.teamspaceRepo.findById(
+        invitation.getTeamspaceId(),
+        context,
+      );
       if (!teamspace) throw new NotFoundException('Teamspace not found');
       const actor = await this.workspaceMemberRepo.findByWorkspaceAndUser(
-        teamspace.getWorkspaceId(), command.userId, context,
+        teamspace.getWorkspaceId(),
+        command.userId,
+        context,
       );
       const actorMember = actor
-        ? await this.memberRepo.findByTeamspaceAndWorkspaceMember(teamspace.getId(), actor.getId(), context)
+        ? await this.memberRepo.findByTeamspaceAndWorkspaceMember(
+            teamspace.getId(),
+            actor.getId(),
+            context,
+          )
         : null;
       const actorRole = actorMember?.getRoleName();
-      if (!actor || actor.isGuest() || !actorRole ||
-        !TeamspacePermissionPolicy.hasPermission(actorRole, PERMISSIONS.TEAMSPACE_MEMBER_ADD)) {
-        throw new ForbiddenException('You do not have permission to revoke teamspace invitations');
+      if (
+        !actor ||
+        actor.isGuest() ||
+        !actorRole ||
+        !TeamspacePermissionPolicy.hasPermission(
+          actorRole,
+          PERMISSIONS.TEAMSPACE_MEMBER_ADD,
+        )
+      ) {
+        throw new ForbiddenException(
+          'You do not have permission to revoke teamspace invitations',
+        );
       }
 
       if (invitation.getStatus() === TeamspaceInvitationStatus.REVOKED) return;
       const now = new Date();
       if (!invitation.canAccept(now)) {
-        throw new ConflictException('Teamspace invitation is no longer pending');
+        throw new ConflictException(
+          'Teamspace invitation is no longer pending',
+        );
       }
       invitation.revoke(now);
       await this.invitationRepo.save(invitation, context);

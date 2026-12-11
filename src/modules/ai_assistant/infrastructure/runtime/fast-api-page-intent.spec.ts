@@ -33,8 +33,9 @@ describe('FastApiAiRuntimeAdapter page intent', () => {
 
   it('extracts only, using internal auth and no target id', async () => {
     const { adapter, post } = setup(good);
-    await expect(adapter.extract('Thêm checklist QA vào page Release 2.0'))
-      .resolves.toEqual(good);
+    await expect(
+      adapter.extract('Thêm checklist QA vào page Release 2.0'),
+    ).resolves.toEqual(good);
     expect(post).toHaveBeenCalledWith(
       'http://ai.test/internal/v1/page-intent',
       { instruction: 'Thêm checklist QA vào page Release 2.0' },
@@ -50,7 +51,9 @@ describe('FastApiAiRuntimeAdapter page intent', () => {
 
   it('sends the real Page titles found in the sentence (G2a)', async () => {
     const { adapter, post } = setup(good);
-    await adapter.extract('Thêm checklist QA vào page Release 2.0', undefined, ['Release 2.0']);
+    await adapter.extract('Thêm checklist QA vào page Release 2.0', undefined, [
+      'Release 2.0',
+    ]);
     expect(post.mock.calls[0][1]).toEqual({
       instruction: 'Thêm checklist QA vào page Release 2.0',
       pageTitles: ['Release 2.0'],
@@ -62,13 +65,21 @@ describe('FastApiAiRuntimeAdapter page intent', () => {
     { ...good, result: { ...good.result, pageReference: 'Invented' } },
     { ...good, result: { ...good.result, needsClarification: true } },
     { ...good, result: { ...good.result, instruction: null } },
-    { ...good, result: { ...good.result, referenceType: 'CURRENT_PAGE', pageReference: null } },
+    {
+      ...good,
+      result: {
+        ...good.result,
+        referenceType: 'CURRENT_PAGE',
+        pageReference: null,
+      },
+    },
     { ...good, provider: null },
     { ...good, unexpected: true },
     null,
   ])('rejects malformed FastAPI response %#', async (value) => {
-    await expect(setup(value).adapter.extract('Thêm checklist QA vào page Release 2.0'))
-      .rejects.toThrow(BadGatewayException);
+    await expect(
+      setup(value).adapter.extract('Thêm checklist QA vào page Release 2.0'),
+    ).rejects.toThrow(BadGatewayException);
   });
 
   it('permits unresolved target without inventing page id', async () => {
@@ -82,7 +93,8 @@ describe('FastApiAiRuntimeAdapter page intent', () => {
         needsClarification: true,
       },
     };
-    await expect(setup(unresolved).adapter.extract('Thêm checklist QA vào page hôm qua'))
-      .resolves.toEqual(unresolved);
+    await expect(
+      setup(unresolved).adapter.extract('Thêm checklist QA vào page hôm qua'),
+    ).resolves.toEqual(unresolved);
   });
 });

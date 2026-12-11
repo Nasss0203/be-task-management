@@ -1,6 +1,10 @@
 import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
 import { Test, TestingModule } from '@nestjs/testing';
-import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PersistenceContext } from 'src/shared/infrastructure/persistence/persistence-context';
 import {
   ActivityAction,
@@ -79,7 +83,9 @@ describe('DeleteWorkspaceMemberHandler', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     mockTeamspaceOwnershipGuard.assertCanRemoveWorkspaceMember.mockReset();
-    mockTeamspaceOwnershipGuard.assertCanRemoveWorkspaceMember.mockResolvedValue(undefined);
+    mockTeamspaceOwnershipGuard.assertCanRemoveWorkspaceMember.mockResolvedValue(
+      undefined,
+    );
     mockTeamspaceOwnershipGuard.handOverTeamspacesOf.mockReset();
     mockTeamspaceOwnershipGuard.handOverTeamspacesOf.mockResolvedValue([]);
     mockNotifications.createNotification.mockReset();
@@ -170,12 +176,9 @@ describe('DeleteWorkspaceMemberHandler', () => {
     );
 
     expect(mockUow.runInTransaction).toHaveBeenCalled();
-    expect(mockTeamspaceOwnershipGuard.handOverTeamspacesOf).toHaveBeenCalledWith(
-      'ws-1',
-      'member-1',
-      'user-1',
-      mockManager,
-    );
+    expect(
+      mockTeamspaceOwnershipGuard.handOverTeamspacesOf,
+    ).toHaveBeenCalledWith('ws-1', 'member-1', 'user-1', mockManager);
     expect(
       mockTeamspaceOwnershipGuard.assertCanRemoveWorkspaceMember,
     ).not.toHaveBeenCalled();
@@ -246,7 +249,9 @@ describe('DeleteWorkspaceMemberHandler', () => {
     expect(
       mockWorkspaceMemberRepository.deleteByWorkspaceAndUser,
     ).not.toHaveBeenCalled();
-    expect(mockTeamspaceOwnershipGuard.assertCanRemoveWorkspaceMember).not.toHaveBeenCalled();
+    expect(
+      mockTeamspaceOwnershipGuard.assertCanRemoveWorkspaceMember,
+    ).not.toHaveBeenCalled();
     expect(mockCreateActivityService.create).not.toHaveBeenCalled();
     expect(
       mockUserProfilePreferenceService.updateLastActiveWorkspace,
@@ -361,21 +366,35 @@ describe('DeleteWorkspaceMemberHandler', () => {
         new DeleteWorkspaceMemberCommand('ws-1', 'user-1', 'user-1'),
       ),
     ).rejects.toBeInstanceOf(ConflictException);
-    expect(mockTeamspaceOwnershipGuard.handOverTeamspacesOf).not.toHaveBeenCalled();
-    expect(mockWorkspaceMemberRepository.deleteByWorkspaceAndUser).not.toHaveBeenCalled();
+    expect(
+      mockTeamspaceOwnershipGuard.handOverTeamspacesOf,
+    ).not.toHaveBeenCalled();
+    expect(
+      mockWorkspaceMemberRepository.deleteByWorkspaceAndUser,
+    ).not.toHaveBeenCalled();
     expect(mockCreateActivityService.create).not.toHaveBeenCalled();
   });
 
   it('allows removal when other Teamspace owners remain or the member owns none', async () => {
     for (const userId of ['owner-with-peers', 'no-teamspace']) {
       mockWorkspaceMemberRepository.findByWorkspaceAndUser
-        .mockResolvedValueOnce(member(`member-${userId}`, userId, WorkspaceRole.MEMBER))
-        .mockResolvedValueOnce(member('actor-1', 'actor-1', WorkspaceRole.OWNER));
-      await handler.execute(new DeleteWorkspaceMemberCommand('ws-1', userId, 'actor-1'));
+        .mockResolvedValueOnce(
+          member(`member-${userId}`, userId, WorkspaceRole.MEMBER),
+        )
+        .mockResolvedValueOnce(
+          member('actor-1', 'actor-1', WorkspaceRole.OWNER),
+        );
+      await handler.execute(
+        new DeleteWorkspaceMemberCommand('ws-1', userId, 'actor-1'),
+      );
     }
 
-    expect(mockWorkspaceMemberRepository.deleteByWorkspaceAndUser).toHaveBeenCalledTimes(2);
-    expect(mockTeamspaceOwnershipGuard.handOverTeamspacesOf).toHaveBeenCalledTimes(2);
+    expect(
+      mockWorkspaceMemberRepository.deleteByWorkspaceAndUser,
+    ).toHaveBeenCalledTimes(2);
+    expect(
+      mockTeamspaceOwnershipGuard.handOverTeamspacesOf,
+    ).toHaveBeenCalledTimes(2);
     expect(mockNotifications.createNotification).not.toHaveBeenCalled();
   });
 
@@ -392,24 +411,40 @@ describe('DeleteWorkspaceMemberHandler', () => {
         new DeleteWorkspaceMemberCommand('ws-1', 'user-1', 'user-1'),
       ),
     ).rejects.toBeInstanceOf(ConflictException);
-    expect(mockWorkspaceMemberRepository.deleteByWorkspaceAndUser).not.toHaveBeenCalled();
-    expect(mockUserProfilePreferenceService.updateLastActiveWorkspace).not.toHaveBeenCalled();
+    expect(
+      mockWorkspaceMemberRepository.deleteByWorkspaceAndUser,
+    ).not.toHaveBeenCalled();
+    expect(
+      mockUserProfilePreferenceService.updateLastActiveWorkspace,
+    ).not.toHaveBeenCalled();
   });
 
   it('preserves not-found and authorization errors before the guard', async () => {
-    mockWorkspaceMemberRepository.findByWorkspaceAndUser.mockResolvedValueOnce(null);
+    mockWorkspaceMemberRepository.findByWorkspaceAndUser.mockResolvedValueOnce(
+      null,
+    );
     await expect(
-      handler.execute(new DeleteWorkspaceMemberCommand('ws-1', 'missing', 'actor-1')),
+      handler.execute(
+        new DeleteWorkspaceMemberCommand('ws-1', 'missing', 'actor-1'),
+      ),
     ).rejects.toBeInstanceOf(NotFoundException);
 
     mockWorkspaceMemberRepository.findByWorkspaceAndUser
       .mockResolvedValueOnce(member('member-1', 'user-1', WorkspaceRole.MEMBER))
-      .mockResolvedValueOnce(member('actor-1', 'actor-1', WorkspaceRole.MEMBER));
+      .mockResolvedValueOnce(
+        member('actor-1', 'actor-1', WorkspaceRole.MEMBER),
+      );
     await expect(
-      handler.execute(new DeleteWorkspaceMemberCommand('ws-1', 'user-1', 'actor-1')),
+      handler.execute(
+        new DeleteWorkspaceMemberCommand('ws-1', 'user-1', 'actor-1'),
+      ),
     ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(mockTeamspaceOwnershipGuard.assertCanRemoveWorkspaceMember).not.toHaveBeenCalled();
-    expect(mockTeamspaceOwnershipGuard.handOverTeamspacesOf).not.toHaveBeenCalled();
+    expect(
+      mockTeamspaceOwnershipGuard.assertCanRemoveWorkspaceMember,
+    ).not.toHaveBeenCalled();
+    expect(
+      mockTeamspaceOwnershipGuard.handOverTeamspacesOf,
+    ).not.toHaveBeenCalled();
   });
 
   it('lets an owner remove another owner after locking both memberships', async () => {
@@ -417,23 +452,23 @@ describe('DeleteWorkspaceMemberHandler', () => {
       .mockResolvedValueOnce(member('owner-2', 'user-2', WorkspaceRole.OWNER))
       .mockResolvedValueOnce(member('actor-1', 'actor-1', WorkspaceRole.OWNER));
 
-    await handler.execute(new DeleteWorkspaceMemberCommand('ws-1', 'user-2', 'actor-1'));
+    await handler.execute(
+      new DeleteWorkspaceMemberCommand('ws-1', 'user-2', 'actor-1'),
+    );
 
-    expect(mockWorkspaceMemberRepository.lockMembersForUpdate).toHaveBeenCalledWith(
-      'ws-1',
-      ['user-2', 'actor-1'],
-      mockManager,
+    expect(
+      mockWorkspaceMemberRepository.lockMembersForUpdate,
+    ).toHaveBeenCalledWith('ws-1', ['user-2', 'actor-1'], mockManager);
+    expect(
+      mockWorkspaceMemberRepository.lockMembersForUpdate.mock
+        .invocationCallOrder[0],
+    ).toBeLessThan(
+      mockWorkspaceMemberRepository.findByWorkspaceAndUser.mock
+        .invocationCallOrder[0],
     );
     expect(
-      mockWorkspaceMemberRepository.lockMembersForUpdate.mock.invocationCallOrder[0],
-    ).toBeLessThan(
-      mockWorkspaceMemberRepository.findByWorkspaceAndUser.mock.invocationCallOrder[0],
-    );
-    expect(mockWorkspaceMemberRepository.deleteByWorkspaceAndUser).toHaveBeenCalledWith(
-      'ws-1',
-      'user-2',
-      mockManager,
-    );
+      mockWorkspaceMemberRepository.deleteByWorkspaceAndUser,
+    ).toHaveBeenCalledWith('ws-1', 'user-2', mockManager);
   });
 
   it('rejects an actor whose own owner membership was removed concurrently', async () => {
@@ -442,9 +477,13 @@ describe('DeleteWorkspaceMemberHandler', () => {
       .mockResolvedValueOnce(null);
 
     await expect(
-      handler.execute(new DeleteWorkspaceMemberCommand('ws-1', 'user-2', 'actor-1')),
+      handler.execute(
+        new DeleteWorkspaceMemberCommand('ws-1', 'user-2', 'actor-1'),
+      ),
     ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(mockWorkspaceMemberRepository.deleteByWorkspaceAndUser).not.toHaveBeenCalled();
+    expect(
+      mockWorkspaceMemberRepository.deleteByWorkspaceAndUser,
+    ).not.toHaveBeenCalled();
   });
 
   it('does not take member locks for a self leave', async () => {
@@ -452,9 +491,13 @@ describe('DeleteWorkspaceMemberHandler', () => {
       member('member-1', 'user-1', WorkspaceRole.MEMBER),
     );
 
-    await handler.execute(new DeleteWorkspaceMemberCommand('ws-1', 'user-1', 'user-1'));
+    await handler.execute(
+      new DeleteWorkspaceMemberCommand('ws-1', 'user-1', 'user-1'),
+    );
 
-    expect(mockWorkspaceMemberRepository.lockMembersForUpdate).not.toHaveBeenCalled();
+    expect(
+      mockWorkspaceMemberRepository.lockMembersForUpdate,
+    ).not.toHaveBeenCalled();
   });
 
   it('propagates a guard database error and never deletes the member', async () => {
@@ -467,9 +510,13 @@ describe('DeleteWorkspaceMemberHandler', () => {
     );
 
     await expect(
-      handler.execute(new DeleteWorkspaceMemberCommand('ws-1', 'user-1', 'actor-1')),
+      handler.execute(
+        new DeleteWorkspaceMemberCommand('ws-1', 'user-1', 'actor-1'),
+      ),
     ).rejects.toBe(error);
-    expect(mockWorkspaceMemberRepository.deleteByWorkspaceAndUser).not.toHaveBeenCalled();
+    expect(
+      mockWorkspaceMemberRepository.deleteByWorkspaceAndUser,
+    ).not.toHaveBeenCalled();
     expect(mockNotifications.createNotification).not.toHaveBeenCalled();
   });
 

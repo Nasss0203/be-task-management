@@ -3,7 +3,13 @@ import { normalizeTemplateTags } from './template-tags';
 describe('normalizeTemplateTags', () => {
   it('normalizes to lowercase slugs and removes duplicates', () => {
     expect(
-      normalizeTemplateTags([' Project Mgmt ', 'project-mgmt', 'CRM', 'sales__ops', '']),
+      normalizeTemplateTags([
+        ' Project Mgmt ',
+        'project-mgmt',
+        'CRM',
+        'sales__ops',
+        '',
+      ]),
     ).toEqual(['project-mgmt', 'crm', 'sales-ops']);
   });
 

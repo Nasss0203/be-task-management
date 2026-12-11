@@ -1,4 +1,10 @@
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { AuthorizationService } from 'src/modules/permission/application/services/authorization.service';
 import { PERMISSIONS } from 'src/modules/permission/constants/permission.constant';
 import { TeamspacePermissionPolicy } from 'src/modules/permission/domain/policies/teamspace-permission.policy';
@@ -39,46 +45,79 @@ export class UpdateTeamspaceJoinSettingsHandler {
     private readonly realtime: RealtimePublisher,
   ) {}
 
-  async execute(command: UpdateTeamspaceJoinSettingsCommand): Promise<TeamspaceResponseDto> {
+  async execute(
+    command: UpdateTeamspaceJoinSettingsCommand,
+  ): Promise<TeamspaceResponseDto> {
     if (!Object.values(TeamspaceVisibility).includes(command.visibility)) {
       throw new BadRequestException('Invalid teamspace visibility');
     }
     if (!(await this.teamspaceRepo.findById(command.teamspaceId))) {
       throw new NotFoundException('Teamspace not found');
     }
-    if (!(await this.authorizationService.authorize({
-      userId: command.userId,
-      permissions: [PERMISSIONS.TEAMSPACE_UPDATE],
-      target: { type: 'teamspace', id: command.teamspaceId },
-    }))) {
-      throw new ForbiddenException('You do not have permission to update teamspace settings');
+    if (
+      !(await this.authorizationService.authorize({
+        userId: command.userId,
+        permissions: [PERMISSIONS.TEAMSPACE_UPDATE],
+        target: { type: 'teamspace', id: command.teamspaceId },
+      }))
+    ) {
+      throw new ForbiddenException(
+        'You do not have permission to update teamspace settings',
+      );
     }
 
     const saved = await this.uow.runInTransaction(async (context) => {
-      const initialTeamspace = await this.teamspaceRepo.findById(command.teamspaceId, context);
-      if (!initialTeamspace) throw new NotFoundException('Teamspace not found');
-      const initialActor = await this.workspaceMemberRepo.findByWorkspaceAndUser(
-        initialTeamspace.getWorkspaceId(), command.userId, context,
+      const initialTeamspace = await this.teamspaceRepo.findById(
+        command.teamspaceId,
+        context,
       );
-      if (!initialActor) throw new ForbiddenException('Workspace membership required');
+      if (!initialTeamspace) throw new NotFoundException('Teamspace not found');
+      const initialActor =
+        await this.workspaceMemberRepo.findByWorkspaceAndUser(
+          initialTeamspace.getWorkspaceId(),
+          command.userId,
+          context,
+        );
+      if (!initialActor)
+        throw new ForbiddenException('Workspace membership required');
       await this.membershipLock.lockForMembershipChange(
-        initialActor.getId(), command.teamspaceId, command.userId, context,
+        initialActor.getId(),
+        command.teamspaceId,
+        command.userId,
+        context,
       );
 
-      const teamspace = await this.teamspaceRepo.findById(command.teamspaceId, context);
+      const teamspace = await this.teamspaceRepo.findById(
+        command.teamspaceId,
+        context,
+      );
       if (!teamspace) throw new NotFoundException('Teamspace not found');
       const actor = await this.workspaceMemberRepo.findByWorkspaceAndUser(
-        teamspace.getWorkspaceId(), command.userId, context,
+        teamspace.getWorkspaceId(),
+        command.userId,
+        context,
       );
       const actorMember = actor
         ? await this.memberRepo.findByTeamspaceAndWorkspaceMember(
-            command.teamspaceId, actor.getId(), context,
+            command.teamspaceId,
+            actor.getId(),
+            context,
           )
         : null;
       const actorRole = actorMember?.getRoleName();
-      if (!actor || actor.getId() !== initialActor.getId() || actor.isGuest() || !actorRole ||
-        !TeamspacePermissionPolicy.hasPermission(actorRole, PERMISSIONS.TEAMSPACE_UPDATE)) {
-        throw new ForbiddenException('You do not have permission to update teamspace settings');
+      if (
+        !actor ||
+        actor.getId() !== initialActor.getId() ||
+        actor.isGuest() ||
+        !actorRole ||
+        !TeamspacePermissionPolicy.hasPermission(
+          actorRole,
+          PERMISSIONS.TEAMSPACE_UPDATE,
+        )
+      ) {
+        throw new ForbiddenException(
+          'You do not have permission to update teamspace settings',
+        );
       }
 
       teamspace.update({ visibility: command.visibility });

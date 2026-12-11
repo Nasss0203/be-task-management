@@ -11,5 +11,8 @@ export function toAiConversationTitle(content: string): string | null {
   const characters = Array.from(normalized);
   if (characters.length <= TITLE_LIMIT) return normalized;
 
-  return `${characters.slice(0, TITLE_LIMIT - 1).join('').trimEnd()}…`;
+  return `${characters
+    .slice(0, TITLE_LIMIT - 1)
+    .join('')
+    .trimEnd()}…`;
 }

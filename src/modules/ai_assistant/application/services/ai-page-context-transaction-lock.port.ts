@@ -2,5 +2,9 @@ import type { PersistenceContext } from 'src/shared/infrastructure/persistence/p
 
 /** Locks the Page context until the caller's transaction ends. */
 export interface AiPageContextTransactionLocker {
-  lock(pageId: string, context: PersistenceContext, userId: string): Promise<void>;
+  lock(
+    pageId: string,
+    context: PersistenceContext,
+    userId: string,
+  ): Promise<void>;
 }

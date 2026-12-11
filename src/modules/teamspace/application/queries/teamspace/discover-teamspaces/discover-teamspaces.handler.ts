@@ -1,5 +1,8 @@
 import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
-import { DiscoverTeamspacesResponseDto, DiscoverTeamspaceItemResponseDto } from 'src/modules/teamspace/application/dto/teamspace/response/discover-teamspaces.response.dto';
+import {
+  DiscoverTeamspacesResponseDto,
+  DiscoverTeamspaceItemResponseDto,
+} from 'src/modules/teamspace/application/dto/teamspace/response/discover-teamspaces.response.dto';
 import type { TeamspaceRepository } from 'src/modules/teamspace/domain/repositories/teamspace.repository';
 import { TEAMSPACE_TYPES } from 'src/modules/teamspace/teamspace.types';
 import type { WorkspaceMemberRepository } from 'src/modules/workspace/domain/repositories/workspace-member.repository';
@@ -15,20 +18,30 @@ export class DiscoverTeamspacesHandler {
     private readonly workspaceMemberRepo: WorkspaceMemberRepository,
   ) {}
 
-  async execute(query: DiscoverTeamspacesQuery): Promise<DiscoverTeamspacesResponseDto> {
+  async execute(
+    query: DiscoverTeamspacesQuery,
+  ): Promise<DiscoverTeamspacesResponseDto> {
     const actor = await this.workspaceMemberRepo.findByWorkspaceAndUser(
-      query.workspaceId, query.userId,
+      query.workspaceId,
+      query.userId,
     );
     if (!actor || actor.isGuest()) {
-      throw new ForbiddenException('Workspace membership required to discover teamspaces');
+      throw new ForbiddenException(
+        'Workspace membership required to discover teamspaces',
+      );
     }
 
-    const { items, total } = await this.teamspaceRepo.findOpenByWorkspaceAndUser(
-      query.workspaceId, query.userId, query.limit, (query.page - 1) * query.limit,
-    );
+    const { items, total } =
+      await this.teamspaceRepo.findOpenByWorkspaceAndUser(
+        query.workspaceId,
+        query.userId,
+        query.limit,
+        (query.page - 1) * query.limit,
+      );
     return {
       items: items.map(({ teamspace, isMember }) =>
-        DiscoverTeamspaceItemResponseDto.fromDomain(teamspace, isMember)),
+        DiscoverTeamspaceItemResponseDto.fromDomain(teamspace, isMember),
+      ),
       total,
       page: query.page,
       limit: query.limit,

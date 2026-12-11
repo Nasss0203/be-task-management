@@ -61,8 +61,13 @@ export class TypeOrmTeamspaceRepository implements TeamspaceRepository {
   ): Promise<Teamspace | null> {
     const repository = this.getRepo(context);
 
-    const orm = await repository.createQueryBuilder('teamspace')
-      .innerJoin('teamspace.workspace', 'workspace', 'workspace.deleted_at IS NULL')
+    const orm = await repository
+      .createQueryBuilder('teamspace')
+      .innerJoin(
+        'teamspace.workspace',
+        'workspace',
+        'workspace.deleted_at IS NULL',
+      )
       .where('teamspace.id = :id', { id })
       .andWhere('teamspace.deleted_at IS NULL')
       .getOne();
@@ -76,8 +81,13 @@ export class TypeOrmTeamspaceRepository implements TeamspaceRepository {
   ): Promise<Teamspace[]> {
     const repository = this.getRepo(context);
 
-    const entities = await repository.createQueryBuilder('teamspace')
-      .innerJoin('teamspace.workspace', 'workspace', 'workspace.deleted_at IS NULL')
+    const entities = await repository
+      .createQueryBuilder('teamspace')
+      .innerJoin(
+        'teamspace.workspace',
+        'workspace',
+        'workspace.deleted_at IS NULL',
+      )
       .where('teamspace.workspaceId = :workspaceId', { workspaceId })
       .andWhere('teamspace.deleted_at IS NULL')
       .orderBy('teamspace.createdAt', 'ASC')
@@ -124,7 +134,11 @@ export class TypeOrmTeamspaceRepository implements TeamspaceRepository {
         workspaceId,
       })
 
-      .innerJoin('teamspace.workspace', 'workspace', 'workspace.deleted_at IS NULL')
+      .innerJoin(
+        'teamspace.workspace',
+        'workspace',
+        'workspace.deleted_at IS NULL',
+      )
 
       .andWhere('teamspace.deleted_at IS NULL')
 
@@ -243,7 +257,10 @@ export class TypeOrmTeamspaceRepository implements TeamspaceRepository {
     limit: number,
     offset: number,
     context?: PersistenceContext,
-  ): Promise<{ items: Array<{ teamspace: Teamspace; isMember: boolean }>; total: number }> {
+  ): Promise<{
+    items: Array<{ teamspace: Teamspace; isMember: boolean }>;
+    total: number;
+  }> {
     const query = this.getRepo(context)
       .createQueryBuilder('teamspace')
       .innerJoin(
@@ -261,8 +278,14 @@ export class TypeOrmTeamspaceRepository implements TeamspaceRepository {
          AND teamspace_member.workspace_member_id = workspace_member.id`,
       )
       .where('teamspace.workspace_id = :workspaceId', { workspaceId })
-      .innerJoin('teamspace.workspace', 'workspace', 'workspace.deleted_at IS NULL')
-      .andWhere('teamspace.visibility = :visibility', { visibility: TeamspaceVisibility.OPEN })
+      .innerJoin(
+        'teamspace.workspace',
+        'workspace',
+        'workspace.deleted_at IS NULL',
+      )
+      .andWhere('teamspace.visibility = :visibility', {
+        visibility: TeamspaceVisibility.OPEN,
+      })
       .andWhere('teamspace.deleted_at IS NULL');
 
     const total = await query.clone().getCount();
@@ -277,7 +300,9 @@ export class TypeOrmTeamspaceRepository implements TeamspaceRepository {
     return {
       items: entities.map((entity, index) => ({
         teamspace: TeamspaceMapper.toDomain(entity),
-        isMember: raw[index]?.membership_id !== null && raw[index]?.membership_id !== undefined,
+        isMember:
+          raw[index]?.membership_id !== null &&
+          raw[index]?.membership_id !== undefined,
       })),
       total,
     };
@@ -290,7 +315,11 @@ export class TypeOrmTeamspaceRepository implements TeamspaceRepository {
   ): Promise<PrivateTeamspaceSummary[]> {
     const { entities, raw } = await this.getRepo(context)
       .createQueryBuilder('teamspace')
-      .innerJoin('teamspace.workspace', 'workspace', 'workspace.deleted_at IS NULL')
+      .innerJoin(
+        'teamspace.workspace',
+        'workspace',
+        'workspace.deleted_at IS NULL',
+      )
       .addSelect(
         `(
           SELECT COUNT(*)::int

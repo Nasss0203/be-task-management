@@ -1,4 +1,8 @@
-import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 
 import { PageBlockType } from 'src/shared/domain/page-block-type.enum';
 
@@ -207,12 +211,14 @@ describe('ConfirmAiModificationPlanHandler', () => {
 
     expect(unitOfWork.runInTransaction).toHaveBeenCalledTimes(1);
 
-    expect(generationRepository.findByIdAndUserIdForUpdate).toHaveBeenCalledWith(
-      'generation-1',
-      'user-1',
+    expect(
+      generationRepository.findByIdAndUserIdForUpdate,
+    ).toHaveBeenCalledWith('generation-1', 'user-1', context);
+    expect(pageContextLock.lock).toHaveBeenCalledWith(
+      'page-1',
       context,
+      'user-1',
     );
-    expect(pageContextLock.lock).toHaveBeenCalledWith('page-1', context, 'user-1');
     expect(pageContextLock.lock.mock.invocationCallOrder[0]).toBeLessThan(
       getAiPageContextHandler.execute.mock.invocationCallOrder[0],
     );
@@ -308,7 +314,9 @@ describe('ConfirmAiModificationPlanHandler', () => {
     });
 
     await expect(
-      handler.execute(new ConfirmAiModificationPlanCommand('user-1', 'generation-1')),
+      handler.execute(
+        new ConfirmAiModificationPlanCommand('user-1', 'generation-1'),
+      ),
     ).rejects.toMatchObject({
       status: 409,
       response: { code: 'AI_MODIFICATION_PLAN_STALE' },
@@ -332,7 +340,9 @@ describe('ConfirmAiModificationPlanHandler', () => {
     getAiPageContextHandler.execute.mockResolvedValue(changedPageContext);
 
     await expect(
-      handler.execute(new ConfirmAiModificationPlanCommand('user-1', 'generation-1')),
+      handler.execute(
+        new ConfirmAiModificationPlanCommand('user-1', 'generation-1'),
+      ),
     ).rejects.toBeInstanceOf(ConflictException);
 
     expect(planValidator.validate).not.toHaveBeenCalled();
@@ -368,7 +378,9 @@ describe('ConfirmAiModificationPlanHandler', () => {
     // The fresh context has no blocks, so operation anchors are now invalid.
 
     await expect(
-      handler.execute(new ConfirmAiModificationPlanCommand('user-1', 'generation-1')),
+      handler.execute(
+        new ConfirmAiModificationPlanCommand('user-1', 'generation-1'),
+      ),
     ).rejects.toBeInstanceOf(ConflictException);
     expect(planValidator.validate).not.toHaveBeenCalled();
     expect(planExecutor.execute).not.toHaveBeenCalled();
@@ -387,7 +399,9 @@ describe('ConfirmAiModificationPlanHandler', () => {
     });
 
     await expect(
-      handler.execute(new ConfirmAiModificationPlanCommand('user-1', 'generation-1')),
+      handler.execute(
+        new ConfirmAiModificationPlanCommand('user-1', 'generation-1'),
+      ),
     ).rejects.toBeInstanceOf(ConflictException);
     expect(planExecutor.execute).not.toHaveBeenCalled();
     expect(applyGenerationHandler.execute).not.toHaveBeenCalled();
@@ -399,12 +413,14 @@ describe('ConfirmAiModificationPlanHandler', () => {
       generation.getStatus.mockReturnValueOnce(status);
 
       await expect(
-        handler.execute(new ConfirmAiModificationPlanCommand('user-1', 'generation-1')),
+        handler.execute(
+          new ConfirmAiModificationPlanCommand('user-1', 'generation-1'),
+        ),
       ).rejects.toBeInstanceOf(BadRequestException);
 
-      expect(generationRepository.findByIdAndUserIdForUpdate).toHaveBeenCalledWith(
-        'generation-1', 'user-1', context,
-      );
+      expect(
+        generationRepository.findByIdAndUserIdForUpdate,
+      ).toHaveBeenCalledWith('generation-1', 'user-1', context);
       expect(getAiPageContextHandler.execute).not.toHaveBeenCalled();
       expect(pageContextLock.lock).not.toHaveBeenCalled();
       expect(planExecutor.execute).not.toHaveBeenCalled();
@@ -413,10 +429,14 @@ describe('ConfirmAiModificationPlanHandler', () => {
   );
 
   it('does not read or execute a plan when acquiring the Page context lock fails', async () => {
-    pageContextLock.lock.mockRejectedValueOnce(new Error('database lock failure'));
+    pageContextLock.lock.mockRejectedValueOnce(
+      new Error('database lock failure'),
+    );
 
     await expect(
-      handler.execute(new ConfirmAiModificationPlanCommand('user-1', 'generation-1')),
+      handler.execute(
+        new ConfirmAiModificationPlanCommand('user-1', 'generation-1'),
+      ),
     ).rejects.toThrow('database lock failure');
 
     expect(getAiPageContextHandler.execute).not.toHaveBeenCalled();

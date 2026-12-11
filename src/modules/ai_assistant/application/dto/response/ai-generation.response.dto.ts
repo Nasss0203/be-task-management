@@ -17,7 +17,9 @@ import { PageCompositionPreviewResponseDto } from './page-composition-preview.re
 const MAX_PLAN_SOURCES = 8;
 
 /** M8 (I7): the source Pages saved with a draft, so reopening it still shows them. */
-function savedPlanSources(inputData: AiGenerationData): PlanSource[] | undefined {
+function savedPlanSources(
+  inputData: AiGenerationData,
+): PlanSource[] | undefined {
   if (!inputData || typeof inputData !== 'object' || Array.isArray(inputData)) {
     return undefined;
   }

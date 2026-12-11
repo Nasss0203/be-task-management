@@ -31,10 +31,12 @@ const CREATOR = 'creator-1';
 function entitlementStore(initial: TemplateEntitlement[] = []) {
   const rows = new Map(initial.map((row) => [row.getId(), row]));
   const repo = {
-    findByTemplateAndUser: jest.fn(async (templateId: string, userId: string) =>
-      [...rows.values()].find(
-        (row) => row.getTemplateId() === templateId && row.getUserId() === userId,
-      ) ?? null,
+    findByTemplateAndUser: jest.fn(
+      async (templateId: string, userId: string) =>
+        [...rows.values()].find(
+          (row) =>
+            row.getTemplateId() === templateId && row.getUserId() === userId,
+        ) ?? null,
     ),
     create: jest.fn(async (row: TemplateEntitlement) => {
       rows.set(row.getId(), row);
@@ -58,7 +60,10 @@ function entitlementStore(initial: TemplateEntitlement[] = []) {
       return true;
     }),
   };
-  return { rows, repo: repo as unknown as TemplateEntitlementRepository & typeof repo };
+  return {
+    rows,
+    repo: repo as unknown as TemplateEntitlementRepository & typeof repo,
+  };
 }
 
 function freeClaim(createdAt = new Date('2026-01-01T00:00:00Z')) {
@@ -119,10 +124,16 @@ describe('TemplatePurchaseEligibilityService', () => {
       entitlementStore(rows).repo,
       purchaseStore(pendingPurchase(), inReconciliation),
     );
-  const input = { templateId: TEMPLATE, templateCreatorId: CREATOR, buyerId: BUYER };
+  const input = {
+    templateId: TEMPLATE,
+    templateCreatorId: CREATOR,
+    buyerId: BUYER,
+  };
 
   it('lets a FREE_CLAIM owner buy the paid release', async () => {
-    await expect(eligibility([freeClaim()]).assertCanPurchase(input)).resolves.toBeUndefined();
+    await expect(
+      eligibility([freeClaim()]).assertCanPurchase(input),
+    ).resolves.toBeUndefined();
   });
 
   it('rejects the creator buying their own template', async () => {
@@ -138,7 +149,9 @@ describe('TemplatePurchaseEligibilityService', () => {
   });
 
   it('rejects while a previous payment awaits reconciliation', async () => {
-    await expect(eligibility([], true).assertCanPurchase(input)).rejects.toThrow(
+    await expect(
+      eligibility([], true).assertCanPurchase(input),
+    ).rejects.toThrow(
       'A previous payment for this template is being reconciled',
     );
   });
@@ -185,16 +198,20 @@ describe('TemplatePurchaseSettlementService entitlement', () => {
     const { result, entitlements } = await settle([]);
 
     expect(result).toBe('PROCESSED');
-    expect([...entitlements.rows.values()].map((row) => row.getSource())).toEqual([
-      TemplateEntitlementSource.PAID_PURCHASE,
-    ]);
+    expect(
+      [...entitlements.rows.values()].map((row) => row.getSource()),
+    ).toEqual([TemplateEntitlementSource.PAID_PURCHASE]);
   });
 
   it('moves a second paid purchase to reconciliation without a new row', async () => {
-    const { result, purchase, entitlements } = await settle([paidPurchaseRow()]);
+    const { result, purchase, entitlements } = await settle([
+      paidPurchaseRow(),
+    ]);
 
     expect(result).toBe('RECONCILIATION_REQUIRED');
-    expect(purchase.getStatus()).toBe(TemplatePurchaseStatus.RECONCILIATION_REQUIRED);
+    expect(purchase.getStatus()).toBe(
+      TemplatePurchaseStatus.RECONCILIATION_REQUIRED,
+    );
     expect(entitlements.rows.size).toBe(1);
   });
 });
@@ -254,7 +271,9 @@ describe('ResolveTemplatePurchaseReconciliationHandler', () => {
 
   it('GRANT refuses when the buyer already has PAID_PURCHASE', async () => {
     await expect(
-      resolve(TemplatePurchaseReconciliationResolution.GRANT, [paidPurchaseRow()]),
+      resolve(TemplatePurchaseReconciliationResolution.GRANT, [
+        paidPurchaseRow(),
+      ]),
     ).rejects.toBeInstanceOf(ConflictException);
   });
 

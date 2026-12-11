@@ -5,7 +5,10 @@ import type { AiGenerationRepository } from '../../../domain/repositories/ai-gen
 import { AiGenerationResponseDto } from '../../dto/response/ai-generation.response.dto';
 import type { AiHistoryPageResponseDto } from '../../dto/response/ai-history-page.response.dto';
 import { AiConversationAccessService } from '../../services/ai-conversation-access.service';
-import { decodeAiHistoryCursor, encodeAiHistoryCursor } from '../ai-history-cursor';
+import {
+  decodeAiHistoryCursor,
+  encodeAiHistoryCursor,
+} from '../ai-history-cursor';
 import { ListConversationGenerationsQuery } from './list-conversation-generations.query';
 
 @Injectable()
@@ -33,19 +36,22 @@ export class ListConversationGenerationsHandler {
       query.shareToken,
     );
     const limit = Math.min(Math.max(query.options.limit ?? 50, 1), 100);
-    const generations = await this.generationRepository.findPageByConversationId(
-      query.conversationId,
-      {
-        limit: limit + 1,
-        cursor: query.options.cursor
-          ? decodeAiHistoryCursor(query.options.cursor)
-          : undefined,
-      },
-    );
+    const generations =
+      await this.generationRepository.findPageByConversationId(
+        query.conversationId,
+        {
+          limit: limit + 1,
+          cursor: query.options.cursor
+            ? decodeAiHistoryCursor(query.options.cursor)
+            : undefined,
+        },
+      );
     const batch = generations.slice(0, limit);
     const last = batch[batch.length - 1];
     return {
-      items: batch.map((generation) => AiGenerationResponseDto.fromDomain(generation)),
+      items: batch.map((generation) =>
+        AiGenerationResponseDto.fromDomain(generation),
+      ),
       nextCursor:
         generations.length > limit && last
           ? encodeAiHistoryCursor({

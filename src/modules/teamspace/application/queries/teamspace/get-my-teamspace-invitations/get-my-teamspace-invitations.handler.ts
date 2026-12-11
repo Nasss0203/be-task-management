@@ -11,8 +11,12 @@ export class GetMyTeamspaceInvitationsHandler {
     private readonly invitationRepo: TeamspaceInvitationRepository,
   ) {}
 
-  async execute(query: GetMyTeamspaceInvitationsQuery): Promise<MyTeamspaceInvitationResponseDto[]> {
-    const invitations = await this.invitationRepo.findByRecipientUserId(query.userId);
+  async execute(
+    query: GetMyTeamspaceInvitationsQuery,
+  ): Promise<MyTeamspaceInvitationResponseDto[]> {
+    const invitations = await this.invitationRepo.findByRecipientUserId(
+      query.userId,
+    );
     return invitations.map(MyTeamspaceInvitationResponseDto.fromRecipientView);
   }
 }

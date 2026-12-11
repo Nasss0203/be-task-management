@@ -11,13 +11,18 @@ import { ListConversationGenerationsQuery } from './list-conversation-generation
 
 describe('ListConversationGenerationsHandler', () => {
   const conversation = AiConversation.create({
-    userId: 'user-1', workspaceId: 'workspace-1',
-    scope: AiConversationScope.PAGE, pageId: 'page-1',
+    userId: 'user-1',
+    workspaceId: 'workspace-1',
+    scope: AiConversationScope.PAGE,
+    pageId: 'page-1',
   });
   const createGeneration = (id: string) => {
     const generation = AiGeneration.create({
-      id, conversationId: conversation.getId(), userId: 'user-1',
-      workspaceId: 'workspace-1', capability: 'CHAT',
+      id,
+      conversationId: conversation.getId(),
+      userId: 'user-1',
+      workspaceId: 'workspace-1',
+      capability: 'CHAT',
     });
     generation.complete({ outputData: { text: 'Hello' } });
     return generation;
@@ -32,7 +37,12 @@ describe('ListConversationGenerationsHandler', () => {
       { findPageByConversationId } as unknown as AiGenerationRepository,
       { assertCanRead } as unknown as AiConversationAccessService,
     );
-    return { handler, findByIdAndUserId, findPageByConversationId, assertCanRead };
+    return {
+      handler,
+      findByIdAndUserId,
+      findPageByConversationId,
+      assertCanRead,
+    };
   };
 
   it('paginates generations and produces a reusable cursor', async () => {
@@ -42,25 +52,45 @@ describe('ListConversationGenerationsHandler', () => {
       createGeneration('550e8400-e29b-41d4-a716-446655440002'),
     ];
     f.findPageByConversationId.mockResolvedValue(generations);
-    const result = await f.handler.execute(new ListConversationGenerationsQuery(
-      'user-1', conversation.getId(), { limit: 1 }, 'share-token',
-    ));
+    const result = await f.handler.execute(
+      new ListConversationGenerationsQuery(
+        'user-1',
+        conversation.getId(),
+        { limit: 1 },
+        'share-token',
+      ),
+    );
     expect(result.items).toHaveLength(1);
     expect(result.items[0].conversation_id).toBe(conversation.getId());
     expect(result.nextCursor).toBeTruthy();
-    expect(decodeAiHistoryCursor(result.nextCursor!).id).toBe(generations[0].getId());
-    expect(f.findPageByConversationId).toHaveBeenCalledWith(conversation.getId(), {
-      limit: 2, cursor: undefined,
-    });
-    expect(f.assertCanRead).toHaveBeenCalledWith(conversation, 'user-1', 'share-token');
+    expect(decodeAiHistoryCursor(result.nextCursor!).id).toBe(
+      generations[0].getId(),
+    );
+    expect(f.findPageByConversationId).toHaveBeenCalledWith(
+      conversation.getId(),
+      {
+        limit: 2,
+        cursor: undefined,
+      },
+    );
+    expect(f.assertCanRead).toHaveBeenCalledWith(
+      conversation,
+      'user-1',
+      'share-token',
+    );
   });
 
   it('blocks reads if the conversation is not owned or available', async () => {
     const f = makeFixture();
     f.findByIdAndUserId.mockResolvedValue(null);
-    await expect(f.handler.execute(new ListConversationGenerationsQuery(
-      'other-user', conversation.getId(),
-    ))).rejects.toBeInstanceOf(NotFoundException);
+    await expect(
+      f.handler.execute(
+        new ListConversationGenerationsQuery(
+          'other-user',
+          conversation.getId(),
+        ),
+      ),
+    ).rejects.toBeInstanceOf(NotFoundException);
     expect(f.findPageByConversationId).not.toHaveBeenCalled();
   });
 });

@@ -80,12 +80,18 @@ describe('DatabaseView', () => {
 
   it('reorders every property and rejects partial or unknown lists', () => {
     const view = createView('table-view');
-    view.addProperty({ id: 'second', propertyId: 'second-property', position: '1' });
+    view.addProperty({
+      id: 'second',
+      propertyId: 'second-property',
+      position: '1',
+    });
 
     view.reorderProperties(['second-property', propertyId]);
 
     expect(
-      view.getProperties().map((item) => [item.getPropertyId(), item.getPosition()]),
+      view
+        .getProperties()
+        .map((item) => [item.getPropertyId(), item.getPosition()]),
     ).toEqual([
       [propertyId, '1'],
       ['second-property', '0'],

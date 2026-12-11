@@ -88,20 +88,22 @@ export class LeaveTeamspaceHandler {
         throw new NotFoundException('Teamspace not found');
       }
 
-      const initialActor = await this.workspaceMemberRepo.findByWorkspaceAndUser(
-        initialTeamspace.getWorkspaceId(),
-        command.userId,
-        context,
-      );
+      const initialActor =
+        await this.workspaceMemberRepo.findByWorkspaceAndUser(
+          initialTeamspace.getWorkspaceId(),
+          command.userId,
+          context,
+        );
       if (!initialActor) {
         throw new NotFoundException('Teamspace member not found');
       }
 
-      const initialMember = await this.memberRepo.findByTeamspaceAndWorkspaceMember(
-        command.teamspaceId,
-        initialActor.getId(),
-        context,
-      );
+      const initialMember =
+        await this.memberRepo.findByTeamspaceAndWorkspaceMember(
+          command.teamspaceId,
+          initialActor.getId(),
+          context,
+        );
       if (!initialMember) {
         throw new NotFoundException('Teamspace member not found');
       }

@@ -229,7 +229,10 @@ export class TypeOrmPageTemplateRepository implements PageTemplateRepository {
       );
     }
 
-    if (filters.scope === TemplateListScope.PUBLIC && filters.tag !== undefined) {
+    if (
+      filters.scope === TemplateListScope.PUBLIC &&
+      filters.tag !== undefined
+    ) {
       qb.andWhere(
         (subQb) => {
           const taggedListing = subQb
@@ -348,7 +351,10 @@ export class TypeOrmPageTemplateRepository implements PageTemplateRepository {
     }
 
     if (scoreExpression) {
-      qb.orderBy(scoreExpression, 'DESC').addOrderBy('template.createdAt', 'DESC');
+      qb.orderBy(scoreExpression, 'DESC').addOrderBy(
+        'template.createdAt',
+        'DESC',
+      );
     } else {
       qb.orderBy('template.createdAt', 'DESC');
     }

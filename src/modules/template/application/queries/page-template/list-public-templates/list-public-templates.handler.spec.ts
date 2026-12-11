@@ -100,17 +100,18 @@ describe('ListPublicTemplatesHandler category enrichment', () => {
           ]),
         ),
     );
-    listings.findByTemplateIds.mockImplementation(async (ids: string[]) =>
-      new Map(
-        ids.map((id) => [
-          id,
-          TemplateListing.create({
-            templateId: id,
-            createdBy: 'creator',
-            previewMode: TemplatePreviewMode.INTERACTIVE,
-          }),
-        ]),
-      ),
+    listings.findByTemplateIds.mockImplementation(
+      async (ids: string[]) =>
+        new Map(
+          ids.map((id) => [
+            id,
+            TemplateListing.create({
+              templateId: id,
+              createdBy: 'creator',
+              previewMode: TemplatePreviewMode.INTERACTIVE,
+            }),
+          ]),
+        ),
     );
   });
   it('enriches a page in one batch, preserves order, metadata and represented version, and exposes only public category fields', async () => {

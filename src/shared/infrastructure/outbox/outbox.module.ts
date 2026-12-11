@@ -8,9 +8,16 @@ import { TeamspaceInvitationDeliveryProcessor } from './teamspace-invitation-del
 import { TypeOrmTeamspaceInvitationDeliveryOutbox } from './typeorm-teamspace-invitation-delivery-outbox';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([OutboxDeliveryOrmEntity]), NotificationsModule, MailModule],
+  imports: [
+    TypeOrmModule.forFeature([OutboxDeliveryOrmEntity]),
+    NotificationsModule,
+    MailModule,
+  ],
   providers: [
-    { provide: TEAMSPACE_INVITATION_DELIVERY_OUTBOX, useClass: TypeOrmTeamspaceInvitationDeliveryOutbox },
+    {
+      provide: TEAMSPACE_INVITATION_DELIVERY_OUTBOX,
+      useClass: TypeOrmTeamspaceInvitationDeliveryOutbox,
+    },
     TeamspaceInvitationDeliveryProcessor,
   ],
   exports: [TEAMSPACE_INVITATION_DELIVERY_OUTBOX],

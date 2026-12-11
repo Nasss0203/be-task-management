@@ -10,7 +10,9 @@ describe('template category access', () => {
     Reflect.getMetadata(IS_PUBLIC_KEY, target) === true;
 
   it('the public category list allows guests', () => {
-    expect(isPublic(PublicTemplateCategoryController.prototype.list)).toBe(true);
+    expect(isPublic(PublicTemplateCategoryController.prototype.list)).toBe(
+      true,
+    );
   });
 
   it.each(['create', 'list', 'updateCategory', 'changeStatus'] as const)(

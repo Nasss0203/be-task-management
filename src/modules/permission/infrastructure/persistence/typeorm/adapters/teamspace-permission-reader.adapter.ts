@@ -25,8 +25,13 @@ export class TypeOrmTeamspacePermissionReader implements TeamspacePermissionRead
   async findTeamspace(
     teamspaceId: string,
   ): Promise<TeamspacePermissionResource | null> {
-    const teamspace = await this.teamspaceRepository.createQueryBuilder('teamspace')
-      .innerJoin('teamspace.workspace', 'workspace', 'workspace.deleted_at IS NULL')
+    const teamspace = await this.teamspaceRepository
+      .createQueryBuilder('teamspace')
+      .innerJoin(
+        'teamspace.workspace',
+        'workspace',
+        'workspace.deleted_at IS NULL',
+      )
       .select(['teamspace.id', 'teamspace.workspaceId', 'teamspace.visibility'])
       .where('teamspace.id = :teamspaceId', { teamspaceId })
       .andWhere('teamspace.deleted_at IS NULL')

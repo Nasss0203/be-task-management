@@ -151,7 +151,10 @@ export class PublishTemplateListingHandler {
         savedListing,
         listingCategories.get(savedListing.getTemplateId()) ?? [],
         (
-          await this.templateListingRepository.findTagsByTemplateIds([savedListing.getTemplateId()], context)
+          await this.templateListingRepository.findTagsByTemplateIds(
+            [savedListing.getTemplateId()],
+            context,
+          )
         ).get(savedListing.getTemplateId()) ?? [],
       );
     });

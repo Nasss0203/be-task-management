@@ -100,7 +100,9 @@ export class Teamspace {
   }
 
   canJoinWithoutInvitation(): boolean {
-    return this.visibility === TeamspaceVisibility.OPEN && this.deletedAt === null;
+    return (
+      this.visibility === TeamspaceVisibility.OPEN && this.deletedAt === null
+    );
   }
 
   getCreatedBy(): string {

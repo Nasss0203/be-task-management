@@ -10,11 +10,34 @@ import { SetViewGroupHandler } from './set-view-group.handler';
 
 describe('SetViewGroupHandler', () => {
   const properties = [
-    new DatabaseProperty('name', 'db', 'Name', PropertyType.TITLE, true, false, '0'),
-    new DatabaseProperty('status', 'db', 'Status', PropertyType.STATUS, false, true, '1', [
-      new PropertyOption('todo', 'Todo', null, '0'),
-    ]),
-    new DatabaseProperty('done', 'db', 'Done', PropertyType.CHECKBOX, false, true, '2'),
+    new DatabaseProperty(
+      'name',
+      'db',
+      'Name',
+      PropertyType.TITLE,
+      true,
+      false,
+      '0',
+    ),
+    new DatabaseProperty(
+      'status',
+      'db',
+      'Status',
+      PropertyType.STATUS,
+      false,
+      true,
+      '1',
+      [new PropertyOption('todo', 'Todo', null, '0')],
+    ),
+    new DatabaseProperty(
+      'done',
+      'db',
+      'Done',
+      PropertyType.CHECKBOX,
+      false,
+      true,
+      '2',
+    ),
   ];
   let view: DatabaseView;
   const viewRepository = {
@@ -22,7 +45,9 @@ describe('SetViewGroupHandler', () => {
     save: jest.fn(),
   };
   const databaseRepository = {
-    findById: jest.fn(() => Promise.resolve({ getProperties: () => properties })),
+    findById: jest.fn(() =>
+      Promise.resolve({ getProperties: () => properties }),
+    ),
   };
   const publisher = { publish: jest.fn() };
   const handler = new SetViewGroupHandler(

@@ -40,10 +40,7 @@ describe('AccountService', () => {
     upload: jest.fn(),
     remove: jest.fn(),
   };
-  const service = new AccountService(
-    userRepository as never,
-    avatarStorage,
-  );
+  const service = new AccountService(userRepository as never, avatarStorage);
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -67,9 +64,9 @@ describe('AccountService', () => {
   it('rejects a username owned by another user', async () => {
     userRepository.findUserByUsername.mockResolvedValue({ id: 'user-2' });
 
-    await expect(service.updateUsername('user-1', 'taken')).rejects.toBeInstanceOf(
-      ConflictException,
-    );
+    await expect(
+      service.updateUsername('user-1', 'taken'),
+    ).rejects.toBeInstanceOf(ConflictException);
     expect(userRepository.save).not.toHaveBeenCalled();
   });
 
@@ -84,7 +81,9 @@ describe('AccountService', () => {
     await service.changePassword('user-1', 'old-secret', 'new-secret');
 
     const saved = userRepository.save.mock.calls[0][0];
-    expect(verifyIdentityPassword('new-secret', saved.passwordHash!)).toBe(true);
+    expect(verifyIdentityPassword('new-secret', saved.passwordHash!)).toBe(
+      true,
+    );
     expect(saved.resetPasswordToken).toBeNull();
   });
 

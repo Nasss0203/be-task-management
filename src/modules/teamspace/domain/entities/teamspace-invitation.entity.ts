@@ -58,15 +58,33 @@ export class TeamspaceInvitation {
     );
   }
 
-  getId(): string { return this.id; }
-  getTeamspaceId(): string { return this.teamspaceId; }
-  getWorkspaceMemberId(): string { return this.workspaceMemberId; }
-  getInvitedBy(): string | null { return this.invitedBy; }
-  getStatus(): TeamspaceInvitationStatus { return this.status; }
-  getExpiresAt(): Date { return this.expiresAt; }
-  getAcceptedAt(): Date | null { return this.acceptedAt; }
-  getCreatedAt(): Date { return this.createdAt; }
-  getUpdatedAt(): Date { return this.updatedAt; }
+  getId(): string {
+    return this.id;
+  }
+  getTeamspaceId(): string {
+    return this.teamspaceId;
+  }
+  getWorkspaceMemberId(): string {
+    return this.workspaceMemberId;
+  }
+  getInvitedBy(): string | null {
+    return this.invitedBy;
+  }
+  getStatus(): TeamspaceInvitationStatus {
+    return this.status;
+  }
+  getExpiresAt(): Date {
+    return this.expiresAt;
+  }
+  getAcceptedAt(): Date | null {
+    return this.acceptedAt;
+  }
+  getCreatedAt(): Date {
+    return this.createdAt;
+  }
+  getUpdatedAt(): Date {
+    return this.updatedAt;
+  }
 
   getEffectiveStatus(now = new Date()): TeamspaceInvitationStatus {
     return this.status === TeamspaceInvitationStatus.PENDING &&
@@ -97,7 +115,10 @@ export class TeamspaceInvitation {
   }
 
   expire(now = new Date()): void {
-    if (this.status !== TeamspaceInvitationStatus.PENDING || !this.isExpired(now)) {
+    if (
+      this.status !== TeamspaceInvitationStatus.PENDING ||
+      !this.isExpired(now)
+    ) {
       throw new Error('Invitation is not expired');
     }
     this.status = TeamspaceInvitationStatus.EXPIRED;
@@ -112,7 +133,8 @@ export class TeamspaceInvitation {
 
   renew(expiresAt: Date, now = new Date()): void {
     this.ensurePending(now);
-    if (expiresAt <= now) throw new Error('Invitation expiration must be in the future');
+    if (expiresAt <= now)
+      throw new Error('Invitation expiration must be in the future');
     this.expiresAt = expiresAt;
     this.updatedAt = now;
   }

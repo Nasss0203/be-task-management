@@ -1,7 +1,6 @@
 import { TEAMSPACE_TYPES } from 'src/modules/teamspace/teamspace.types';
 import { Inject, Injectable } from '@nestjs/common';
 
-
 import type { TeamspaceRepository } from 'src/modules/teamspace/domain/repositories/teamspace.repository';
 
 import {
@@ -17,7 +16,9 @@ export class GetTeamspacesHandler {
     private readonly teamspaceRepository: TeamspaceRepository,
   ) {}
 
-  async execute(query: GetTeamspacesQuery): Promise<AccessibleTeamspaceResponseDto[]> {
+  async execute(
+    query: GetTeamspacesQuery,
+  ): Promise<AccessibleTeamspaceResponseDto[]> {
     const teamspaces =
       await this.teamspaceRepository.findAccessibleByWorkspaceAndUser(
         query.workspaceId,

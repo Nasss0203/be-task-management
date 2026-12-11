@@ -59,17 +59,18 @@ describe('TypeOrmTeamspaceOwnershipGuard', () => {
     await expect(
       guard.assertCanRemoveWorkspaceMember('ws-1', 'member-1', manager),
     ).rejects.toBeInstanceOf(ConflictException);
-    expect(manager.query.mock.calls.slice(2, 4).map((call) => call[1][0])).toEqual([
-      'teamspace-1',
-      'teamspace-2',
-    ]);
+    expect(
+      manager.query.mock.calls.slice(2, 4).map((call) => call[1][0]),
+    ).toEqual(['teamspace-1', 'teamspace-2']);
     expect(manager.query.mock.calls[4][0]).toContain('COUNT(*)');
     expect(manager.query.mock.calls[5][0]).toContain('COUNT(*)');
   });
 
   it('propagates database errors without using another manager', async () => {
     const error = new Error('lock failed');
-    const manager = { query: jest.fn().mockRejectedValue(error) } as unknown as EntityManager;
+    const manager = {
+      query: jest.fn().mockRejectedValue(error),
+    } as unknown as EntityManager;
     await expect(
       guard.assertCanRemoveWorkspaceMember('ws-1', 'member-1', manager),
     ).rejects.toBe(error);
