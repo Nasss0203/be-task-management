@@ -41,6 +41,10 @@ const GIVE_ME = new RegExp(
   `^(?:${LET_ME_WORDS}(?: (?:cai|mot|them))?|cai|mot cai) (?=${KIND}\\b)`,
   'u',
 );
+const CREATE_MORE = new RegExp(
+  `^${CREATE_VERB}(?: (?:giup|gium|cho))?(?: (?:minh|toi|em))? them (?!(?:(?:mot|1|cai) )*(?:trang|page)\\b)`,
+  'u',
+);
 const TAIL = new RegExp(`(?:[\\s,]+${words('tail')})+[\\s.!?]*$`, 'u');
 // "đi", "với", "nữa", "cảm ơn" also end content ("bữa trưa mang đi"): dropped
 // only when the sentence adds nothing ("xoá cái X đi", "giúp mình với").
@@ -136,6 +140,7 @@ export function normalizeCommand(folded: string): string {
         : 'tich',
     )
     .replace(GIVE_ME, 'them ')
+    .replace(CREATE_MORE, 'them ')
     .replace(CREATE_PAGE, 'tao ');
   if (CREATE_START.test(text)) {
     text = text.replace(LIST_OPENER_LONG, (found) => found.split(' ')[0]);
