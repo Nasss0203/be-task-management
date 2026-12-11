@@ -40,6 +40,7 @@ import { AiPageQuestionService } from './application/services/ai-page-question.s
 import { AiGeneralQuestionService } from './application/services/ai-general-question.service';
 import { AiConversationAccessService } from './application/services/ai-conversation-access.service';
 import { PageCompositionDraftValidator } from './application/services/page-composition-draft-validator.service';
+import { AiDatabaseDraftCreator } from './application/services/ai-database-draft-creator.service';
 import { PageCompositionExecutor } from './application/services/page-composition-executor.service';
 import { AiConversationOrmEntity } from './infrastructure/persistence/typeorm/entities/ai-conversation.orm-entity';
 import { AiGenerationOrmEntity } from './infrastructure/persistence/typeorm/entities/ai-generation.orm-entity';
@@ -150,6 +151,7 @@ import { AiAskEventSqlStore } from './infrastructure/ask-log/ai-ask-event.store'
     AiModificationPlanValidatorService,
     AiModificationPlanExecutor,
     PageCompositionDraftValidator,
+    AiDatabaseDraftCreator,
     PageCompositionExecutor,
     {
       provide: AI_ASSISTANT_TYPES.ports.PageResolutionReader,

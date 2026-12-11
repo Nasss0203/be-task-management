@@ -28,6 +28,11 @@ import type {
   AiModificationPlanReady,
 } from '../types/ai-modification-plan';
 
+import { AddDatabaseViewToBlockHandler } from 'src/modules/content/application/commands/page-block/add-database-view-to-block/add-database-view-to-block.handler';
+import { DatabaseViewType } from 'src/modules/database/domain/enums/database-view-type.enum';
+import { PropertyType } from 'src/modules/database/domain/enums/property-type.enum';
+
+import { AiDatabaseDraftCreator } from './ai-database-draft-creator.service';
 import { AiModificationPlanExecutor } from './ai-modification-plan-executor.service';
 
 describe('AiModificationPlanExecutor', () => {
@@ -62,6 +67,12 @@ describe('AiModificationPlanExecutor', () => {
   };
   let deletePageBlockHandler: {
     execute: jest.Mock;
+  };
+  let addDatabaseViewToBlockHandler: {
+    execute: jest.Mock;
+  };
+  let databaseDraftCreator: {
+    create: jest.Mock;
   };
   let executor: AiModificationPlanExecutor;
 
@@ -98,6 +109,18 @@ describe('AiModificationPlanExecutor', () => {
     deletePageBlockHandler = {
       execute: jest.fn().mockResolvedValue(undefined),
     };
+    addDatabaseViewToBlockHandler = {
+      execute: jest.fn().mockResolvedValue(undefined),
+    };
+    databaseDraftCreator = {
+      create: jest.fn().mockResolvedValue({
+        databaseId: 'db-new',
+        propertyIds: new Map(),
+        optionIds: new Map(),
+        viewIds: new Map([['view', 'view-new']]),
+        rowIds: new Map(),
+      }),
+    };
     executor = new AiModificationPlanExecutor(
       createPageBlockHandler as unknown as CreatePageBlockHandler,
       createDatabaseRowHandler as unknown as CreateDatabaseRowHandler,
@@ -107,7 +130,128 @@ describe('AiModificationPlanExecutor', () => {
       updatePageBlockHandler as unknown as UpdatePageBlockHandler,
       pageBlockRepository as unknown as PageBlockRepository,
       deletePageBlockHandler as unknown as DeletePageBlockHandler,
+      addDatabaseViewToBlockHandler as unknown as AddDatabaseViewToBlockHandler,
+      databaseDraftCreator as unknown as AiDatabaseDraftCreator,
     );
+  });
+
+  describe('CREATE_DATABASE (thêm database vào trang có sẵn)', () => {
+    const databasePlan = (
+      afterBlockId: string | null = 'block-last',
+    ): AiModificationPlanReady => ({
+      schemaVersion: 1,
+      type: 'AI_MODIFICATION_PLAN',
+      pageId: 'page-1',
+      status: 'PLAN_READY',
+      summary: 'Thêm bảng',
+      operations: [
+        {
+          type: 'CREATE_DATABASE',
+          parentBlockId: null,
+          afterBlockId,
+          name: 'Chi tiêu',
+          properties: [
+            { name: 'Tên', type: PropertyType.TITLE },
+            { name: 'Số tiền', type: PropertyType.NUMBER },
+            {
+              name: 'Trạng thái',
+              type: PropertyType.SELECT,
+              options: ['Chờ', 'Xong'],
+            },
+          ],
+        },
+      ],
+    });
+
+    it('creates the database, then its view block after the anchor, then links them', async () => {
+      createPageBlockHandler.execute.mockResolvedValue({ id: 'block-db' });
+
+      const result = await executor.execute({
+        userId: 'user-1',
+        plan: databasePlan(),
+      });
+
+      expect(databaseDraftCreator.create).toHaveBeenCalledWith(
+        'page-1',
+        {
+          ref: 'database',
+          name: 'Chi tiêu',
+          properties: [
+            { ref: 'property-0', name: 'Tên', type: PropertyType.TITLE },
+            { ref: 'property-1', name: 'Số tiền', type: PropertyType.NUMBER },
+            {
+              ref: 'property-2',
+              name: 'Trạng thái',
+              type: PropertyType.SELECT,
+              options: [
+                { ref: 'option-0', name: 'Chờ' },
+                { ref: 'option-1', name: 'Xong' },
+              ],
+            },
+          ],
+          views: [{ ref: 'view', name: 'Bảng', type: DatabaseViewType.TABLE }],
+          rows: [],
+        },
+        context,
+        'user-1',
+      );
+      expect(
+        (
+          createPageBlockHandler.execute.mock
+            .calls as CreatePageBlockCommand[][]
+        )[0][0].input,
+      ).toMatchObject({
+        pageId: 'page-1',
+        parentBlockId: null,
+        afterBlockId: 'block-last',
+        type: PageBlockType.DATABASE_VIEW,
+        createdBy: 'user-1',
+      });
+      expect(addDatabaseViewToBlockHandler.execute).toHaveBeenCalledWith(
+        expect.objectContaining({
+          blockId: 'block-db',
+          dto: { database_id: 'db-new', view_id: 'view-new' },
+          actorId: 'user-1',
+        }),
+      );
+      expect(
+        databaseDraftCreator.create.mock.invocationCallOrder[0],
+      ).toBeLessThan(
+        createPageBlockHandler.execute.mock.invocationCallOrder[0],
+      );
+      expect(result).toMatchObject({
+        createdBlockIds: ['block-db'],
+        createdDatabaseIds: ['db-new'],
+        createdRowIds: [],
+      });
+    });
+
+    it('puts the table first on an empty page', async () => {
+      createPageBlockHandler.execute.mockResolvedValue({ id: 'block-db' });
+
+      await executor.execute({ userId: 'user-1', plan: databasePlan(null) });
+
+      expect(
+        (
+          createPageBlockHandler.execute.mock
+            .calls as CreatePageBlockCommand[][]
+        )[0][0].input,
+      ).toMatchObject({
+        afterBlockId: null,
+      });
+    });
+
+    it('runs inside one transaction and lets a view failure reach it', async () => {
+      createPageBlockHandler.execute.mockResolvedValue({ id: 'block-db' });
+      addDatabaseViewToBlockHandler.execute.mockRejectedValue(
+        new Error('view failed'),
+      );
+
+      await expect(
+        executor.execute({ userId: 'user-1', plan: databasePlan() }),
+      ).rejects.toThrow('view failed');
+      expect(unitOfWork.runInTransaction).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('DELETE_BLOCK (kế hoạch xoá block)', () => {
@@ -273,6 +417,7 @@ describe('AiModificationPlanExecutor', () => {
           createdBlockIds: [],
           createdRowIds: [],
           updatedBlockIds: ['todo-1'],
+          createdDatabaseIds: [],
           deletedBlockIds: [],
         });
         expect(pageRepository.touch).toHaveBeenCalledWith('page-1', context);
@@ -471,6 +616,7 @@ describe('AiModificationPlanExecutor', () => {
       createdBlockIds: ['block-a', 'block-b', 'block-c'],
       createdRowIds: [],
       updatedBlockIds: [],
+      createdDatabaseIds: [],
       deletedBlockIds: [],
     });
   });
@@ -617,6 +763,7 @@ describe('AiModificationPlanExecutor', () => {
       createdBlockIds: [],
       createdRowIds: ['row-1', 'row-2'],
       updatedBlockIds: [],
+      createdDatabaseIds: [],
       deletedBlockIds: [],
     });
   });

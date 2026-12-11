@@ -15,6 +15,7 @@ export const AI_MODIFICATION_PLAN_STATUSES = [
 
 export const AI_MODIFICATION_OPERATION_TYPES = [
   'CREATE_DATABASE_ROWS',
+  'CREATE_DATABASE',
   'INSERT_BLOCKS',
   // Kế hoạch tích to-do: only the checkbox of an existing TODO changes.
   'SET_TODO_CHECKED',
@@ -23,6 +24,20 @@ export const AI_MODIFICATION_OPERATION_TYPES = [
   // Kế hoạch xoá block: soft-deletes one block and everything nested in it.
   'DELETE_BLOCK',
 ] as const;
+
+export const AI_NEW_DATABASE_PROPERTY_TYPES = [
+  PropertyType.TITLE,
+  PropertyType.TEXT,
+  PropertyType.NUMBER,
+  PropertyType.SELECT,
+  PropertyType.DATE,
+] as const;
+
+export const AI_NEW_DATABASE_MAX_PROPERTIES = 20;
+
+export const AI_NEW_DATABASE_MAX_NAME_LENGTH = 255;
+
+export const AI_NEW_DATABASE_VIEW_NAME = 'Bảng';
 
 /** SET_BLOCK_TEXT: the longest new text a block may get. */
 export const AI_MODIFICATION_MAX_BLOCK_TEXT_LENGTH = 2000;
@@ -33,6 +48,10 @@ export const AI_MODIFICATION_SUPPORTED_BLOCK_TYPES = [
   PageBlockType.QUOTE,
   PageBlockType.TODO,
   PageBlockType.TOGGLE,
+  PageBlockType.CALLOUT,
+  PageBlockType.BULLETED_LIST,
+  PageBlockType.NUMBERED_LIST,
+  PageBlockType.DIVIDER,
 ] as const;
 
 export const AI_MODIFICATION_SUPPORTED_PROPERTY_TYPES = [

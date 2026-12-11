@@ -11,6 +11,9 @@ import {
   AI_MODIFICATION_PLAN_TYPE,
   AI_MODIFICATION_SUPPORTED_BLOCK_TYPES,
   AI_MODIFICATION_SUPPORTED_PROPERTY_TYPES,
+  AI_NEW_DATABASE_MAX_NAME_LENGTH,
+  AI_NEW_DATABASE_MAX_PROPERTIES,
+  AI_NEW_DATABASE_PROPERTY_TYPES,
 } from '../constants/ai-modification-plan.constant';
 
 import {
@@ -22,7 +25,9 @@ import {
 
 import { PageBlockType } from 'src/shared/domain/page-block-type.enum';
 import {
+  type AiCreateDatabaseOperation,
   type AiCreateDatabaseRowsOperation,
+  type AiNewDatabasePropertyInput,
   type AiInsertBlocksOperation,
   type AiModificationBlockInput,
   type AiModificationContextRequest,
@@ -222,6 +227,9 @@ export class AiModificationPlanValidatorService {
 
           index,
         );
+
+      case 'CREATE_DATABASE':
+        return this.validateCreateDatabaseOperation(operation, context, index);
 
       case 'INSERT_BLOCKS':
         return this.validateInsertBlocksOperation(operation, context, index);
@@ -500,6 +508,48 @@ export class AiModificationPlanValidatorService {
       `operations[${index}]`,
     );
 
+    const { parentBlockId, afterBlockId } = this.validatePlace(
+      operation,
+
+      context,
+
+      index,
+    );
+
+    const blocks = this.requireArray(
+      operation.blocks,
+
+      `operations[${index}].blocks`,
+    );
+
+    if (blocks.length === 0) {
+      this.fail(`operations[${index}].blocks must contain at least one block`);
+    }
+
+    return {
+      type: 'INSERT_BLOCKS',
+
+      parentBlockId,
+
+      afterBlockId,
+
+      blocks: blocks.map((block, blockIndex) =>
+        this.validateBlockInput(
+          block,
+
+          `operations[${index}].blocks[${blockIndex}]`,
+        ),
+      ),
+    };
+  }
+
+  private validatePlace(
+    operation: Record<string, unknown>,
+
+    context: AiPageContextResponseDto,
+
+    index: number,
+  ): { parentBlockId: string | null; afterBlockId: string | null } {
     const parentBlockId = this.requireNullableString(
       operation.parentBlockId,
 
@@ -542,31 +592,144 @@ export class AiModificationPlanValidatorService {
       }
     }
 
-    const blocks = this.requireArray(
-      operation.blocks,
+    return { parentBlockId, afterBlockId };
+  }
 
-      `operations[${index}].blocks`,
+  private validateCreateDatabaseOperation(
+    operation: Record<string, unknown>,
+
+    context: AiPageContextResponseDto,
+
+    index: number,
+  ): AiCreateDatabaseOperation {
+    const path = `operations[${index}]`;
+
+    this.assertExactKeys(
+      operation,
+
+      ['type', 'parentBlockId', 'afterBlockId', 'name', 'properties'],
+
+      path,
     );
 
-    if (blocks.length === 0) {
-      this.fail(`operations[${index}].blocks must contain at least one block`);
+    const { parentBlockId, afterBlockId } = this.validatePlace(
+      operation,
+
+      context,
+
+      index,
+    );
+
+    const name = this.requireBoundedName(operation.name, `${path}.name`);
+
+    const inputs = this.requireArray(
+      operation.properties,
+      `${path}.properties`,
+    );
+
+    if (inputs.length === 0 || inputs.length > AI_NEW_DATABASE_MAX_PROPERTIES) {
+      this.fail(
+        `${path}.properties must hold 1 to ${AI_NEW_DATABASE_MAX_PROPERTIES} properties`,
+      );
+    }
+
+    const properties = inputs.map((input, propertyIndex) =>
+      this.validateNewDatabaseProperty(
+        input,
+
+        `${path}.properties[${propertyIndex}]`,
+      ),
+    );
+
+    if (
+      properties[0].type !== PropertyType.TITLE ||
+      properties.filter((property) => property.type === PropertyType.TITLE)
+        .length !== 1
+    ) {
+      this.fail(`${path}.properties must hold one TITLE property, first`);
+    }
+
+    const keys = properties.map((property) =>
+      property.name.trim().toLocaleLowerCase('vi'),
+    );
+
+    if (new Set(keys).size !== keys.length) {
+      this.fail(`${path}.properties must have unique names`);
     }
 
     return {
-      type: 'INSERT_BLOCKS',
+      type: 'CREATE_DATABASE',
 
       parentBlockId,
 
       afterBlockId,
 
-      blocks: blocks.map((block, blockIndex) =>
-        this.validateBlockInput(
-          block,
+      name,
 
-          `operations[${index}].blocks[${blockIndex}]`,
-        ),
-      ),
+      properties,
     };
+  }
+
+  private validateNewDatabaseProperty(
+    input: unknown,
+
+    path: string,
+  ): AiNewDatabasePropertyInput {
+    const property = this.requireRecord(input, path);
+
+    this.assertExactKeys(property, ['name', 'type', 'options'], path, [
+      'options',
+    ]);
+
+    const name = this.requireBoundedName(property.name, `${path}.name`);
+
+    const type = this.requireNonEmptyString(property.type, `${path}.type`);
+
+    if (!(AI_NEW_DATABASE_PROPERTY_TYPES as readonly string[]).includes(type)) {
+      this.fail(`${path}.type ${type} is not supported for a new database`);
+    }
+
+    const propertyType = type as AiNewDatabasePropertyInput['type'];
+
+    const options = (
+      property.options === undefined
+        ? []
+        : this.requireArray(property.options, `${path}.options`)
+    ).map((option, optionIndex) =>
+      this.requireBoundedName(option, `${path}.options[${optionIndex}]`),
+    );
+
+    if (options.length > 0 && propertyType !== PropertyType.SELECT) {
+      this.fail(`${path}.options are only allowed on a SELECT property`);
+    }
+
+    const optionKeys = options.map((option) =>
+      option.trim().toLocaleLowerCase('vi'),
+    );
+
+    if (new Set(optionKeys).size !== optionKeys.length) {
+      this.fail(`${path}.options must have unique names`);
+    }
+
+    return {
+      name,
+
+      type: propertyType,
+
+      ...(options.length > 0 ? { options } : {}),
+    };
+  }
+
+  private requireBoundedName(value: unknown, path: string): string {
+    const name = this.requireNonEmptyString(value, path);
+
+    if (!name.trim() || name.length > AI_NEW_DATABASE_MAX_NAME_LENGTH) {
+      this.fail(
+        `${path} must be 1 to ${AI_NEW_DATABASE_MAX_NAME_LENGTH} characters`,
+      );
+    }
+
+    return name.trim();
   }
 
   private validateBlockInput(
@@ -589,7 +752,10 @@ export class AiModificationPlanValidatorService {
 
       case PageBlockType.QUOTE:
 
-      case PageBlockType.TOGGLE: {
+      case PageBlockType.TOGGLE:
+      case PageBlockType.CALLOUT:
+      case PageBlockType.BULLETED_LIST:
+      case PageBlockType.NUMBERED_LIST: {
         this.assertExactKeys(block, ['type', 'content'], path);
 
         this.assertExactKeys(content, ['text'], `${path}.content`);
@@ -607,6 +773,14 @@ export class AiModificationPlanValidatorService {
             text,
           },
         };
+      }
+
+      case PageBlockType.DIVIDER: {
+        this.assertExactKeys(block, ['type', 'content'], path);
+
+        this.assertExactKeys(content, [], `${path}.content`);
+
+        return { type: PageBlockType.DIVIDER, content: {} };
       }
 
       case PageBlockType.TODO: {

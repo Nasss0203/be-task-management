@@ -1,5 +1,7 @@
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
 
+import { AddDatabaseViewToBlockCommand } from 'src/modules/content/application/commands/page-block/add-database-view-to-block/add-database-view-to-block.command';
+import { AddDatabaseViewToBlockHandler } from 'src/modules/content/application/commands/page-block/add-database-view-to-block/add-database-view-to-block.handler';
 import { CreatePageBlockCommand } from 'src/modules/content/application/commands/page-block/create-page-block/create-page-block.command';
 import { CreatePageBlockHandler } from 'src/modules/content/application/commands/page-block/create-page-block/create-page-block.handler';
 import { DeletePageBlockCommand } from 'src/modules/content/application/commands/page-block/delete-page-block/delete-page-block.command';
@@ -20,12 +22,15 @@ import { CreateDatabaseRowCommand } from 'src/modules/database/application/comma
 import { CreateDatabaseRowHandler } from 'src/modules/database/application/commands/create-database-row/create-database-row.handler';
 import { SetRowValueCommand } from 'src/modules/database/application/commands/set-row-value/set-row-value.command';
 import { SetRowValueHandler } from 'src/modules/database/application/commands/set-row-value/set-row-value.handler';
+import { DatabaseViewType } from 'src/modules/database/domain/enums/database-view-type.enum';
+import { PropertyType } from 'src/modules/database/domain/enums/property-type.enum';
 
 import type { PersistenceContext } from 'src/shared/infrastructure/persistence/persistence-context';
 import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
 import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-work.interface';
 
 import type {
+  AiCreateDatabaseOperation,
   AiCreateDatabaseRowsOperation,
   AiInsertBlocksOperation,
   AiDeleteBlockOperation,
@@ -33,7 +38,15 @@ import type {
   AiSetBlockTextOperation,
   AiSetTodoCheckedOperation,
 } from '../types/ai-modification-plan';
-import { AI_MODIFICATION_SUPPORTED_BLOCK_TYPES } from '../constants/ai-modification-plan.constant';
+import {
+  AI_MODIFICATION_SUPPORTED_BLOCK_TYPES,
+  AI_NEW_DATABASE_VIEW_NAME,
+} from '../constants/ai-modification-plan.constant';
+import type {
+  PageCompositionDatabaseDraft,
+  PageCompositionPropertyDraft,
+} from '../types/page-composition-draft';
+import { AiDatabaseDraftCreator } from './ai-database-draft-creator.service';
 
 export interface ExecuteAiModificationPlanParams {
   userId: string;
@@ -43,6 +56,7 @@ export interface ExecuteAiModificationPlanParams {
 export interface AiModificationPlanExecutionResult {
   createdBlockIds: string[];
   createdRowIds: string[];
+  createdDatabaseIds: string[];
   updatedBlockIds: string[];
 
   /** DELETE_BLOCK roots; their nested blocks were deleted with them. */
@@ -69,6 +83,9 @@ export class AiModificationPlanExecutor {
     private readonly pageBlockRepository: PageBlockRepository,
     @Inject(CONTENT_TYPES.applications.DeletePageBlockHandler)
     private readonly deletePageBlockHandler: DeletePageBlockHandler,
+    @Inject(CONTENT_TYPES.applications.AddDatabaseViewToBlockHandler)
+    private readonly addDatabaseViewToBlockHandler: AddDatabaseViewToBlockHandler,
+    private readonly databaseDraftCreator: AiDatabaseDraftCreator,
   ) {}
 
   async execute(
@@ -77,6 +94,7 @@ export class AiModificationPlanExecutor {
     return this.unitOfWork.runInTransaction(async (context) => {
       const createdBlockIds: string[] = [];
       const createdRowIds: string[] = [];
+      const createdDatabaseIds: string[] = [];
       const updatedBlockIds: string[] = [];
       const deletedBlockIds: string[] = [];
       /*
@@ -104,6 +122,25 @@ export class AiModificationPlanExecutor {
             }
 
             createdBlockIds.push(...blockIds);
+            break;
+          }
+
+          case 'CREATE_DATABASE': {
+            const anchor = operation.afterBlockId
+              ? `${operation.parentBlockId ?? ''}:${operation.afterBlockId}`
+              : null;
+            const created = await this.executeCreateDatabase(
+              params.userId,
+              params.plan.pageId,
+              anchor && lastInsertedAfter.has(anchor)
+                ? { ...operation, afterBlockId: lastInsertedAfter.get(anchor)! }
+                : operation,
+              context,
+            );
+            if (anchor) lastInsertedAfter.set(anchor, created.blockId);
+
+            createdBlockIds.push(created.blockId);
+            createdDatabaseIds.push(created.databaseId);
             break;
           }
 
@@ -157,6 +194,7 @@ export class AiModificationPlanExecutor {
       return {
         createdBlockIds,
         createdRowIds,
+        createdDatabaseIds,
         updatedBlockIds,
         deletedBlockIds,
       };
@@ -288,6 +326,75 @@ export class AiModificationPlanExecutor {
     }
 
     return createdBlockIds;
+  }
+
+  private async executeCreateDatabase(
+    userId: string,
+    pageId: string,
+    operation: AiCreateDatabaseOperation,
+    context: PersistenceContext,
+  ): Promise<{ blockId: string; databaseId: string }> {
+    const viewRef = 'view';
+    const draft: PageCompositionDatabaseDraft = {
+      ref: 'database',
+      name: operation.name,
+      properties: operation.properties.map(
+        (property, index): PageCompositionPropertyDraft =>
+          property.type === PropertyType.SELECT
+            ? {
+                ref: `property-${index}`,
+                name: property.name,
+                type: PropertyType.SELECT,
+                options: (property.options ?? []).map((name, optionIndex) => ({
+                  ref: `option-${optionIndex}`,
+                  name,
+                })),
+              }
+            : {
+                ref: `property-${index}`,
+                name: property.name,
+                type: property.type,
+              },
+      ),
+      views: [
+        {
+          ref: viewRef,
+          name: AI_NEW_DATABASE_VIEW_NAME,
+          type: DatabaseViewType.TABLE,
+        },
+      ],
+      rows: [],
+    };
+
+    const created = await this.databaseDraftCreator.create(
+      pageId,
+      draft,
+      context,
+      userId,
+    );
+
+    const block = await this.createPageBlockHandler.execute(
+      new CreatePageBlockCommand({
+        pageId,
+        parentBlockId: operation.parentBlockId,
+        afterBlockId: operation.afterBlockId,
+        type: PageBlockType.DATABASE_VIEW,
+        createdBy: userId,
+      }),
+    );
+
+    await this.addDatabaseViewToBlockHandler.execute(
+      new AddDatabaseViewToBlockCommand(
+        block.id,
+        {
+          database_id: created.databaseId,
+          view_id: created.viewIds.get(viewRef)!,
+        },
+        userId,
+      ),
+    );
+
+    return { blockId: block.id, databaseId: created.databaseId };
   }
 
   private async executeCreateDatabaseRows(

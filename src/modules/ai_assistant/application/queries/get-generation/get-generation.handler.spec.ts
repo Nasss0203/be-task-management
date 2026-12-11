@@ -270,6 +270,7 @@ describe('GetGenerationHandler', () => {
         todoUpdates: 0,
         blockEdits: 0,
         blockDeletes: 0,
+        databases: 0,
       },
       operations: plan.operations,
     });

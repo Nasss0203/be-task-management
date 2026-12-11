@@ -169,7 +169,9 @@ export class ConfirmAiModificationPlanHandler {
        * - Page Share / Share Link không tự cấp quyền database.
        */
       const requiresBlockCreate = plan.operations.some(
-        (operation) => operation.type === 'INSERT_BLOCKS',
+        (operation) =>
+          operation.type === 'INSERT_BLOCKS' ||
+          operation.type === 'CREATE_DATABASE',
       );
 
       if (requiresBlockCreate) {

@@ -65,6 +65,7 @@ describe('AiModificationPlanPreviewResponseDto', () => {
         todoUpdates: 0,
         blockEdits: 0,
         blockDeletes: 0,
+        databases: 0,
       },
       operations: plan.operations,
     });
@@ -91,6 +92,7 @@ describe('AiModificationPlanPreviewResponseDto', () => {
       todoUpdates: 2,
       blockEdits: 0,
       blockDeletes: 0,
+      databases: 0,
     });
   });
 
@@ -112,6 +114,7 @@ describe('AiModificationPlanPreviewResponseDto', () => {
       todoUpdates: 0,
       blockEdits: 1,
       blockDeletes: 0,
+      databases: 0,
     });
   });
 
@@ -132,6 +135,7 @@ describe('AiModificationPlanPreviewResponseDto', () => {
     ).toMatchObject({
       operations: 2,
       blockDeletes: 2,
+      databases: 0,
     });
   });
 
@@ -166,6 +170,7 @@ describe('AiModificationPlanPreviewResponseDto', () => {
         todoUpdates: 0,
         blockEdits: 0,
         blockDeletes: 0,
+        databases: 0,
       },
       operations: [],
       contextRequests: plan.contextRequests,

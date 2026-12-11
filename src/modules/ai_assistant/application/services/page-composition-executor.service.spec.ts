@@ -16,6 +16,7 @@ import { PropertyType } from 'src/modules/database/domain/enums/property-type.en
 import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-work.interface';
 
 import { PAGE_COMPOSITION_SCHEMA_VERSION } from '../types/page-composition-draft';
+import { AiDatabaseDraftCreator } from './ai-database-draft-creator.service';
 import { PageCompositionExecutor } from './page-composition-executor.service';
 
 function createFixture() {
@@ -69,33 +70,35 @@ function createFixture() {
       execute: addDatabaseViewToBlockExecute,
     } as unknown as AddDatabaseViewToBlockHandler,
 
-    {
-      execute: createDatabaseExecute,
-    } as unknown as CreateDatabaseHandler,
+    new AiDatabaseDraftCreator(
+      {
+        execute: createDatabaseExecute,
+      } as unknown as CreateDatabaseHandler,
 
-    {
-      execute: renamePropertyExecute,
-    } as unknown as RenamePropertyHandler,
+      {
+        execute: renamePropertyExecute,
+      } as unknown as RenamePropertyHandler,
 
-    {
-      execute: addPropertyExecute,
-    } as unknown as AddPropertyHandler,
+      {
+        execute: addPropertyExecute,
+      } as unknown as AddPropertyHandler,
 
-    {
-      execute: addPropertyOptionExecute,
-    } as unknown as AddPropertyOptionHandler,
+      {
+        execute: addPropertyOptionExecute,
+      } as unknown as AddPropertyOptionHandler,
 
-    {
-      execute: createDatabaseViewExecute,
-    } as unknown as CreateDatabaseViewHandler,
+      {
+        execute: createDatabaseViewExecute,
+      } as unknown as CreateDatabaseViewHandler,
 
-    {
-      execute: createDatabaseRowExecute,
-    } as unknown as CreateDatabaseRowHandler,
+      {
+        execute: createDatabaseRowExecute,
+      } as unknown as CreateDatabaseRowHandler,
 
-    {
-      execute: setRowValueExecute,
-    } as unknown as SetRowValueHandler,
+      {
+        execute: setRowValueExecute,
+      } as unknown as SetRowValueHandler,
+    ),
 
     {
       runInTransaction,

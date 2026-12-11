@@ -4,7 +4,12 @@ import {
   stripCommandPrefix,
 } from './ai-instruction-evidence';
 import { normalizeCommand } from './ai-sentence-normalize';
-import { vocabularyPattern } from './ai-vi-vocabulary-words';
+import { blockKindWords } from './ai-block-kind-words';
+import {
+  foldedPattern,
+  vocabularyPattern,
+  vocabularyWords,
+} from './ai-vi-vocabulary-words';
 
 const COMMAND_TAIL = vocabularyPattern('tail', 'trailing_go');
 const POLITE_SUFFIX = new RegExp(`(?:[\\s,.]+${COMMAND_TAIL})*[\\s,.]*$`, 'u');
@@ -48,11 +53,33 @@ const INSERT = new RegExp(
   'u',
 );
 const COUNT_WORDS = vocabularyPattern('count_words');
-const CONTENT_EXTRA = vocabularyPattern('object_content_extra');
-const LABEL_EXTRA = vocabularyPattern('object_label_extra');
+const CONTENT_EXTRA = vocabularyWords('object_content_extra');
+const LABEL_EXTRA = vocabularyWords('object_label_extra');
+const INSERT_KINDS = blockKindWords((kind) => kind.insert);
+const LABEL_KINDS = blockKindWords((kind) => kind.insert && kind.label);
+const CONTENT_KINDS = blockKindWords(
+  (kind) => kind.insert && !kind.label && kind.shape !== 'list',
+);
+const OTHER_OBJECTS = [
+  'block',
+  'blocks',
+  'task',
+  'tasks',
+  'row',
+  'rows',
+  'hang',
+  'muc',
+  'phan',
+  'noi dung',
+  'ket luan',
+  'release note',
+  'note',
+  'notes',
+];
+const CONTENT_OTHER_OBJECTS = ['task', 'muc', 'note'];
 // Kế hoạch mở ngữ pháp câu "thêm" (D1): to-do, đoạn văn, trích dẫn, dòng chữ.
 const OBJECT = new RegExp(
-  `^(?:(?:mot|nhung|cac|a|an|the|new|moi|another|qa|\\d+|${COUNT_WORDS})\\s+)*(?:viec can lam|to-do|todo|viec|trich dan|quote|line|doan van|heading|checklist|block|blocks|task|tasks|row|rows|dong|hang|muc|phan|ghi chu|noi dung|ket luan|release note|note|notes|text|paragraph|doan|tieu de|danh sach|${LABEL_EXTRA}|${CONTENT_EXTRA})\\b`,
+  `^(?:(?:mot|nhung|cac|a|an|the|new|moi|another|qa|\\d+|${COUNT_WORDS})\\s+)*${foldedPattern([...INSERT_KINDS, ...OTHER_OBJECTS, ...LABEL_EXTRA, ...CONTENT_EXTRA])}\\b`,
   'u',
 );
 
@@ -68,19 +95,25 @@ const SAFE_TAIL = new Set(
 // Hướng A: a heading's name and the items after "checklist gồm" are data and
 // need no quotes. They still pass the whole-command verb and punctuation checks,
 // and may not mention a Page: a target must be recognized (quoted or M1b).
-const LABEL_OBJECT = new RegExp(`\\b(?:heading|tieu de|${LABEL_EXTRA})$`, 'u');
+const LABEL_OBJECT = new RegExp(
+  `\\b${foldedPattern([...LABEL_KINDS, ...LABEL_EXTRA])}$`,
+  'u',
+);
 
 // D1: the words after these name one block's content ("to-do Ôn bài 5 vào phần
 // Môn Toán"); like "checklist gồm" items they may go on after "và". They are
 // data for the AI service, which takes them by rule (explicit_content.py).
 const CONTENT_OBJECT = new RegExp(
-  `\\b(?:to-do|todo|viec|trich dan|quote|line|doan van|doan|paragraph|text|dong|task|muc|ghi chu|note|${CONTENT_EXTRA})$`,
+  `\\b${foldedPattern([...CONTENT_KINDS, ...CONTENT_OTHER_OBJECTS, ...CONTENT_EXTRA])}$`,
   'u',
 );
 
 // D3/D4: a checklist's name, topic or items ("checklist chuẩn bị họp gồm a, b").
 // K4: "danh sách mua sắm gồm a, b" reads the same.
-const LIST_OBJECT = /\b(?:checklist|viec can lam|danh sach)$/u;
+const LIST_OBJECT = new RegExp(
+  `\\b${foldedPattern(blockKindWords((kind) => kind.insert && kind.shape === 'list'))}$`,
+  'u',
+);
 
 // A4c: the grammar before A4, to tell a sentence only the A4 additions admit.
 interface Grammar {
@@ -101,11 +134,15 @@ const RELAXED_GRAMMAR: Grammar = {
 
 const STRICT_GRAMMAR: Grammar = {
   insert: /^(?:them|chen|bo sung|ghi them|add|insert|append|prepend)\s+/u,
-  object:
-    /^(?:(?:mot|nhung|cac|a|an|the|new|moi|another|qa|\d+)\s+)*(?:viec can lam|to-do|todo|viec|trich dan|quote|line|doan van|heading|checklist|block|blocks|task|tasks|row|rows|dong|hang|muc|phan|ghi chu|noi dung|ket luan|release note|note|notes|text|paragraph|doan|tieu de|danh sach)\b/u,
-  label: /\b(?:heading|tieu de)$/u,
-  content:
-    /\b(?:to-do|todo|viec|trich dan|quote|line|doan van|doan|paragraph|text|dong|task|muc|ghi chu|note)$/u,
+  object: new RegExp(
+    `^(?:(?:mot|nhung|cac|a|an|the|new|moi|another|qa|\\d+)\\s+)*${foldedPattern([...INSERT_KINDS, ...OTHER_OBJECTS])}\\b`,
+    'u',
+  ),
+  label: new RegExp(`\\b${foldedPattern(LABEL_KINDS)}$`, 'u'),
+  content: new RegExp(
+    `\\b${foldedPattern([...CONTENT_KINDS, ...CONTENT_OTHER_OBJECTS])}$`,
+    'u',
+  ),
   endPlace: false,
 };
 
@@ -310,6 +347,36 @@ const BULK = /^(?:het|tat ca|moi|toan bo_?|all|everything)\b/u;
 // Words that only say which kind of block; a name must remain after them.
 const BLOCK_KIND =
   /^(?:(?:to-do|todo|muc|dong|block|heading|tieu de|doan|cau|toggle|phan|viec|task|text|checklist|danh sach)\s*)+/u;
+
+const NEW_DATABASE =
+  /^(?:them|tao|add|create)\s+(?:(?:mot|1|a|an|new)\s+)?(?:database|bang|co so du lieu|table)(?:\s+moi)?(?:\s+(?:co ten|ten|named|called)(?:\s+(?:la|is))?)?(?:\s+(?<rest>\S.*))?$/u;
+
+const NEW_DATABASE_COLUMNS =
+  /\s*,?\s+(?:voi|gom|co|with)\s+(?:(?:cac|nhung|the)\s+)?(?:cot|columns?)(?=\s|:|$).*$/u;
+
+const NEW_DATABASE_PLACE =
+  /\s(?:ngay\s+)?(?:vao trong|vao|trong|duoi|sau|o|tai|truoc)\s+(?:phan|muc|heading|tieu de|dong|to-do|todo|doan van|doan|block)\s+.+$/u;
+
+const NOT_A_DATABASE_NAME =
+  /(?:^|\s)(?:voi|gom|with|vao|trong|tai|into|dong|rows?|cot|columns?)(?=\s|$)/u;
+
+function isNewDatabase(command: string): boolean {
+  const found = NEW_DATABASE.exec(command);
+  if (!found) return false;
+  const rest = found.groups?.rest ?? '';
+  const data = rest.replace(POLITE_SUFFIX, '').replace(TARGET_SUFFIX, '');
+  const named = ` ${data}`
+    .replace(NEW_DATABASE_PLACE, '')
+    .replace(NEW_DATABASE_COLUMNS, '')
+    .trim();
+  return (
+    (!data.trim() || isFreeData(data)) &&
+    !/^(?:vao|o|trong|tai)\s/u.test(named) &&
+    !NOT_A_DATABASE_NAME.test(named) &&
+    !hasSecondCommandInContent(rest) &&
+    !isDangerousData(rest)
+  );
+}
 
 /** Named blocks to delete; every name is plain data. */
 function isBlockDelete(command: string): boolean {
@@ -557,6 +624,7 @@ export function isSupportedModification(
  */
 export type ModificationKind =
   | 'INSERT'
+  | 'CREATE_DATABASE'
   | 'SET_BLOCK_TEXT'
   | 'DELETE_BLOCK'
   | 'SET_TODO_CHECKED';
@@ -564,6 +632,7 @@ export type ModificationKind =
 /** Operations a draft of each kind may hold. */
 export const OPERATIONS_OF_KIND: Record<ModificationKind, readonly string[]> = {
   INSERT: ['INSERT_BLOCKS', 'CREATE_DATABASE_ROWS'],
+  CREATE_DATABASE: ['CREATE_DATABASE'],
   SET_BLOCK_TEXT: ['SET_BLOCK_TEXT'],
   DELETE_BLOCK: ['DELETE_BLOCK'],
   SET_TODO_CHECKED: ['SET_TODO_CHECKED'],
@@ -609,6 +678,8 @@ export function admittedModificationKind(
 
   // "xoá X, Y" leads with a blocked verb too; the names then pass the list.
   if (allowFreeData && isBlockDelete(command)) return 'DELETE_BLOCK';
+
+  if (allowFreeData && isNewDatabase(command)) return 'CREATE_DATABASE';
 
   if (
     allowFreeData &&

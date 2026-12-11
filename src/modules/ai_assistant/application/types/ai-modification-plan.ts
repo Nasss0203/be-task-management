@@ -7,6 +7,7 @@ import {
   AI_MODIFICATION_PLAN_SCHEMA_VERSION,
   AI_MODIFICATION_PLAN_STATUSES,
   AI_MODIFICATION_PLAN_TYPE,
+  AI_NEW_DATABASE_PROPERTY_TYPES,
 } from '../constants/ai-modification-plan.constant';
 
 export type AiModificationPlanStatus =
@@ -57,6 +58,21 @@ export interface AiToggleBlockInput {
   };
 }
 
+export interface AiPlainTextBlockInput {
+  type:
+    | PageBlockType.CALLOUT
+    | PageBlockType.BULLETED_LIST
+    | PageBlockType.NUMBERED_LIST;
+  content: {
+    text: string;
+  };
+}
+
+export interface AiDividerBlockInput {
+  type: PageBlockType.DIVIDER;
+  content: Record<string, never>;
+}
+
 export interface AiHeaderBlockInput {
   type: PageBlockType.HEADER;
   content: {
@@ -72,7 +88,26 @@ export type AiModificationBlockInput =
   | AiQuoteBlockInput
   | AiTodoBlockInput
   | AiToggleBlockInput
-  | AiHeaderBlockInput;
+  | AiHeaderBlockInput
+  | AiPlainTextBlockInput
+  | AiDividerBlockInput;
+
+export type AiNewDatabasePropertyType =
+  (typeof AI_NEW_DATABASE_PROPERTY_TYPES)[number];
+
+export interface AiNewDatabasePropertyInput {
+  name: string;
+  type: AiNewDatabasePropertyType;
+  options?: string[];
+}
+
+export interface AiCreateDatabaseOperation {
+  type: 'CREATE_DATABASE';
+  parentBlockId: string | null;
+  afterBlockId: string | null;
+  name: string;
+  properties: AiNewDatabasePropertyInput[];
+}
 
 export interface AiInsertBlocksOperation {
   type: 'INSERT_BLOCKS';
@@ -139,6 +174,7 @@ export interface AiDeleteBlockOperation {
 
 export type AiModificationOperation =
   | AiCreateDatabaseRowsOperation
+  | AiCreateDatabaseOperation
   | AiInsertBlocksOperation
   | AiSetTodoCheckedOperation
   | AiSetBlockTextOperation

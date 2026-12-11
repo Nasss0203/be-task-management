@@ -39,7 +39,11 @@ export function vocabularyWords(...groups: Group[]): string[] {
 }
 
 export function vocabularyPattern(...groups: Group[]): string {
-  const ordered = vocabularyWords(...groups).sort(
+  return foldedPattern(vocabularyWords(...groups));
+}
+
+export function foldedPattern(words: readonly string[]): string {
+  const ordered = [...new Set(words.map(fold))].sort(
     (a, b) => b.length - a.length || a.localeCompare(b),
   );
   return `(?:${ordered

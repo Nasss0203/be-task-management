@@ -17,6 +17,8 @@ export class AiModificationPlanPreviewCountsResponseDto {
 
   /** DELETE_BLOCK operations (their nested blocks are not counted). */
   blockDeletes: number;
+
+  databases: number;
 }
 
 export class AiModificationPlanPreviewResponseDto {
@@ -44,6 +46,7 @@ export class AiModificationPlanPreviewResponseDto {
           todoUpdates: 0,
           blockEdits: 0,
           blockDeletes: 0,
+          databases: 0,
         },
         operations: [],
         contextRequests: plan.contextRequests,
@@ -83,6 +86,9 @@ export class AiModificationPlanPreviewResponseDto {
         ).length,
         blockDeletes: plan.operations.filter(
           (operation) => operation.type === 'DELETE_BLOCK',
+        ).length,
+        databases: plan.operations.filter(
+          (operation) => operation.type === 'CREATE_DATABASE',
         ).length,
       },
       operations: plan.operations,

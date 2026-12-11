@@ -694,6 +694,98 @@ describe('AiModificationPlanValidatorService', () => {
     );
   });
 
+  describe('CREATE_DATABASE (thêm database vào trang có sẵn)', () => {
+    const create = (operation: Record<string, unknown> = {}) => ({
+      type: 'CREATE_DATABASE',
+      parentBlockId: null,
+      afterBlockId: 'block-toggle',
+      name: 'Chi tiêu',
+      properties: [
+        { name: 'Tên', type: PropertyType.TITLE },
+        { name: 'Số tiền', type: PropertyType.NUMBER },
+        { name: 'Loại', type: PropertyType.SELECT, options: ['Ăn', 'Ở'] },
+      ],
+      ...operation,
+    });
+    const plan = (...operations: Record<string, unknown>[]) => ({
+      schemaVersion: 1,
+      type: 'AI_MODIFICATION_PLAN',
+      pageId: 'page-1',
+      status: 'PLAN_READY',
+      summary: 'Thêm bảng',
+      operations,
+    });
+
+    it('accepts one TITLE first, other supported types and SELECT options', () => {
+      expect(validator.validate(plan(create()), context)).toEqual(
+        plan(create()),
+      );
+    });
+
+    it.each([
+      [create({ name: '' }), 'name'],
+      [create({ name: '   ' }), 'name'],
+      [create({ name: 'x'.repeat(256) }), '255'],
+      [create({ properties: [] }), 'properties'],
+      [
+        create({ properties: [{ name: 'Ngày', type: PropertyType.DATE }] }),
+        'one TITLE',
+      ],
+      [
+        create({
+          properties: [
+            { name: 'Tên', type: PropertyType.TITLE },
+            { name: 'Khác', type: PropertyType.TITLE },
+          ],
+        }),
+        'one TITLE',
+      ],
+      [
+        create({
+          properties: [
+            { name: 'Ngày', type: PropertyType.DATE },
+            { name: 'Tên', type: PropertyType.TITLE },
+          ],
+        }),
+        'one TITLE',
+      ],
+      [
+        create({
+          properties: [
+            { name: 'Tên', type: PropertyType.TITLE },
+            { name: 'Link', type: PropertyType.URL },
+          ],
+        }),
+        'not supported',
+      ],
+      [
+        create({
+          properties: [
+            { name: 'Tên', type: PropertyType.TITLE },
+            { name: 'Số', type: PropertyType.NUMBER, options: ['A'] },
+          ],
+        }),
+        'only allowed on a SELECT',
+      ],
+      [
+        create({
+          properties: [
+            { name: 'Tên', type: PropertyType.TITLE },
+            { name: 'tên', type: PropertyType.TEXT },
+          ],
+        }),
+        'unique',
+      ],
+      [create({ rows: [{ values: {} }] }), 'unsupported field'],
+      [create({ afterBlockId: 'missing' }), 'not available'],
+      [create({ afterBlockId: 'block-child' }), 'sibling group'],
+    ])('rejects %j', (operation, message) => {
+      expect(() => validator.validate(plan(operation), context)).toThrow(
+        new RegExp(message, 'i'),
+      );
+    });
+  });
+
   describe('DELETE_BLOCK (kế hoạch xoá block)', () => {
     const remove = (operation: Record<string, unknown> = {}) => ({
       type: 'DELETE_BLOCK',
