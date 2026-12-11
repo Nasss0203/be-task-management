@@ -1,4 +1,9 @@
-import type { DataSource, Repository, SelectQueryBuilder } from 'typeorm';
+import type {
+  DataSource,
+  ObjectLiteral,
+  Repository,
+  SelectQueryBuilder,
+} from 'typeorm';
 import { AiConversationStatus } from 'src/modules/ai_assistant/domain/enums/ai-conversation-status.enum';
 import { AiConversationScope } from 'src/modules/ai_assistant/domain/enums/ai-conversation-scope.enum';
 import { AiConversation } from 'src/modules/ai_assistant/domain/aggregates/ai-conversation/ai-conversation.aggregate';
@@ -18,7 +23,9 @@ import { TypeOrmAiUsageRepository } from './typeorm-ai-usage.repository';
 
 const createdAt = new Date('2026-01-01T00:00:00.000Z');
 
-function dataSourceWithRepository<T>(repository: Partial<Repository<T>>) {
+function dataSourceWithRepository<T extends ObjectLiteral>(
+  repository: Partial<Repository<T>>,
+) {
   return {
     getRepository: jest.fn().mockReturnValue(repository),
   } as unknown as DataSource;

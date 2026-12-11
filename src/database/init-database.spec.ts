@@ -9,7 +9,7 @@ function databaseWith(options: {
   filledTable?: string;
 }) {
   return {
-    query: jest.fn((sql: string) => {
+    query: jest.fn((sql: string): Promise<any> => {
       if (sql.includes('to_regclass'))
         return Promise.resolve([
           { relation: options.history ? 'migrations' : null },

@@ -426,7 +426,7 @@ describe('FIX05-A source authorization', () => {
     async (scenario) => {
       const f = createSecurityFixture();
       f.authorize.mockResolvedValue(true);
-      let expected: typeof Error = ForbiddenException;
+      let expected: new (...args: never[]) => Error = ForbiddenException;
       switch (scenario) {
         case 'missing conversation':
           f.findConversation.mockResolvedValue(null);

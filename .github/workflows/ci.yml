@@ -48,6 +48,9 @@ jobs:
       - name: Type check
         run: npx tsc --noEmit -p tsconfig.build.json
 
+      - name: Type check tests
+        run: npx tsc --noEmit -p tsconfig.json
+
       - name: Build
         run: npm run build
 

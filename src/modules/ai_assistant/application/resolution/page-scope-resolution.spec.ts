@@ -32,7 +32,10 @@ const places = new Map<string, PagePlace>([
   ['tasks-b', { ancestorTitles: ['Dự án B'], teamspaceName: null }],
 ]);
 const scopedIntent = (
-  scope = { parentTitle: 'Dự án A', teamspaceName: null as string | null },
+  scope = {
+    parentTitle: 'Dự án A' as string | null,
+    teamspaceName: null as string | null,
+  },
 ) => ({
   intent: 'MODIFY_PAGE' as const,
   referenceType: 'TITLE' as const,

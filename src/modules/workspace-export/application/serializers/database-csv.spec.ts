@@ -1,3 +1,4 @@
+import { PropertyType } from 'src/modules/database/domain/enums/property-type.enum';
 import {
   buildDatabaseCsv,
   escapeCsvCell,
@@ -7,27 +8,27 @@ import {
 const UTF8_BOM = String.fromCharCode(0xfeff);
 
 const properties: ExportProperty[] = [
-  { id: 'title', name: 'Tên', type: 'TITLE', options: [] },
+  { id: 'title', name: 'Tên', type: PropertyType.TITLE, options: [] },
   {
     id: 'status',
     name: 'Trạng thái',
-    type: 'SELECT',
+    type: PropertyType.SELECT,
     options: [{ id: 'o1', name: 'Đang làm' }],
   },
   {
     id: 'tags',
     name: 'Tags',
-    type: 'MULTI_SELECT',
+    type: PropertyType.MULTI_SELECT,
     options: [
       { id: 't1', name: 'BE' },
       { id: 't2', name: 'FE' },
     ],
   },
-  { id: 'due', name: 'Hạn', type: 'DATE', options: [] },
-  { id: 'done', name: 'Xong', type: 'CHECKBOX', options: [] },
-  { id: 'who', name: 'Người', type: 'PERSON', options: [] },
-  { id: 'points', name: 'Điểm', type: 'NUMBER', options: [] },
-  { id: 'file', name: 'File', type: 'FILE', options: [] },
+  { id: 'due', name: 'Hạn', type: PropertyType.DATE, options: [] },
+  { id: 'done', name: 'Xong', type: PropertyType.CHECKBOX, options: [] },
+  { id: 'who', name: 'Người', type: PropertyType.PERSON, options: [] },
+  { id: 'points', name: 'Điểm', type: PropertyType.NUMBER, options: [] },
+  { id: 'file', name: 'File', type: PropertyType.FILE, options: [] },
 ];
 
 describe('buildDatabaseCsv', () => {

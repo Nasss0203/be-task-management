@@ -57,6 +57,7 @@ describe('Ask -> Page Intent -> authorized resolver -> draft planner', () => {
         // M2 reads are covered in page-activity-resolution.spec.
         findRecentlyEditedPages: jest.fn(),
         findProfileTimeZone: jest.fn(),
+        findPagePlaces: jest.fn(),
       },
       access,
     );

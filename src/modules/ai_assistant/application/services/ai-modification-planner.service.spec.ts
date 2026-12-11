@@ -14,6 +14,7 @@ import type { AiPageContextResponseDto } from '../dto/response/ai-page-context.r
 import type { AiRuntimePort, AiRuntimeResult } from '../ports/ai-runtime.port';
 import { GetAiPageContextHandler } from '../queries/get-ai-page-context/get-ai-page-context.handler';
 import { GetAiPageContextQuery } from '../queries/get-ai-page-context/get-ai-page-context.query';
+import { PageBlockType } from 'src/shared/domain/page-block-type.enum';
 import type { AiModificationPlan } from '../types/ai-modification-plan';
 import { AiModificationPlanValidatorService } from './ai-modification-plan-validator.service';
 import { AiModificationPlannerService } from './ai-modification-planner.service';
@@ -118,7 +119,7 @@ describe('AiModificationPlannerService', () => {
           afterBlockId: null,
           blocks: [
             {
-              type: 'TEXT',
+              type: PageBlockType.TEXT,
               content: {
                 text: 'Release note',
               },
@@ -156,7 +157,7 @@ describe('AiModificationPlannerService', () => {
     const validatedPlan = options?.validatedPlan ?? makePlan();
 
     const runtimeResult: AiRuntimeResult = options?.runtimeResult ?? {
-      output: validatedPlan,
+      output: { ...validatedPlan },
       provider: 'ollama',
       model: 'qwen3:4b-instruct',
     };
@@ -174,6 +175,7 @@ describe('AiModificationPlannerService', () => {
       findByIdAndUserId: jest.fn(),
       findByIdAndUserIdForUpdate: jest.fn(),
       findByConversationId: jest.fn(),
+      findPageByConversationId: jest.fn(),
     };
     let lastGeneration: any;
     let lastConversation: AiConversation | null = null;
@@ -406,7 +408,7 @@ describe('AiModificationPlannerService', () => {
     const { service, generationRepository } = createService({
       validatedPlan,
       runtimeResult: {
-        output: validatedPlan,
+        output: { ...validatedPlan },
         provider: 'ollama',
         model: 'qwen3:4b-instruct',
       },
