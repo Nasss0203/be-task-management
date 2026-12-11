@@ -260,9 +260,7 @@ describe('GetTemplatePreviewHandler Security & Access Control', () => {
       const ownerId = 'owner-uuid';
       templateListingRepository.findByTemplateId.mockResolvedValue(paidListing);
       // Workspace member and owner checks
-      authorizationService.authorize.mockImplementation(
-        async ({ permissions }: any) => true,
-      );
+      authorizationService.authorize.mockImplementation(async () => true);
 
       const result = await handler.execute(
         new GetTemplatePreviewQuery(templateId, versionId, ownerId),

@@ -1,9 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import {
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { DATABASE_ENTITIES } from 'src/database/entities';
 import { TypeOrmUnitOfWork } from 'src/common/helper/unit-work.typeorm';

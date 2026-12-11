@@ -33,7 +33,7 @@ import { ConfirmAiModificationPlanHandler } from './confirm-ai-modification-plan
 describe('ConfirmAiModificationPlanHandler', () => {
   const context = {
     transaction: 'test-context',
-  } as unknown as PersistenceContext;
+  } as unknown;
 
   const pageContext = {
     schemaVersion: 1,

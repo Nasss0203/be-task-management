@@ -1,15 +1,10 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { PublishTemplateToMarketplaceHandler } from './publish-template-to-marketplace.handler';
 import { PublishTemplateToMarketplaceCommand } from './publish-template-to-marketplace.command';
 import { TemplateOfferType } from '../../../domain/enums/template-offer-type.enum';
 import { TemplatePreviewMode } from '../../../domain/enums/template-preview-mode.enum';
 import { PageTemplate } from '../../../../template/domain/aggregates/page-template/page-template.aggregate';
 import { TemplateVersion } from '../../../../template/domain/aggregates/template-version/template-version.aggregate';
-import { TemplateStatus } from '../../../../template/domain/enums/template-status.enum';
 
 describe('PublishTemplateToMarketplaceHandler Security & Demo Isolation', () => {
   let handler: PublishTemplateToMarketplaceHandler;

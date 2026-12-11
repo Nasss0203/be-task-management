@@ -4,7 +4,6 @@ import { CreateTemplateListingCommand } from './create-template-listing.command'
 import { TemplateOfferType } from '../../../../domain/enums/template-offer-type.enum';
 import { TemplatePreviewMode } from '../../../../domain/enums/template-preview-mode.enum';
 import { PageTemplate } from '../../../../../template/domain/aggregates/page-template/page-template.aggregate';
-import { TemplateStatus } from '../../../../../template/domain/enums/template-status.enum';
 
 describe('CreateTemplateListingHandler previewMode', () => {
   let handler: CreateTemplateListingHandler;

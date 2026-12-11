@@ -749,9 +749,7 @@ export class AiModificationPlanValidatorService {
 
     switch (type) {
       case PageBlockType.TEXT:
-
       case PageBlockType.QUOTE:
-
       case PageBlockType.TOGGLE:
       case PageBlockType.CALLOUT:
       case PageBlockType.BULLETED_LIST:
@@ -897,13 +895,9 @@ export class AiModificationPlanValidatorService {
 
     switch (property.type) {
       case PropertyType.TITLE:
-
       case PropertyType.TEXT:
-
       case PropertyType.URL:
-
       case PropertyType.EMAIL:
-
       case PropertyType.PHONE:
         if (typeof value !== 'string') {
           this.fail(`${path} must be a string or null`);
@@ -919,7 +913,6 @@ export class AiModificationPlanValidatorService {
         return;
 
       case PropertyType.SELECT:
-
       case PropertyType.STATUS:
         this.validateSingleOptionValue(property, value, path);
 

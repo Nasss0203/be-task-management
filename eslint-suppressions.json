@@ -21,14 +21,6 @@
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 1
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/common/guard/google-auth-callback.guard.spec.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
     }
   },
   "src/common/guard/jwt-auth.guard.ts": {
@@ -119,15 +111,7 @@
       "count": 5
     }
   },
-  "src/database/baseline.ts": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "src/database/migration-safety.ts": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
     }
@@ -162,9 +146,6 @@
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 1
     },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 3
     }
@@ -182,28 +163,8 @@
       "count": 2
     }
   },
-  "src/modules/admin/application/queries/get-admin-billing-overview/get-admin-billing-overview.handler.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/modules/admin/application/queries/get-admin-dashboard-overview/get-admin-dashboard-overview.handler.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/modules/admin/application/queries/get-admin-marketplace-sales-overview/get-admin-marketplace-sales-overview.handler.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
   "src/modules/admin/presentation/http/template-category/create-template-category.request.ts": {
     "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    }
-  },
-  "src/modules/ai_assistant/application/commands/confirm-ai-modification-plan/confirm-ai-modification-plan.handler.spec.ts": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     }
   },
@@ -239,9 +200,6 @@
     }
   },
   "src/modules/ai_assistant/application/services/ai-modification-plan-executor.service.spec.ts": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 13
     }
@@ -249,9 +207,6 @@
   "src/modules/ai_assistant/application/services/ai-modification-plan-validator.service.ts": {
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
-    },
-    "no-fallthrough": {
-      "count": 7
     }
   },
   "src/modules/ai_assistant/application/services/ai-modification-planner.service.spec.ts": {
@@ -275,9 +230,6 @@
     }
   },
   "src/modules/ai_assistant/application/services/page-composition-draft-validator.service.ts": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 4
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 33
     }
@@ -313,11 +265,6 @@
   },
   "src/modules/attachment/presentation/http/controllers/attachment.controller.spec.ts": {
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    }
-  },
-  "src/modules/billing/application/queries/plan/list-billing-plans/list-billing-plans.handler.ts": {
-    "@typescript-eslint/no-unused-vars": {
       "count": 1
     }
   },
@@ -395,9 +342,6 @@
     }
   },
   "src/modules/identity/application/auth-use-cases.spec.ts": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/require-await": {
       "count": 1
     }
@@ -424,9 +368,6 @@
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
     }
   },
   "src/modules/marketplace/application/commands/template-listing/create-template-listing/create-template-listing.handler.spec.ts": {
@@ -438,9 +379,6 @@
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
     }
   },
   "src/modules/marketplace/application/commands/template-listing/update-template-listing-pricing/update-template-listing-pricing.handler.spec.ts": {
@@ -451,26 +389,6 @@
       "count": 7
     },
     "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    }
-  },
-  "src/modules/marketplace/application/commands/template-purchase/process-stripe-webhook/process-marketplace-stripe-webhook.handler.ts": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 5
-    }
-  },
-  "src/modules/marketplace/application/queries/marketplace-commission/get-marketplace-commission-rate/get-marketplace-commission-rate.handler.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/modules/marketplace/application/queries/template-category/list-active-template-categories/list-active-template-categories.handler.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/modules/marketplace/application/queries/template-category/list-template-categories/list-template-categories.handler.ts": {
-    "@typescript-eslint/no-unused-vars": {
       "count": 1
     }
   },
@@ -544,11 +462,6 @@
       "count": 3
     }
   },
-  "src/modules/stripe-webhook/stripe-webhook-router.service.ts": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "src/modules/teamspace/application/commands/teamspace/add-teamspace-member/add-teamspace-member.handler.spec.ts": {
     "@typescript-eslint/no-unsafe-call": {
       "count": 8
@@ -601,9 +514,6 @@
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
     }
   },
   "src/modules/teamspace/infrastructure/persistence/typeorm/adapters/typeorm-teamspace-membership-lock.adapter.postgres.spec.ts": {
@@ -624,14 +534,6 @@
   "src/modules/teamspace/infrastructure/persistence/typeorm/repositories/typeorm-teamspace.repository.ts": {
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 2
-    }
-  },
-  "src/modules/template/application/commands/generate-template-version-thumbnail/generate-template-version-thumbnail.handler.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
-    "no-empty": {
-      "count": 1
     }
   },
   "src/modules/template/application/commands/page-template/use-template/use-template.handler.spec.ts": {
@@ -684,9 +586,6 @@
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 97
     },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
     "@typescript-eslint/require-await": {
       "count": 6
     }
@@ -721,9 +620,6 @@
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 2
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
     }
   },
   "src/modules/template/presentation/http/controllers/my-claimed-templates.controller.spec.ts": {

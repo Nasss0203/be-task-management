@@ -1,4 +1,4 @@
-import { LoggerService, LogLevel } from '@nestjs/common';
+import { LoggerService } from '@nestjs/common';
 import chalk from 'chalk';
 import dayjs from 'dayjs';
 import { createLogger, format, Logger, transports } from 'winston';
@@ -80,5 +80,5 @@ export class MyLogger implements LoggerService {
     this.logger.log('fatal', message, { context, time: this.now() });
   }
 
-  setLogLevels?(levels: LogLevel[]) {}
+  setLogLevels?() {}
 }

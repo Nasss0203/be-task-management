@@ -157,7 +157,7 @@ describe('Listing category batch reads', () => {
     expect(result.get('t1')).toEqual(
       rows
         .filter((row, index) => index === 0 || index === 2)
-        .map(({ templateId, ...category }) => category),
+        .map(({ id, name, slug, isActive }) => ({ id, name, slug, isActive })),
     );
     expect(result.get('t2')).toHaveLength(1);
     expect(result.get('t3')).toEqual([]);

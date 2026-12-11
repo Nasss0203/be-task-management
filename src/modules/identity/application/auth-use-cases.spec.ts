@@ -733,7 +733,7 @@ describe('Auth services', () => {
         userAuthIdentityRepository,
         issueTokenService,
         createWorkspaceHandler,
-        uow as any,
+        uow,
         loginAttemptRecorder,
       );
 

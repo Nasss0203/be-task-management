@@ -8,7 +8,6 @@ import {
 } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { ErrorCode } from '../constants/error-code.constant';
-import * as fs from 'fs';
 
 type ExceptionResponse = {
   code?: ErrorCode | string;

@@ -115,7 +115,7 @@ export class ProcessMarketplaceStripeWebhookHandler {
         }
 
         const purchase = await this.purchaseRepository.findByOrderCodeForUpdate(
-          orderCode!,
+          orderCode,
           context,
         );
 
@@ -175,11 +175,11 @@ export class ProcessMarketplaceStripeWebhookHandler {
       const paidAt = new Date(event.created * 1000);
 
       const result = await this.settlementService.settle({
-        purchaseId: purchaseId!,
-        templateId: templateId!,
-        orderCode: orderCode!,
+        purchaseId: purchaseId,
+        templateId: templateId,
+        orderCode: orderCode,
         provider: TemplatePurchaseProvider.STRIPE,
-        amount: amount!,
+        amount: amount,
         currency: 'VND',
         paidAt,
         processedAt,

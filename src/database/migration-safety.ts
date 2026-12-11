@@ -94,13 +94,13 @@ export function readOnlyDataSource(options: DataSourceOptions): DataSource {
 }
 
 export async function migrationHistory(db: DataSource): Promise<HistoryRow[]> {
-  const exists = (await db.query(
+  const exists = await db.query<{ relation: string | null }[]>(
     `SELECT to_regclass('public.migrations') AS relation`,
-  )) as { relation: string | null }[];
+  );
   return exists[0].relation
-    ? ((await db.query(
+    ? await db.query<HistoryRow[]>(
         'SELECT id,timestamp,name FROM public.migrations ORDER BY id',
-      )) as HistoryRow[])
+      )
     : [];
 }
 

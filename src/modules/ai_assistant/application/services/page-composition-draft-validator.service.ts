@@ -295,26 +295,19 @@ export class PageCompositionDraftValidator {
       this.invalid(`Database ${database.ref} properties must be an array`);
     }
 
-    this.validateDatabaseProperties(
-      database.ref as string,
-      database.properties,
-    );
+    this.validateDatabaseProperties(database.ref, database.properties);
 
     if (!Array.isArray(database.views)) {
       this.invalid(`Database ${database.ref} views must be an array`);
     }
 
-    this.validateDatabaseViews(database.ref as string, database.views);
+    this.validateDatabaseViews(database.ref, database.views);
 
     if (!Array.isArray(database.rows)) {
       this.invalid(`Database ${database.ref} rows must be an array`);
     }
 
-    this.validateDatabaseRows(
-      database.ref as string,
-      database.properties,
-      database.rows,
-    );
+    this.validateDatabaseRows(database.ref, database.properties, database.rows);
   }
 
   private validateDatabaseProperties(
@@ -414,7 +407,7 @@ export class PageCompositionDraftValidator {
       );
     }
 
-    if ((property.name as string).trim().length > 255) {
+    if (property.name.trim().length > 255) {
       this.invalid(
         `Property ${property.ref} name must not exceed 255 characters`,
       );

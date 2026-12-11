@@ -21,9 +21,7 @@ class TestGoogleAuthCallbackGuard extends GoogleAuthCallbackGuard {
   passportAuthenticationCalls = 0;
   events: string[] = [];
 
-  protected continueWithPassport(
-    _context: ExecutionContext,
-  ): ReturnType<CanActivate['canActivate']> {
+  protected continueWithPassport(): ReturnType<CanActivate['canActivate']> {
     this.passportAuthenticationCalls += 1;
     this.events.push('passport');
     return true;

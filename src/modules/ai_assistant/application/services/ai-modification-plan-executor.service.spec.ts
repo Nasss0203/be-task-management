@@ -38,7 +38,7 @@ import { AiModificationPlanExecutor } from './ai-modification-plan-executor.serv
 describe('AiModificationPlanExecutor', () => {
   const context = {
     transaction: 'test-context',
-  } as unknown as PersistenceContext;
+  } as unknown;
 
   let createPageBlockHandler: {
     execute: jest.Mock;

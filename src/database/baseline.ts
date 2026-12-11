@@ -330,9 +330,9 @@ export async function verifyBaseline(
     errors.push(
       'No reviewed schema checkpoint for this incremental history; capture and review evidence on an isolated database',
     );
-  const identity = (await db.query(
+  const identity = await db.query<{ database: string; version: number }[]>(
     `SELECT current_database() AS database, current_setting('server_version_num')::int AS version`,
-  )) as { database: string; version: number }[];
+  );
   if (Math.floor(identity[0].version / 10000) !== manifest.postgresMajor)
     errors.push('Server major differs from the verified baseline');
   const liveSchema = await dumpSchema(db);

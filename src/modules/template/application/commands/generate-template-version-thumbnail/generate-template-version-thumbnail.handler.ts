@@ -141,8 +141,8 @@ export class GenerateTemplateVersionThumbnailHandler {
 
       return readyAsset;
     } catch (error) {
-      try {
-        await this.unitOfWork.runInTransaction(async (context) => {
+      await this.unitOfWork
+        .runInTransaction(async (context) => {
           const current =
             await this.templateVersionAssetRepository.findByVersionAndType(
               command.versionId,
@@ -157,8 +157,8 @@ export class GenerateTemplateVersionThumbnailHandler {
           current.markFailed();
 
           await this.templateVersionAssetRepository.save(current, context);
-        });
-      } catch (markFailedError) {}
+        })
+        .catch(() => undefined);
 
       throw error;
     }
