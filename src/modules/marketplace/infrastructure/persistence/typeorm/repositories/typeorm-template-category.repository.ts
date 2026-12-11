@@ -6,6 +6,7 @@ import type { TemplateCategory } from '../../../../domain/aggregates/template-ca
 import type { TemplateCategoryRepository } from '../../../../domain/repositories/template-category.repository';
 import { TemplateCategoryOrmEntity } from '../entities/template-category.orm-entity';
 import { TemplateCategoryMapper } from '../mappers/template-category.mapper';
+import { compareCodeUnits } from 'src/common/helper/compare-code-units';
 
 @Injectable()
 export class TypeOrmTemplateCategoryRepository implements TemplateCategoryRepository {
@@ -105,7 +106,7 @@ export class TypeOrmTemplateCategoryRepository implements TemplateCategoryReposi
       return [];
     }
 
-    const sortedIds = [...new Set(ids)].sort();
+    const sortedIds = [...new Set(ids)].sort(compareCodeUnits);
 
     const repository = this.getRepo(context);
 

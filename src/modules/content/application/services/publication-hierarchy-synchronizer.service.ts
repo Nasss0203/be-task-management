@@ -14,6 +14,7 @@ import { PagePublicationType } from '../../domain/enums/page-publication-type.en
 import type { PagePublicationRepository } from '../../domain/repositories/page-publication.repository';
 import type { PageRepository } from '../../domain/repositories/page.repository';
 import type { PublishedSiteRepository } from '../../domain/repositories/published-site.repository';
+import { compareCodeUnits } from 'src/common/helper/compare-code-units';
 
 type MovePlan = {
   disableSites: PublishedSite[];
@@ -129,7 +130,7 @@ export class PublicationHierarchySynchronizerService {
         ...sourceSiteIds,
         ...(destinationSite ? [destinationSite.getId()] : []),
       ]),
-    ].sort();
+    ].sort(compareCodeUnits);
     const locked = new Map<string, PublishedSite>();
     for (const id of allSiteIds) {
       const site = await this.sites.findByIdForUpdate(id, context);

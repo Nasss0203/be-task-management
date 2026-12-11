@@ -1,4 +1,5 @@
 import vocabulary from './ai-vi-vocabulary.json';
+import { compareCodeUnits } from 'src/common/helper/compare-code-units';
 
 type Group = Exclude<keyof typeof vocabulary, '_note'>;
 
@@ -20,7 +21,7 @@ export function sameVocabulary(
     JSON.stringify(
       Object.keys(data)
         .filter((name) => !name.startsWith('_'))
-        .sort()
+        .sort(compareCodeUnits)
         .map((name) => [name, data[name]]),
     );
   return groups(first) === groups(second);

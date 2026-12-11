@@ -3,6 +3,7 @@ import { join, extname } from 'node:path';
 import { DataSourceOptions } from 'typeorm';
 import { DATABASE_ENTITIES } from './entities';
 import { BASELINE_CUTOFF } from './baseline-config';
+import { compareCodeUnits } from '../common/helper/compare-code-units';
 
 // Preserve shared migration bytes, but never execute its unreviewed global diff.
 export const QUARANTINED_MIGRATIONS = ['InitSchema1791809659487'];
@@ -24,7 +25,7 @@ export function migrationFiles(
       (file) =>
         scope === 'review' || Number(file.slice(0, 13)) > BASELINE_CUTOFF,
     )
-    .sort()
+    .sort(compareCodeUnits)
     .map((file) => join(directory, file));
 }
 

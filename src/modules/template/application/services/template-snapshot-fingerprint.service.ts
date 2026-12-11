@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { createHash } from 'crypto';
 
 import type { PreparedTemplateSnapshot } from './template-version-content-snapshot.service';
+import { compareCodeUnits } from 'src/common/helper/compare-code-units';
 
 @Injectable()
 export class TemplateSnapshotFingerprintService {
@@ -75,7 +76,7 @@ export class TemplateSnapshotFingerprintService {
       const object = value as Record<string, unknown>;
       return `{${Object.keys(object)
         .filter((key) => object[key] !== undefined)
-        .sort()
+        .sort(compareCodeUnits)
         .map(
           (key) => `${JSON.stringify(key)}:${this.canonicalJson(object[key])}`,
         )

@@ -5,6 +5,7 @@ import type {
   AiDatabaseContextDto,
   AiPageContextResponseDto,
 } from '../dto/response/ai-page-context.response.dto';
+import { compareCodeUnits } from 'src/common/helper/compare-code-units';
 
 /** Server-owned snapshot stored in ai_generations.input_data (no migration). */
 export interface AiPageContextFingerprint {
@@ -28,7 +29,7 @@ function canonical(value: unknown): unknown {
     const record = value as Record<string, unknown>;
     return Object.fromEntries(
       Object.keys(record)
-        .sort()
+        .sort(compareCodeUnits)
         .filter((key) => record[key] !== undefined)
         .map((key) => [key, canonical(record[key])]),
     );

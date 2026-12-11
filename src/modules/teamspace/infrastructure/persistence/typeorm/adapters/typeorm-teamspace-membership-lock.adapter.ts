@@ -6,6 +6,7 @@ import {
 import type { TeamspaceMembershipLock } from 'src/modules/teamspace/application/ports/teamspace-membership-lock.port';
 import type { PersistenceContext } from 'src/shared/infrastructure/persistence/persistence-context';
 import { EntityManager } from 'typeorm';
+import { compareCodeUnits } from 'src/common/helper/compare-code-units';
 
 @Injectable()
 export class TypeOrmTeamspaceMembershipLock implements TeamspaceMembershipLock {
@@ -70,7 +71,7 @@ export class TypeOrmTeamspaceMembershipLock implements TeamspaceMembershipLock {
       ...new Set(
         [workspaceMemberId, actor?.id].filter((id): id is string => !!id),
       ),
-    ].sort()) {
+    ].sort(compareCodeUnits)) {
       const rows = await manager.query<Array<{ id: string }>>(
         `SELECT id FROM workspace_members WHERE id = $1 AND workspace_id = $2 FOR UPDATE`,
         [id, teamspace.workspace_id],

@@ -48,6 +48,7 @@ import type {
   AiIntentResult,
 } from '../../application/ports/ai-intent.port';
 import { hasSourceBackedCurrentPage } from '../../application/services/ai-modification-operation.policy';
+import { compareCodeUnits } from 'src/common/helper/compare-code-units';
 
 type WritingAction =
   | 'IMPROVE'
@@ -126,7 +127,10 @@ const ACTIVITY_RELATIVES = new Set([
 function isPageScope(value: unknown, instruction: string): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const scope = value as Record<string, unknown>;
-  if (Object.keys(scope).sort().join(',') !== 'parentTitle,teamspaceName')
+  if (
+    Object.keys(scope).sort(compareCodeUnits).join(',') !==
+    'parentTitle,teamspaceName'
+  )
     return false;
   const sentence = instruction.normalize('NFC').toLocaleLowerCase('vi');
   const named = (name: unknown) =>
@@ -158,7 +162,10 @@ function isPageDescription(value: unknown, instruction: string): boolean {
 function isPageActivity(value: unknown, instruction: string): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const activity = value as Record<string, unknown>;
-  if (Object.keys(activity).sort().join(',') !== 'days,relative,titleHint')
+  if (
+    Object.keys(activity).sort(compareCodeUnits).join(',') !==
+    'days,relative,titleHint'
+  )
     return false;
   const { relative, days, titleHint } = activity;
   const nDays =
@@ -255,7 +262,8 @@ export class FastApiAiRuntimeAdapter
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw invalid();
     const envelope = raw as Record<string, unknown>;
     if (
-      Object.keys(envelope).sort().join(',') !== 'model,provider,result' ||
+      Object.keys(envelope).sort(compareCodeUnits).join(',') !==
+        'model,provider,result' ||
       typeof envelope.provider !== 'string' ||
       !envelope.provider.trim() ||
       typeof envelope.model !== 'string' ||
@@ -268,7 +276,7 @@ export class FastApiAiRuntimeAdapter
     const result = envelope.result as Record<string, unknown>;
     const question = result.intent === 'PAGE_QUESTION';
     if (
-      Object.keys(result).sort().join(',') !==
+      Object.keys(result).sort(compareCodeUnits).join(',') !==
         (question
           ? 'databaseReference,intent,language,needsClarification,pageReference,questionKind,writingAction'
           : 'intent,language,needsClarification,writingAction') ||
@@ -329,7 +337,7 @@ export class FastApiAiRuntimeAdapter
         : null;
     if (
       !response ||
-      Object.keys(response).sort().join(',') !==
+      Object.keys(response).sort(compareCodeUnits).join(',') !==
         'answer,facts,model,provider,usedModel' ||
       typeof response.answer !== 'string' ||
       !response.answer.trim() ||
@@ -360,7 +368,7 @@ export class FastApiAiRuntimeAdapter
         : null;
     if (
       !response ||
-      Object.keys(response).sort().join(',') !==
+      Object.keys(response).sort(compareCodeUnits).join(',') !==
         'answer,model,provider,usedModel' ||
       typeof response.answer !== 'string' ||
       !response.answer.trim() ||
@@ -387,7 +395,7 @@ export class FastApiAiRuntimeAdapter
     const response = raw as Record<string, unknown>;
     const { model, dimensions, embeddings } = response;
     if (
-      Object.keys(response).sort().join(',') !==
+      Object.keys(response).sort(compareCodeUnits).join(',') !==
         'dimensions,embeddings,model' ||
       typeof model !== 'string' ||
       !model.trim() ||
@@ -431,7 +439,8 @@ export class FastApiAiRuntimeAdapter
     const response = raw as Record<string, unknown>;
     const value = response.result;
     if (
-      Object.keys(response).sort().join(',') !== 'model,provider,result' ||
+      Object.keys(response).sort(compareCodeUnits).join(',') !==
+        'model,provider,result' ||
       typeof response.provider !== 'string' ||
       !response.provider.trim() ||
       typeof response.model !== 'string' ||
@@ -447,7 +456,7 @@ export class FastApiAiRuntimeAdapter
     // M2: only an ACTIVITY result carries the sixth key, "activity"; M4: only
     // a TITLE result may carry "scope"; M6: only a DESCRIPTION, "description";
     // M7: only a CONTENT result, "topic".
-    const keys = Object.keys(result).sort().join(',');
+    const keys = Object.keys(result).sort(compareCodeUnits).join(',');
     const base =
       'instruction,intent,needsClarification,pageReference,referenceType';
     const validKeys =
