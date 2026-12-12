@@ -1,0 +1,92 @@
+name: Non-functional tests on staging
+
+on:
+  workflow_dispatch:
+    inputs:
+      test:
+        description: 'Test to run'
+        type: choice
+        options:
+          - zap
+          - k6-load
+          - all
+        default: zap
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nft-staging
+  cancel-in-progress: false
+
+env:
+  WEB_URL: https://taskmanly-staging.vercel.app
+  API_URL: https://taskmanly-api-staging.duckdns.org
+  ZAP_IMAGE: ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+
+jobs:
+  zap:
+    name: ZAP passive scan
+    if: inputs.test == 'zap' || inputs.test == 'all'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Create a report folder the ZAP container can write to
+        run: install -d -m 777 reports
+
+      - name: Scan the web app
+        run: >
+          docker run --rm -v "$PWD/reports:/zap/wrk:rw" "$ZAP_IMAGE"
+          zap-baseline.py -t "$WEB_URL" -j -m 3 -T 10 -I
+          -r zap-web.html -J zap-web.json
+
+      - name: Scan the API
+        if: always()
+        run: >
+          docker run --rm -v "$PWD/reports:/zap/wrk:rw" "$ZAP_IMAGE"
+          zap-baseline.py -t "$API_URL/api/v1/health" -m 1 -T 10 -I
+          -r zap-api.html -J zap-api.json
+
+      - name: Upload the ZAP reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: zap-reports
+          path: reports
+          retention-days: 30
+
+  k6-load:
+    name: k6 load test
+    needs: zap
+    if: ${{ !cancelled() && (inputs.test == 'k6-load' || inputs.test == 'all') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+
+      - name: Let the k6 container write its result file
+        run: chmod 777 test/perf/results
+
+      - name: Run the load test
+        run: >
+          docker run --rm -e BASE_URL -e PROFILE -e K6_EMAIL -e K6_PASSWORD
+          -v "$PWD/test/perf:/perf" -w /perf grafana/k6:2.4.0
+          run --quiet api-read.js
+        env:
+          BASE_URL: ${{ env.API_URL }}
+          PROFILE: load
+          K6_EMAIL: ${{ secrets.K6_EMAIL }}
+          K6_PASSWORD: ${{ secrets.K6_PASSWORD }}
+
+      - name: Upload the k6 result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: k6-load
+          path: test/perf/results/*.json
+          retention-days: 30
