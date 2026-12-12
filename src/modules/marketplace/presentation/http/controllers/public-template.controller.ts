@@ -75,8 +75,8 @@ export class PublicTemplateController {
   @ReadRateLimit()
   @ResponseMessage('Public template preview retrieved successfully')
   async getPreview(
-    @Param('templateId') templateId: string,
-    @Param('versionId') versionId: string,
+    @Param('templateId', ParseUUIDPipe) templateId: string,
+    @Param('versionId', ParseUUIDPipe) versionId: string,
   ) {
     return this.getPublicTemplatePreviewHandler.execute(
       new GetPublicTemplatePreviewQuery(templateId, versionId),
@@ -86,7 +86,7 @@ export class PublicTemplateController {
   @Public()
   @Get(':templateId')
   @ReadRateLimit()
-  async getDetail(@Param('templateId') templateId: string) {
+  async getDetail(@Param('templateId', ParseUUIDPipe) templateId: string) {
     return this.getPublicTemplateDetailHandler.execute(
       new GetPublicTemplateDetailQuery(templateId),
     );
@@ -117,7 +117,7 @@ export class PublicTemplateController {
   @PublicReadRateLimit()
   @ResponseMessage('Template view recorded')
   async recordView(
-    @Param('templateId') templateId: string,
+    @Param('templateId', ParseUUIDPipe) templateId: string,
     @Auth() auth: IAuth | null,
   ): Promise<void> {
     await this.recordTemplateViewHandler.execute(
