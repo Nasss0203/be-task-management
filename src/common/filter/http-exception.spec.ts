@@ -4,10 +4,13 @@ import {
   Get,
   HttpException,
   HttpStatus,
+  INestApplication,
   Logger,
+  Post,
 } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
+import { type Server } from 'node:http';
 import request from 'supertest';
 
 import { ErrorCode } from '../constants/error-code.constant';
@@ -18,6 +21,14 @@ class FailingController {
   @Get(':token')
   fail() {
     throw new Error('failed');
+  }
+}
+
+@Controller('upload')
+class UploadController {
+  @Post()
+  upload() {
+    return { ok: true };
   }
 }
 
@@ -104,6 +115,56 @@ describe('HttpExceptionFilter', () => {
       'POST unmatched route failed with 500',
       expect.any(String),
     );
+  });
+
+  it('answers a body over the size limit with 413', async () => {
+    const module = await Test.createTestingModule({
+      controllers: [UploadController],
+    }).compile();
+    const app = module.createNestApplication<INestApplication<Server>>();
+    app.useLogger(false);
+    app.useGlobalFilters(new HttpExceptionFilter(app.get(HttpAdapterHost)));
+    await app.init();
+
+    try {
+      const response = await request(app.getHttpServer())
+        .post('/upload')
+        .send({ content: 'x'.repeat(200 * 1024) });
+
+      expect(response.status).toBe(413);
+      expect(response.body).toMatchObject({
+        statusCode: 413,
+        code: 'PAYLOAD_TOO_LARGE',
+        message: 'request entity too large',
+      });
+      expect(logError).not.toHaveBeenCalled();
+    } finally {
+      await app.close();
+    }
+  });
+
+  it.each([
+    ['statusCode of a payment provider', { statusCode: 402 }],
+    ['status of an HTTP client', { status: 401 }],
+    ['an exposed server status', { status: 503, expose: true }],
+  ])('keeps 500 for an error carrying the %s', (_source, properties) => {
+    filter.catch(
+      Object.assign(new Error('upstream secret detail'), properties),
+      host,
+    );
+
+    const [, body, status] = reply.mock.calls[0] as [
+      unknown,
+      Record<string, unknown>,
+      number,
+    ];
+    expect(status).toBe(500);
+    expect(body).toMatchObject({
+      statusCode: 500,
+      code: ErrorCode.INTERNAL_ERROR,
+      message: 'Internal Server Error',
+    });
+    expect(logError).toHaveBeenCalledTimes(1);
   });
 
   it('does not log client errors', () => {

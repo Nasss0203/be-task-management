@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  HttpStatus,
   ValidationError,
   ValidationPipe,
   VersioningType,
@@ -11,7 +10,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
-import { isAllowedFrontendOrigin } from './common/config/frontend-origin.config';
+import { createCorsOptions } from './common/config/cors.config';
 import { ErrorCode } from './common/constants/error-code.constant';
 import { HttpExceptionFilter } from './common/filter/http-exception';
 import { TransformInterceptor } from './common/interceptor/transform.interceptor';
@@ -62,25 +61,7 @@ async function bootstrap() {
 
   app.use(cookieParser());
 
-  app.enableCors({
-    origin: (origin, callback) => {
-      if (isAllowedFrontendOrigin(configService, origin)) {
-        callback(null, true);
-        return;
-      }
-
-      callback(
-        Object.assign(new Error(`Origin ${origin} is not allowed by CORS`), {
-          status: HttpStatus.FORBIDDEN,
-        }),
-      );
-    },
-
-    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
-    preflightContinue: false,
-    optionsSuccessStatus: 204,
-    credentials: true,
-  });
+  app.enableCors(createCorsOptions(configService));
   app.useLogger(
     new MyLogger({
       appColor: 'bgGray',
