@@ -124,7 +124,7 @@ export class Database {
     );
 
     if (duplicateName) {
-      throw new Error('Property name already exists');
+      throw new DuplicatePropertyNameException();
     }
 
     if (property.getType() === PropertyType.TITLE) {

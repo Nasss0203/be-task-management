@@ -1,8 +1,14 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { randomUUID } from 'crypto';
 
 import { DATABASE_TYPES } from '../../../database.types';
 import { PropertyOption } from '../../../domain/aggregates/database/property-option.entity';
+import { DuplicatePropertyOptionNameException } from '../../../domain/exceptions/duplicate-property-option-name.exception';
 import { type DatabaseRepository } from '../../../domain/repositories/database.repository';
 
 import { AddPropertyOptionCommand } from './add-property-option.command';
@@ -50,7 +56,15 @@ export class AddPropertyOptionHandler {
       String(property.getOptions().length),
     );
 
-    property.addOption(option);
+    try {
+      property.addOption(option);
+    } catch (error) {
+      if (error instanceof DuplicatePropertyOptionNameException) {
+        throw new ConflictException(error.message);
+      }
+
+      throw error;
+    }
 
     await this.databaseRepository.save(database, context);
     await this.activityRecorder.record(
