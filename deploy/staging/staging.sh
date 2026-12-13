@@ -9,6 +9,7 @@ POSTGRES_IMAGE="postgres:18-alpine"
 LOCK_WAIT_SECONDS="${LOCK_WAIT_SECONDS:-600}"
 START_TIMEOUT_SECONDS="${START_TIMEOUT_SECONDS:-180}"
 MIN_FREE_KB="${MIN_FREE_KB:-6291456}"
+MEMINFO_FILE="${MEMINFO_FILE:-/proc/meminfo}"
 export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-taskmanly-staging}"
 
 work=""
@@ -406,6 +407,28 @@ put_metric() {
     --namespace "$METRIC_NAMESPACE" --metric-name "$1" --value "$2"
 }
 
+disk_used_percent() {
+  df --output=pcent "$STAGING_HOME" | tail -n 1 | tr -d ' %'
+}
+
+memory_used_percent() {
+  awk '
+    $1 == "MemTotal:" { total = $2 }
+    $1 == "MemAvailable:" { available = $2; found = 1 }
+    END {
+      if (!total || !found) exit 1
+      printf "%d", (total - available) * 100 / total
+    }
+  ' "$MEMINFO_FILE"
+}
+
+put_usage_metric() {
+  local value
+  if ! value="$("$2")" || [[ ! "$value" =~ ^[0-9]+$ ]] || ! put_metric "$1" "$value"; then
+    log "Could not report $1"
+  fi
+}
+
 backup() {
   local current status=0
   acquire_lock
@@ -426,6 +449,8 @@ health() {
     value=1
   fi
   put_metric ApiHealthy "$value"
+  put_usage_metric DiskUsedPercent disk_used_percent
+  put_usage_metric MemoryUsedPercent memory_used_percent
 }
 
 allow_retry() {

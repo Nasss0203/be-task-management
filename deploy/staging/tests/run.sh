@@ -7,12 +7,12 @@ root="$(mktemp -d)"
 trap 'rm -rf -- "$root"' EXIT
 
 mkdir "$root/bin"
-for name in docker aws git curl; do
+for name in docker aws git curl df; do
   cp "$SCRIPTS/tests/fake-command.sh" "$root/bin/$name"
   chmod +x "$root/bin/$name"
 done
 PATH="$root/bin:$PATH"
-export PATH FAKE_REPO FAKE STAGING_HOME
+export PATH FAKE_REPO FAKE STAGING_HOME MEMINFO_FILE
 export MIN_FREE_KB=1 LOCK_WAIT_SECONDS=1 START_TIMEOUT_SECONDS=1
 
 OLD="$(printf 'a%.0s' {1..40})"
@@ -310,14 +310,58 @@ run backup
 check "fails" failed
 check "reports it without stopping the app" calls_are "dump,upload,metric BackupSucceeded 0"
 
-new_case "health report"
-with_current
+new_health_case() {
+  new_case "$1"
+  with_current
+  echo "$2" > "$FAKE/disk-used"
+  MEMINFO_FILE="$FAKE/meminfo"
+  printf 'MemTotal: 4000 kB\nMemFree: 100 kB\nMemAvailable: %s kB\nCached: 900 kB\n' "$3" > "$MEMINFO_FILE"
+}
+
+new_health_case "health report" 42 1000
 run health
-check "reports a healthy API" calls_are "metric ApiHealthy 1"
+check "reports a healthy API, disk and memory" calls_are \
+  "metric ApiHealthy 1,metric DiskUsedPercent 42,metric MemoryUsedPercent 75"
 touch "$FAKE/fail-curl"
 : > "$FAKE/calls"
 run health
-check "reports an unhealthy API" calls_are "metric ApiHealthy 0"
+check "still reports disk and memory for an unhealthy API" calls_are \
+  "metric ApiHealthy 0,metric DiskUsedPercent 42,metric MemoryUsedPercent 75"
+
+new_health_case "health report at the limits" 100 0
+run health
+check "reports a full disk and memory" calls_are \
+  "metric ApiHealthy 1,metric DiskUsedPercent 100,metric MemoryUsedPercent 100"
+
+new_health_case "health report without disk usage" 42 1000
+touch "$FAKE/fail-df"
+run health
+check "succeeds" succeeded
+check "reports the rest" calls_are "metric ApiHealthy 1,metric MemoryUsedPercent 75"
+check "says what is missing" says "Could not report DiskUsedPercent"
+
+new_health_case "health report with unreadable disk usage" "-" 1000
+run health
+check "does not send a wrong value" calls_are "metric ApiHealthy 1,metric MemoryUsedPercent 75"
+
+new_health_case "health report without available memory" 42 1000
+sed -i '/MemAvailable/d' "$MEMINFO_FILE"
+run health
+check "succeeds" succeeded
+check "reports the rest" calls_are "metric ApiHealthy 1,metric DiskUsedPercent 42"
+check "says what is missing" says "Could not report MemoryUsedPercent"
+
+new_health_case "health report when a usage metric is refused" 42 1000
+echo DiskUsedPercent > "$FAKE/fail-metric"
+run health
+check "succeeds" succeeded
+check "still tries every metric" calls_are \
+  "metric ApiHealthy 1,metric DiskUsedPercent 42,metric MemoryUsedPercent 75"
+
+new_health_case "health report when the API metric is refused" 42 1000
+echo ApiHealthy > "$FAKE/fail-metric"
+run health
+check "fails" failed
 
 new_init_case() {
   new_case "$1"
