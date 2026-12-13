@@ -11,10 +11,12 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { createCorsOptions } from './common/config/cors.config';
+import { createRedisConnection } from './common/config/redis.config';
 import { ErrorCode } from './common/constants/error-code.constant';
 import { HttpExceptionFilter } from './common/filter/http-exception';
 import { TransformInterceptor } from './common/interceptor/transform.interceptor';
 import { MyLogger } from './log/my.logger';
+import { RedisIoAdapter } from './shared/infrastructure/realtime/redis-io.adapter';
 
 function formatValidationErrors(errors: ValidationError[]): string[] {
   return errors.flatMap((error) => [
@@ -34,6 +36,10 @@ async function bootstrap() {
   app.enableShutdownHooks();
 
   app.set('trust proxy', 1);
+
+  app.useWebSocketAdapter(
+    new RedisIoAdapter(app, createRedisConnection(configService)),
+  );
 
   app.useGlobalPipes(
     new ValidationPipe({

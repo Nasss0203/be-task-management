@@ -101,6 +101,19 @@ describe('Health check', () => {
     expect(response.text).not.toMatch(/db-host|redis-host|database|redis/i);
   });
 
+  it('stays live without login when the database and Redis fail', async () => {
+    query.mockRejectedValue(new Error('refused'));
+    mockPing.mockRejectedValue(new Error('refused'));
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const response = await request(app.getHttpServer()).get('/health/live');
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ status: 'ok' });
+    }
+    expect(query).not.toHaveBeenCalled();
+    expect(mockPing).not.toHaveBeenCalled();
+  });
+
   it('returns 200 again after a failed dependency recovers', async () => {
     query.mockRejectedValueOnce(new Error('refused'));
 
