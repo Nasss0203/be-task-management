@@ -64,8 +64,6 @@ export class AttachmentController {
 
   @Post('upload/:workspaceId')
   @UploadRateLimit()
-  @WorkspaceContext({ source: 'param', key: 'workspaceId' })
-  @RequirePermissions(PERMISSIONS.ATTACHMENT_UPLOAD)
   @ResponseMessage('Upload file')
   @UseInterceptors(
     FileInterceptor('file', {

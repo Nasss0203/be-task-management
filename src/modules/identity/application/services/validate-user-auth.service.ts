@@ -37,17 +37,17 @@ export class ValidateUserAuthServiceImpl {
       return { user: null, reason: 'USER_NOT_FOUND' };
     }
 
-    if (!user.isActive) {
-      return { user, reason: 'ACCOUNT_LOCKED' };
-    }
-
     if (!user.passwordHash) {
       return { user, reason: 'PASSWORD_NOT_SET' };
     }
 
-    return this.comparePassword(password, user.passwordHash)
+    if (!this.comparePassword(password, user.passwordHash)) {
+      return { user, reason: 'WRONG_PASSWORD' };
+    }
+
+    return user.isActive
       ? { user, reason: null }
-      : { user, reason: 'WRONG_PASSWORD' };
+      : { user, reason: 'ACCOUNT_LOCKED' };
   }
 
   comparePassword(password: string, hash: string): boolean {

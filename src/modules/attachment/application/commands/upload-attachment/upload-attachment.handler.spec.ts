@@ -99,6 +99,22 @@ describe('UploadAttachmentHandler', () => {
       expect.objectContaining({ commentId: null, pageBlockId: null }),
     );
     expect(result).toMatchObject({ commentId: null, pageBlockId: null });
+    expect(authorize).toHaveBeenCalledWith({
+      userId: 'user-1',
+      permissions: ['attachment.upload'],
+      target: { type: 'workspace', id: 'ws-1' },
+    });
+  });
+
+  it('rejects a workspace file when the user cannot upload to the workspace', async () => {
+    authorize.mockResolvedValue(false);
+
+    await expect(
+      handler.execute(
+        new UploadAttachmentCommand(file, 'ws-1', null, null, 'user-1'),
+      ),
+    ).rejects.toThrow(ForbiddenException);
+    expect(upload).not.toHaveBeenCalled();
   });
 
   describe('with a page block target', () => {
@@ -116,6 +132,7 @@ describe('UploadAttachmentHandler', () => {
         permissions: ['page_block.update'],
         target: { type: 'pageBlock', id: 'block-1' },
       });
+      expect(authorize).toHaveBeenCalledTimes(1);
     });
 
     it('rejects a block of another workspace', async () => {

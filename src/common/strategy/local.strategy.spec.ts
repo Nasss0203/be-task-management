@@ -51,6 +51,26 @@ describe('LocalStrategy', () => {
     expect(JSON.stringify(record.mock.calls)).not.toContain('secret');
   });
 
+  it('tells a locked user their account is inactive with 403', async () => {
+    const { strategy, record } = setup({
+      user: { id: 'user-1' },
+      reason: 'ACCOUNT_LOCKED',
+    });
+
+    const error = await strategy
+      .validate(req, 'user@example.com', 'secret')
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(HttpException);
+    expect((error as HttpException).getStatus()).toBe(403);
+    expect((error as HttpException).getResponse()).toMatchObject({
+      code: 'USER_INACTIVE',
+    });
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: 'ACCOUNT_LOCKED' }),
+    );
+  });
+
   it('records an unknown email without a user id', async () => {
     const { strategy, record } = setup({
       user: null,

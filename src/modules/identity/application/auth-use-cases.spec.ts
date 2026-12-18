@@ -627,7 +627,7 @@ describe('Auth services', () => {
 
     it.each([
       ['USER_NOT_FOUND', null],
-      ['ACCOUNT_LOCKED', createUser({ isActive: false })],
+      ['WRONG_PASSWORD', createUser({ isActive: false })],
       ['PASSWORD_NOT_SET', createUser({ passwordHash: null })],
       ['WRONG_PASSWORD', createUser()],
     ])('reports %s as the credential failure reason', async (reason, user) => {
@@ -640,6 +640,19 @@ describe('Auth services', () => {
       await expect(
         service.checkCredentials('user@example.com', 'wrong-password'),
       ).resolves.toEqual({ user, reason });
+    });
+
+    it('reports a locked account only when the password is correct', async () => {
+      const userRepository = createUserRepositoryMock();
+      const service = new ValidateUserAuthServiceImpl(userRepository);
+      const user = createUser({ isActive: false });
+
+      userRepository.findByEmail.mockResolvedValue(user);
+      jest.spyOn(service, 'comparePassword').mockReturnValue(true);
+
+      await expect(
+        service.checkCredentials(user.email, 'password'),
+      ).resolves.toEqual({ user, reason: 'ACCOUNT_LOCKED' });
     });
 
     it('returns null when the password is invalid', async () => {
