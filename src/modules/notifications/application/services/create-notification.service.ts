@@ -111,6 +111,10 @@ export class CreateNotificationServiceImpl implements CreateNotificationService 
       payload: {
         notificationId: notification.id,
         workspaceId: notification.workspaceId,
+        type: notification.type,
+        title: notification.title,
+        message: notification.message,
+        actionUrl: notification.actionUrl,
       },
     });
 

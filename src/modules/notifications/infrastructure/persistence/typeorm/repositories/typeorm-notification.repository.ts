@@ -24,6 +24,12 @@ import {
 import { Notification } from '../entities/notification.orm-entity';
 import { NotificationMapper } from '../mappers/notification.mapper';
 
+const CROSS_WORKSPACE_TYPES: string[] = [
+  NotificationType.WORKSPACE_INVITE,
+  NotificationType.PAGE_SHARED,
+  NotificationType.PAGE_SHARE_REMOVED,
+];
+
 function applyWorkspaceScope<T extends WhereExpressionBuilder>(
   qb: T,
   columnPrefix: string,
@@ -32,10 +38,10 @@ function applyWorkspaceScope<T extends WhereExpressionBuilder>(
   if (!workspaceId) return qb;
 
   qb.andWhere(
-    `(${columnPrefix}workspace_id = :workspaceId OR ${columnPrefix}workspace_id IS NULL OR ${columnPrefix}type = :workspaceInviteType)`,
+    `(${columnPrefix}workspace_id = :workspaceId OR ${columnPrefix}workspace_id IS NULL OR ${columnPrefix}type IN (:...crossWorkspaceTypes))`,
     {
       workspaceId,
-      workspaceInviteType: NotificationType.WORKSPACE_INVITE,
+      crossWorkspaceTypes: CROSS_WORKSPACE_TYPES,
     },
   );
 

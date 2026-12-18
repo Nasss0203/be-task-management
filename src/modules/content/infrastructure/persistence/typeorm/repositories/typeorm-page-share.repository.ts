@@ -108,16 +108,20 @@ export class TypeOrmPageShareRepository implements PageShareRepository {
   ): Promise<PageShare[]> {
     const repository = this.resolveRepository(context);
 
-    const entities = await repository.find({
-      where: {
-        user_id: userId,
+    const entities = await repository
+      .createQueryBuilder('share')
+      .innerJoin('pages', 'page', 'page.id = share.page_id')
+      .innerJoin(
+        'workspace_members',
+        'member',
+        'member.workspace_id = page.workspace_id AND member.user_id = share.user_id',
+      )
+      .where('share.user_id = :userId', { userId })
+      .andWhere('share.status = :status', {
         status: PageShareStatus.ACCEPTED,
-      },
-
-      order: {
-        created_at: 'DESC',
-      },
-    });
+      })
+      .orderBy('share.created_at', 'DESC')
+      .getMany();
 
     return entities.map((entity) => PageShareMapper.toDomain(entity));
   }
@@ -131,6 +135,12 @@ export class TypeOrmPageShareRepository implements PageShareRepository {
     const rows = await repository
       .createQueryBuilder('share')
       .innerJoin('users', 'user', 'user.id = share.user_id')
+      .innerJoin('pages', 'page', 'page.id = share.page_id')
+      .innerJoin(
+        'workspace_members',
+        'member',
+        'member.workspace_id = page.workspace_id AND member.user_id = share.user_id',
+      )
       .leftJoin('user_profiles', 'profile', 'profile.user_id = user.id')
       .select('share.id', 'id')
       .addSelect('share.user_id', 'userId')
@@ -308,6 +318,11 @@ export class TypeOrmPageShareRepository implements PageShareRepository {
 				NOT EXISTS (
 					SELECT 1
 					FROM page_shares existing_share
+					INNER JOIN pages shared_page
+						ON shared_page.id = existing_share.page_id
+					INNER JOIN workspace_members share_member
+						ON share_member.workspace_id = shared_page.workspace_id
+						AND share_member.user_id = existing_share.user_id
 					WHERE existing_share.page_id = :pageId
 						AND existing_share.user_id = candidate.id
 				)

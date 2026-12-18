@@ -1,15 +1,18 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Inject,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
 } from '@nestjs/common';
 
 import { Auth } from 'src/common/decorator/auth.decorator';
+import { ResponseMessage } from 'src/common/decorator/response-message.decorator';
 
 import { AcceptPageShareLinkCommand } from 'src/modules/content/application/commands/page-share/accept-page-share-link/accept-page-share-link.command';
 import {
@@ -32,6 +35,8 @@ import {
 import { SharePageCommand } from 'src/modules/content/application/commands/page-share/share-page/share-page.command';
 import { SharePageHandler } from 'src/modules/content/application/commands/page-share/share-page/share-page.handler';
 
+import { RemovePageShareCommand } from 'src/modules/content/application/commands/page-share/remove-page-share/remove-page-share.command';
+import { RemovePageShareHandler } from 'src/modules/content/application/commands/page-share/remove-page-share/remove-page-share.handler';
 import { UpdatePageShareCommand } from 'src/modules/content/application/commands/page-share/update-page-share/update-page-share.command';
 import { UpdatePageShareHandler } from 'src/modules/content/application/commands/page-share/update-page-share/update-page-share.handler';
 
@@ -86,6 +91,9 @@ export class PageShareController {
 
     @Inject(CONTENT_TYPES.applications.UpdatePageShareHandler)
     private readonly updatePageShareHandler: UpdatePageShareHandler,
+
+    @Inject(CONTENT_TYPES.applications.RemovePageShareHandler)
+    private readonly removePageShareHandler: RemovePageShareHandler,
 
     @Inject(CONTENT_TYPES.applications.SearchPageShareCandidatesHandler)
     private readonly searchPageShareCandidatesHandler: SearchPageShareCandidatesHandler,
@@ -230,6 +238,20 @@ export class PageShareController {
   ): Promise<PageShareDto> {
     return this.updatePageShareHandler.execute(
       new UpdatePageShareCommand(user.id, shareId, body.access_level),
+    );
+  }
+
+  @Delete('page-shares/:shareId')
+  @ResponseMessage('Page share removed')
+  async removePageShare(
+    @Param('shareId', ParseUUIDPipe)
+    shareId: string,
+
+    @Auth()
+    user: IAuth,
+  ): Promise<void> {
+    await this.removePageShareHandler.execute(
+      new RemovePageShareCommand(user.id, shareId),
     );
   }
 

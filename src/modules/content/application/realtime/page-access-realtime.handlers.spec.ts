@@ -34,6 +34,7 @@ describe('page access realtime', () => {
       uow as never,
       { authorize } as never,
       realtime as never,
+      { notifyRemoved: jest.fn() } as never,
     );
 
     it('announces the change and evicts the user from the page rooms', async () => {

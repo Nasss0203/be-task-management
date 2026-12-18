@@ -46,6 +46,9 @@ export const NotificationType = {
 
   PAGE_MENTIONED: 'page.mentioned',
 
+  PAGE_SHARED: 'page.share.added',
+  PAGE_SHARE_REMOVED: 'page.share.removed',
+
   COMMENT_MENTIONED: 'comment.mentioned',
   COMMENT_REPLIED: 'comment.replied',
 } as const;

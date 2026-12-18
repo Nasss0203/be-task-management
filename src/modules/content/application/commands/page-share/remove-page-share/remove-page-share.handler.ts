@@ -16,6 +16,7 @@ import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-w
 import type { PageShareRepository } from '../../../../domain/repositories/page-share.repository';
 
 import { RemovePageShareCommand } from './remove-page-share.command';
+import { PageShareNotifier } from '../../../services/page-share-notifier.service';
 
 import {
   REALTIME_PUBLISHER,
@@ -37,10 +38,12 @@ export class RemovePageShareHandler {
     private readonly authorizationService: AuthorizationService,
     @Inject(REALTIME_PUBLISHER)
     private readonly realtime: RealtimePublisher,
+
+    private readonly pageShareNotifier: PageShareNotifier,
   ) {}
 
   async execute(command: RemovePageShareCommand): Promise<void> {
-    await this.unitOfWork.runInTransaction(async (manager) => {
+    const removed = await this.unitOfWork.runInTransaction(async (manager) => {
       /**
        * 1. Tìm PageShare
        */
@@ -56,16 +59,19 @@ export class RemovePageShareHandler {
       /**
        * 2. Check quyền quản lý share
        */
-      const allowed = await this.authorizationService.authorize({
-        userId: command.userId,
+      const isSelfLeave = share.getUserId() === command.userId;
+      const allowed =
+        isSelfLeave ||
+        (await this.authorizationService.authorize({
+          userId: command.userId,
 
-        permissions: [PERMISSIONS.PAGE_SHARE_REMOVE],
+          permissions: [PERMISSIONS.PAGE_SHARE_REMOVE],
 
-        target: {
-          type: 'page',
-          id: share.getPageId(),
-        },
-      });
+          target: {
+            type: 'page',
+            id: share.getPageId(),
+          },
+        }));
 
       if (!allowed) {
         throw new ForbiddenException(
@@ -87,6 +93,14 @@ export class RemovePageShareHandler {
       this.realtime.publish(userRoom(share.getUserId()), accessChanged);
       this.realtime.evict(share.getUserId(), pageRoom(share.getPageId()));
       this.realtime.evict(share.getUserId(), 'presence:' + share.getPageId());
+
+      return share;
+    });
+
+    await this.pageShareNotifier.notifyRemoved({
+      pageId: removed.getPageId(),
+      receiverId: removed.getUserId(),
+      actorId: command.userId,
     });
   }
 }

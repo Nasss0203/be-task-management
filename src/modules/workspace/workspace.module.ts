@@ -37,6 +37,7 @@ import { TypeOrmWorkspaceInviteRepository } from './infrastructure/persistence/t
 import { TypeOrmWorkspaceMemberRepository } from './infrastructure/persistence/typeorm/repositories/typeorm-workspace-member.repository';
 import { TypeOrmWorkspaceRepository } from './infrastructure/persistence/typeorm/repositories/typeorm-workspace.repository';
 import { TypeOrmTeamspaceOwnershipGuard } from './infrastructure/persistence/typeorm/adapters/typeorm-teamspace-ownership.guard';
+import { TypeOrmWorkspacePageShareCleaner } from './infrastructure/persistence/typeorm/adapters/typeorm-workspace-page-share.cleaner';
 import { WorkspaceInviteController } from './presentation/http/controllers/workspace-invite.controller';
 import { WorkspaceMemberController } from './presentation/http/controllers/workspace-member.controller';
 import { WorkspacesController } from './presentation/http/controllers/workspace.controller';
@@ -189,6 +190,10 @@ import { FreeWorkspaceLimitService } from './application/services/free-workspace
     {
       provide: WORKSPACE_TYPES.ports.TeamspaceOwnershipGuard,
       useClass: TypeOrmTeamspaceOwnershipGuard,
+    },
+    {
+      provide: WORKSPACE_TYPES.ports.WorkspacePageShareCleaner,
+      useClass: TypeOrmWorkspacePageShareCleaner,
     },
     {
       provide: WORKSPACE_TYPES.repositories.WorkspaceRepository,

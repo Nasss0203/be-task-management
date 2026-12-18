@@ -6,6 +6,7 @@ export const WORKSPACE_TYPES = {
   },
   ports: {
     TeamspaceOwnershipGuard: Symbol('TeamspaceOwnershipGuard'),
+    WorkspacePageShareCleaner: Symbol('WorkspacePageShareCleaner'),
   },
   applications: {
     CreateDefaultWorkspaceHandler: Symbol('CreateDefaultWorkspaceHandler'),

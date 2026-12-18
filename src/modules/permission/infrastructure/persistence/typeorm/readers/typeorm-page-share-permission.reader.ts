@@ -52,6 +52,14 @@ export class TypeOrmPageSharePermissionReader implements PageSharePermissionRead
           ON page_share.page_id = ancestor.id
          AND page_share.user_id = $2
          AND page_share.status = 'ACCEPTED'
+        INNER JOIN pages shared_page
+          ON shared_page.id = ancestor.id
+        WHERE EXISTS (
+          SELECT 1
+          FROM workspace_members member
+          WHERE member.workspace_id = shared_page.workspace_id
+            AND member.user_id = $2
+        )
 
         ORDER BY ancestor.depth ASC
         LIMIT 1

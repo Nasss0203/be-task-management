@@ -44,6 +44,10 @@ describe('DeleteWorkspaceMemberHandler', () => {
     handOverTeamspacesOf: jest.fn(),
   };
 
+  const mockPageShareCleaner = {
+    removeSharesOf: jest.fn(),
+  };
+
   const mockNotifications = {
     createNotification: jest.fn(),
   };
@@ -88,6 +92,8 @@ describe('DeleteWorkspaceMemberHandler', () => {
     );
     mockTeamspaceOwnershipGuard.handOverTeamspacesOf.mockReset();
     mockTeamspaceOwnershipGuard.handOverTeamspacesOf.mockResolvedValue([]);
+    mockPageShareCleaner.removeSharesOf.mockReset();
+    mockPageShareCleaner.removeSharesOf.mockResolvedValue([]);
     mockNotifications.createNotification.mockReset();
     mockNotifications.createNotification.mockResolvedValue(undefined);
     mockUserProfilePreferenceService.getLastActiveWorkspace.mockResolvedValue(
@@ -109,6 +115,10 @@ describe('DeleteWorkspaceMemberHandler', () => {
         {
           provide: WORKSPACE_TYPES.ports.TeamspaceOwnershipGuard,
           useValue: mockTeamspaceOwnershipGuard,
+        },
+        {
+          provide: WORKSPACE_TYPES.ports.WorkspacePageShareCleaner,
+          useValue: mockPageShareCleaner,
         },
         {
           provide: PERSISTENCE_TYPES.UnitOfWork,
@@ -211,6 +221,55 @@ describe('DeleteWorkspaceMemberHandler', () => {
     ]);
     expect(mockRealtime.evict).toHaveBeenCalledWith('user-1', 'workspace:ws-1');
     expect(mockRealtime.revalidateUser).toHaveBeenCalledWith('user-1');
+  });
+
+  it('removes the member page shares in the transaction and closes those pages after commit', async () => {
+    mockWorkspaceMemberRepository.findByWorkspaceAndUser
+      .mockResolvedValueOnce(member('member-1', 'user-1', WorkspaceRole.MEMBER))
+      .mockResolvedValueOnce(
+        member('actor-member-1', 'actor-1', WorkspaceRole.OWNER),
+      );
+    let committed = false;
+    mockUow.runInTransaction.mockImplementationOnce(
+      async (cb: (context: PersistenceContext) => unknown) => {
+        const result = await cb(mockManager);
+        committed = true;
+        return result;
+      },
+    );
+    const publishedAfterCommit: boolean[] = [];
+    mockRealtime.publish.mockImplementation((room: string) => {
+      if (room.startsWith('page:')) publishedAfterCommit.push(committed);
+    });
+    mockPageShareCleaner.removeSharesOf.mockResolvedValueOnce(['page-1']);
+
+    await handler.execute(
+      new DeleteWorkspaceMemberCommand('ws-1', 'user-1', 'actor-1'),
+    );
+
+    expect(mockPageShareCleaner.removeSharesOf).toHaveBeenCalledWith(
+      'ws-1',
+      'user-1',
+      mockManager,
+    );
+    const accessChanged = {
+      type: 'page.access-changed',
+      payload: { pageId: 'page-1' },
+    };
+    expect(mockRealtime.publish).toHaveBeenCalledWith(
+      'page:page-1',
+      accessChanged,
+    );
+    expect(mockRealtime.publish).toHaveBeenCalledWith(
+      'user:user-1',
+      accessChanged,
+    );
+    expect(mockRealtime.evict).toHaveBeenCalledWith('user-1', 'page:page-1');
+    expect(mockRealtime.evict).toHaveBeenCalledWith(
+      'user-1',
+      'presence:page-1',
+    );
+    expect(publishedAfterCommit).toEqual([true]);
   });
 
   it('should soft delete the workspace and keep membership when the last owner leaves', async () => {
