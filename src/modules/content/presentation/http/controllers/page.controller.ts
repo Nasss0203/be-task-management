@@ -54,6 +54,7 @@ import { ImportCsvPageCommand } from 'src/modules/content/application/commands/p
 import { ImportCsvPageHandler } from 'src/modules/content/application/commands/page/import-csv-page/import-csv-page.handler';
 import { ImportCsvPageDto } from 'src/modules/content/application/dto/page/import-csv-page.dto';
 import { CSV_IMPORT_LIMITS } from 'src/modules/database/application/commands/import-database-rows/read-csv-records';
+import { IMPORT_FILE_NAME } from 'src/modules/database/application/commands/import-database-rows/read-import-records';
 import { parseMapping } from 'src/modules/database/presentation/http/requests/import-database-rows.request';
 import { ListPagePresetsHandler } from 'src/modules/content/application/queries/page/list-page-presets/list-page-presets.handler';
 import { CreatePageDto } from 'src/modules/content/application/dto/page/create-page.dto';
@@ -436,8 +437,8 @@ export class PageController {
     @UploadedFile() file: Express.Multer.File | undefined,
     @Auth() auth: IAuth,
   ) {
-    if (!file || !/\.csv$/i.test(file.originalname)) {
-      throw new BadRequestException('Upload a .csv file');
+    if (!file || !IMPORT_FILE_NAME.test(file.originalname)) {
+      throw new BadRequestException('Upload a .csv or .xlsx file');
     }
 
     return this.importCsvPageHandler.execute(
