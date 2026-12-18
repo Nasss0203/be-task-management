@@ -109,12 +109,16 @@ import { TypeOrmAdminActionReader } from './infrastructure/persistence/typeorm/r
 import { TypeOrmAdminActionRecorder } from './infrastructure/persistence/typeorm/writers/typeorm-admin-action.recorder';
 import { ListAdminActionsHandler } from './application/queries/list-admin-actions/list-admin-actions.handler';
 import { ContentModule } from 'src/modules/content/content.module';
+import { MailModule } from 'src/modules/mail/mail.module';
+import { InviteAdminUserHandler } from './application/commands/invite-admin-user/invite-admin-user.handler';
+import { ResendAdminInvitationHandler } from './application/commands/resend-admin-invitation/resend-admin-invitation.handler';
 @Module({
   imports: [
     MarketplaceModule,
     BillingModule,
     ContentModule,
     NotificationsModule,
+    MailModule,
     ...ADMIN_MONITORED_QUEUES.map((name) => BullModule.registerQueue({ name })),
   ],
   controllers: [
@@ -376,6 +380,14 @@ import { ContentModule } from 'src/modules/content/content.module';
     {
       provide: ADMIN_TYPES.applications.UpdateAdminUserRoleHandler,
       useClass: UpdateAdminUserRoleHandler,
+    },
+    {
+      provide: ADMIN_TYPES.applications.InviteAdminUserHandler,
+      useClass: InviteAdminUserHandler,
+    },
+    {
+      provide: ADMIN_TYPES.applications.ResendAdminInvitationHandler,
+      useClass: ResendAdminInvitationHandler,
     },
     {
       provide: ADMIN_TYPES.applications.UpdateAdminUserStatusHandler,

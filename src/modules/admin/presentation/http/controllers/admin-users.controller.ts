@@ -22,6 +22,12 @@ import { ResponseMessage } from 'src/common/decorator/response-message.decorator
 import type { IUserJwtPayload } from 'src/modules/identity/identity-jwt.types';
 import { SystemRole } from 'src/modules/identity/identity.types';
 import { ADMIN_TYPES } from '../../../admin.types';
+import { InviteAdminUserCommand } from '../../../application/commands/invite-admin-user/invite-admin-user.command';
+import { InviteAdminUserHandler } from '../../../application/commands/invite-admin-user/invite-admin-user.handler';
+import { ResendAdminInvitationCommand } from '../../../application/commands/resend-admin-invitation/resend-admin-invitation.command';
+import { ResendAdminInvitationHandler } from '../../../application/commands/resend-admin-invitation/resend-admin-invitation.handler';
+import { InviteAdminUserRequestDto } from '../../../application/dto/request/invite-admin-user.request.dto';
+import { AdminInvitationResponseDto } from '../../../application/dto/response/admin-invitation.response.dto';
 import { RevokeAdminUserSessionsCommand } from '../../../application/commands/revoke-admin-session/revoke-admin-session.command';
 import { RevokeAdminUserSessionsHandler } from '../../../application/commands/revoke-admin-session/revoke-admin-session.handler';
 import { UpdateAdminUserRoleCommand } from '../../../application/commands/update-admin-user-role/update-admin-user-role.command';
@@ -70,6 +76,12 @@ export class AdminUsersController {
     private readonly updateAdminUserStatusHandler: UpdateAdminUserStatusHandler,
     @Inject(ADMIN_TYPES.applications.UpdateAdminUserRoleHandler)
     private readonly updateAdminUserRoleHandler: UpdateAdminUserRoleHandler,
+
+    @Inject(ADMIN_TYPES.applications.InviteAdminUserHandler)
+    private readonly inviteAdminUserHandler: InviteAdminUserHandler,
+
+    @Inject(ADMIN_TYPES.applications.ResendAdminInvitationHandler)
+    private readonly resendAdminInvitationHandler: ResendAdminInvitationHandler,
 
     @Inject(ADMIN_TYPES.applications.RevokeAdminUserSessionsHandler)
     private readonly revokeUserSessionsHandler: RevokeAdminUserSessionsHandler,
@@ -178,6 +190,45 @@ export class AdminUsersController {
         actor.id,
         userId,
         dto.isActive,
+        adminRequestClientOf(req),
+      ),
+    );
+  }
+
+  @Post('invitations')
+  @StrictWriteRateLimit()
+  @RequireSystemRoles(SystemRole.SUPER_ADMIN)
+  @RequireAdminPermissions(ADMIN_PERMISSIONS.USERS_ROLE_UPDATE)
+  @ResponseMessage('Invite administrator successfully')
+  inviteAdmin(
+    @Auth() actor: IUserJwtPayload,
+    @Body() dto: InviteAdminUserRequestDto,
+    @Req() req: Request,
+  ): Promise<AdminInvitationResponseDto> {
+    return this.inviteAdminUserHandler.execute(
+      new InviteAdminUserCommand(
+        actor.id,
+        dto.email,
+        dto.systemRole,
+        adminRequestClientOf(req),
+      ),
+    );
+  }
+
+  @Post(':userId/invitations/resend')
+  @StrictWriteRateLimit()
+  @RequireSystemRoles(SystemRole.SUPER_ADMIN)
+  @RequireAdminPermissions(ADMIN_PERMISSIONS.USERS_ROLE_UPDATE)
+  @ResponseMessage('Resend administrator invitation successfully')
+  resendAdminInvitation(
+    @Auth() actor: IUserJwtPayload,
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Req() req: Request,
+  ): Promise<AdminInvitationResponseDto> {
+    return this.resendAdminInvitationHandler.execute(
+      new ResendAdminInvitationCommand(
+        actor.id,
+        userId,
         adminRequestClientOf(req),
       ),
     );
