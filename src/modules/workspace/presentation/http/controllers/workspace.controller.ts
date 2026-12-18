@@ -27,6 +27,8 @@ import { UpdateWorkspaceDto } from 'src/modules/workspace/application/dto/worksp
 
 import { RemoveWorkspaceFromTrashCommand } from 'src/modules/workspace/application/commands/workspace/remove-workspace-from-trash/remove-workspace-from-trash.command';
 import { RemoveWorkspaceFromTrashHandler } from 'src/modules/workspace/application/commands/workspace/remove-workspace-from-trash/remove-workspace-from-trash.handler';
+import { PermanentlyDeleteWorkspaceCommand } from 'src/modules/workspace/application/commands/workspace/permanently-delete-workspace/permanently-delete-workspace.command';
+import { PermanentlyDeleteWorkspaceHandler } from 'src/modules/workspace/application/commands/workspace/permanently-delete-workspace/permanently-delete-workspace.handler';
 import { RestoreWorkspaceCommand } from 'src/modules/workspace/application/commands/workspace/restore-workspace/restore-workspace.command';
 import { RestoreWorkspaceHandler } from 'src/modules/workspace/application/commands/workspace/restore-workspace/restore-workspace.handler';
 import { SoftDeleteWorkspaceCommand } from 'src/modules/workspace/application/commands/workspace/soft-delete-workspace/soft-delete-workspace.command';
@@ -81,6 +83,8 @@ export class WorkspacesController {
     private readonly restoreWorkspaceHandler: RestoreWorkspaceHandler,
     @Inject(WORKSPACE_TYPES.applications.RemoveWorkspaceFromTrashHandler)
     private readonly removeWorkspaceFromTrashHandler: RemoveWorkspaceFromTrashHandler,
+    @Inject(WORKSPACE_TYPES.applications.PermanentlyDeleteWorkspaceHandler)
+    private readonly permanentlyDeleteWorkspaceHandler: PermanentlyDeleteWorkspaceHandler,
     @Inject(WORKSPACE_TYPES.applications.SelectWorkspaceHandler)
     private readonly selectWorkspaceHandler: SelectWorkspaceHandler,
   ) {}
@@ -223,6 +227,20 @@ export class WorkspacesController {
   ) {
     return this.restoreWorkspaceHandler.execute(
       new RestoreWorkspaceCommand(auth.id, workspaceId),
+    );
+  }
+
+  @Delete(':workspaceId/permanent')
+  @StrictWriteRateLimit()
+  @WorkspaceContext({ source: 'param', key: 'workspaceId' })
+  @RequirePermissions(PERMISSIONS.WORKSPACE_DELETE)
+  @ResponseMessage('Workspace deleted permanently')
+  async permanentlyDeleteWorkspace(
+    @Auth() auth: IAuth,
+    @Param('workspaceId') workspaceId: string,
+  ) {
+    return this.permanentlyDeleteWorkspaceHandler.execute(
+      new PermanentlyDeleteWorkspaceCommand(auth.id, workspaceId),
     );
   }
 

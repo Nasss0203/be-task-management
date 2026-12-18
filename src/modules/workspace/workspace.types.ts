@@ -7,6 +7,7 @@ export const WORKSPACE_TYPES = {
   ports: {
     TeamspaceOwnershipGuard: Symbol('TeamspaceOwnershipGuard'),
     WorkspacePageShareCleaner: Symbol('WorkspacePageShareCleaner'),
+    WorkspacePurger: Symbol('WorkspacePurger'),
   },
   applications: {
     CreateDefaultWorkspaceHandler: Symbol('CreateDefaultWorkspaceHandler'),
@@ -24,6 +25,9 @@ export const WORKSPACE_TYPES = {
     SoftDeleteWorkspaceHandler: Symbol('SoftDeleteWorkspaceHandler'),
     RestoreWorkspaceHandler: Symbol('RestoreWorkspaceHandler'),
     RemoveWorkspaceFromTrashHandler: Symbol('RemoveWorkspaceFromTrashHandler'),
+    PermanentlyDeleteWorkspaceHandler: Symbol(
+      'PermanentlyDeleteWorkspaceHandler',
+    ),
     SelectWorkspaceHandler: Symbol('SelectWorkspaceHandler'),
     InviteWorkspaceMemberHandler: Symbol('InviteWorkspaceMemberHandler'),
     AcceptWorkspaceInviteHandler: Symbol('AcceptWorkspaceInviteHandler'),
