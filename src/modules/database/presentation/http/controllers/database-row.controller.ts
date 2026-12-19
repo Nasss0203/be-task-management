@@ -19,6 +19,7 @@ import { CreateDatabaseRowHandler } from 'src/modules/database/application/comma
 import { ImportDatabaseRowsCommand } from 'src/modules/database/application/commands/import-database-rows/import-database-rows.command';
 import { ImportDatabaseRowsHandler } from 'src/modules/database/application/commands/import-database-rows/import-database-rows.handler';
 import { CSV_IMPORT_LIMITS } from 'src/modules/database/application/commands/import-database-rows/read-csv-records';
+import { IMPORT_FILE_NAME } from 'src/modules/database/application/commands/import-database-rows/read-import-records';
 import { GetDatabasePeopleHandler } from 'src/modules/database/application/queries/get-database-people/get-database-people.handler';
 import { GetDatabaseRowsHandler } from 'src/modules/database/application/queries/get-database-rows/get-database-rows.handler';
 import { GetDatabaseRowsQuery } from 'src/modules/database/application/queries/get-database-rows/get-database-rows.query';
@@ -70,8 +71,8 @@ export class DatabaseRowController {
     @Body() request: ImportDatabaseRowsRequest,
     @UploadedFile() file: Express.Multer.File | undefined,
   ) {
-    if (!file || !/\.csv$/i.test(file.originalname)) {
-      throw new BadRequestException('Upload a .csv file');
+    if (!file || !IMPORT_FILE_NAME.test(file.originalname)) {
+      throw new BadRequestException('Upload a .csv or .xlsx file');
     }
 
     return this.importDatabaseRowsHandler.execute(

@@ -26,6 +26,39 @@ export interface UpdateAdminUserRoleResult {
   updatedAt: Date;
 }
 
+export interface InviteAdminUserInput {
+  email: string;
+  username: string;
+  systemRole: SystemRole;
+  activationTokenHash: string;
+  activationExpiresAt: Date;
+  actor: AdminActionActor;
+}
+
+export interface InvitedAdminUser {
+  id: string;
+  email: string;
+  username: string;
+  systemRole: SystemRole;
+  activationExpiresAt: Date;
+}
+
+export type InviteAdminUserResult =
+  | { status: 'INVITED'; user: InvitedAdminUser }
+  | { status: 'EMAIL_TAKEN' };
+
+export interface RenewAdminInvitationInput {
+  userId: string;
+  activationTokenHash: string;
+  activationExpiresAt: Date;
+  actor: AdminActionActor;
+}
+
+export type RenewAdminInvitationResult =
+  | { status: 'RENEWED'; user: InvitedAdminUser }
+  | { status: 'NOT_FOUND' }
+  | { status: 'NOT_PENDING' };
+
 export interface AdminUserWriter {
   updateUserStatus(
     input: UpdateAdminUserStatusInput,
@@ -34,4 +67,10 @@ export interface AdminUserWriter {
   updateUserRole(
     input: UpdateAdminUserRoleInput,
   ): Promise<UpdateAdminUserRoleResult | null>;
+
+  inviteAdmin(input: InviteAdminUserInput): Promise<InviteAdminUserResult>;
+
+  renewAdminInvitation(
+    input: RenewAdminInvitationInput,
+  ): Promise<RenewAdminInvitationResult>;
 }

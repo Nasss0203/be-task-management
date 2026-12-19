@@ -17,6 +17,28 @@ type ExceptionResponse = {
   details?: Record<string, unknown>;
 };
 
+type ExposedClientError = Error & { status: number };
+
+const isExposedClientError = (
+  exception: unknown,
+): exception is ExposedClientError => {
+  if (!(exception instanceof Error)) {
+    return false;
+  }
+
+  const { expose, status } = exception as Error & {
+    expose?: unknown;
+    status?: unknown;
+  };
+
+  return (
+    expose === true &&
+    typeof status === 'number' &&
+    status >= 400 &&
+    status < 500
+  );
+};
+
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(HttpExceptionFilter.name);
@@ -33,10 +55,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       return;
     }
 
-    const httpStatus =
-      exception instanceof HttpException
-        ? exception.getStatus()
-        : HttpStatus.INTERNAL_SERVER_ERROR;
+    const httpStatus = this.resolveHttpStatus(exception);
 
     let message: string | string[] = 'Internal Server Error';
     let code: ErrorCode | string = this.getDefaultErrorCode(httpStatus);
@@ -54,6 +73,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
         code = (exceptionResponse as ExceptionResponse).code || code;
         details = (exceptionResponse as ExceptionResponse).details;
       }
+    } else if (isExposedClientError(exception)) {
+      message = exception.message;
     } else if (exception instanceof Error) {
       code = ErrorCode.INTERNAL_ERROR;
     }
@@ -79,6 +100,16 @@ export class HttpExceptionFilter implements ExceptionFilter {
     };
 
     httpAdapter.reply(ctx.getResponse(), responseBody, httpStatus);
+  }
+
+  private resolveHttpStatus(exception: unknown): number {
+    if (exception instanceof HttpException) {
+      return exception.getStatus();
+    }
+
+    return isExposedClientError(exception)
+      ? exception.status
+      : HttpStatus.INTERNAL_SERVER_ERROR;
   }
 
   private getDefaultErrorCode(statusCode: number): ErrorCode | string {

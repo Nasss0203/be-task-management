@@ -114,6 +114,7 @@ run_aws() {
       ;;
     "cloudwatch put-metric-data "*)
       record "metric $(sed -n 's/.*--metric-name \([^ ]*\) --value \([^ ]*\).*/\1 \2/p' <<< "$args")"
+      [[ ! -e "$FAKE/fail-metric" || "$args" != *"--metric-name $(cat "$FAKE/fail-metric") "* ]]
       ;;
     "ssm send-command "*)
       record "send $args"
@@ -137,6 +138,14 @@ case "$name" in
   docker) run_docker "$@" ;;
   aws) run_aws "$@" ;;
   git) if [[ -e "$FAKE/head" ]]; then cat "$FAKE/head"; fi ;;
+  df)
+    ! fails df || exit 1
+    case "$args" in
+      "--output=avail "*) printf 'Avail\n99999999\n' ;;
+      "--output=pcent "*) printf 'Use%%\n %s%%\n' "$(cat "$FAKE/disk-used")" ;;
+      *) exit 99 ;;
+    esac
+    ;;
   curl) [[ ! -e "$FAKE/fail-curl" ]] ;;
   *) exit 99 ;;
 esac

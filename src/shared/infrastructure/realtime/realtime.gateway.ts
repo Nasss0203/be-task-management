@@ -279,12 +279,13 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
   async removeUserFromRoom(userId: string, room: string): Promise<void> {
     if (await this.canStayInRoom(userId, room)) return;
 
+    this.server.local.in(userRoom(userId)).socketsLeave(room);
     this.server.in(userRoom(userId)).socketsLeave(room);
     if (room.startsWith('presence:')) await this.publishViewers(room);
   }
 
   async revalidateUser(userId: string): Promise<void> {
-    const sockets = await this.server.in(userRoom(userId)).fetchSockets();
+    const sockets = await this.socketsIn(userRoom(userId));
     const rooms = new Set(sockets.flatMap((socket) => [...socket.rooms]));
     const lost = new Set<string>();
 
@@ -305,7 +306,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
   async revalidateRoom(room: string): Promise<void> {
     if (!guardedRoom(room)) return;
 
-    const sockets = await this.server.in(room).fetchSockets();
+    const sockets = await this.socketsIn(room);
     const allowed = new Map<string, boolean>();
 
     for (const socket of sockets) {
@@ -319,6 +320,18 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
 
     if (room.startsWith('presence:') && [...allowed.values()].includes(false)) {
       await this.publishViewers(room);
+    }
+  }
+
+  private async socketsIn(room: string) {
+    try {
+      return await this.server.in(room).fetchSockets();
+    } catch (error) {
+      this.logger.warn(
+        'Realtime is using only the sockets of this instance: ' +
+          (error instanceof Error ? error.message : String(error)),
+      );
+      return this.server.local.in(room).fetchSockets();
     }
   }
 
@@ -339,12 +352,8 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     event: RealtimeEvent,
     exceptSocketId?: string,
   ): Promise<void> {
-    const room = PUBLIC_PAGE_PREFIX + pageId;
-    if (
-      this.server.adapter.rooms.has(room) &&
-      (await this.publicAccess.isPublic(pageId))
-    ) {
-      this.emitToRoom(room, event, exceptSocketId);
+    if (await this.publicAccess.isPublic(pageId)) {
+      this.emitToRoom(PUBLIC_PAGE_PREFIX + pageId, event, exceptSocketId);
     }
   }
 
@@ -456,7 +465,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     departingSocketId?: string,
   ): Promise<void> {
     try {
-      const sockets = await this.server.in(room).fetchSockets();
+      const sockets = await this.socketsIn(room);
       const viewers = new Map<string, { id: string; username: string }>();
       for (const socket of sockets) {
         if (socket.id === departingSocketId) continue;

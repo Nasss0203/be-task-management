@@ -51,6 +51,7 @@ import { PagePublicationTreeService } from './application/services/page-publicat
 import { PublicSubdomainAllocatorService } from './application/services/public-subdomain-allocator.service';
 import { PublicationHierarchySynchronizerService } from './application/services/publication-hierarchy-synchronizer.service';
 import { PageEditRequestNotifier } from './application/services/page-edit-request-notifier.service';
+import { PageShareNotifier } from './application/services/page-share-notifier.service';
 import { PublicationAvailabilityService } from './application/services/publication-availability.service';
 import { ListPagePublicationsHandler } from './application/queries/page-publication/list-page-publications/list-page-publications.handler';
 
@@ -491,6 +492,7 @@ const applicationServices = [
   PageBlockRowScopeService,
   PageShareLinkTokenService,
   PageEditRequestNotifier,
+  PageShareNotifier,
 ];
 
 const ports = [

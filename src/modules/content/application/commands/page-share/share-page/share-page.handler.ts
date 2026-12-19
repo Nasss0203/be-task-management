@@ -29,13 +29,16 @@ import type { PageRepository } from '../../../../domain/repositories/page.reposi
 import { PageShareDto } from '../../../dto/page-share/page-share.dto';
 
 import { SharePageCommand } from './share-page.command';
+import { PageShareNotifier } from '../../../services/page-share-notifier.service';
 
 import {
   REALTIME_PUBLISHER,
   type RealtimePublisher,
   pageRoom,
   userRoom,
+  workspaceRoom,
 } from 'src/shared/application/ports/realtime-publisher.port';
+import { workspaceChanged } from 'src/modules/workspace/application/realtime/workspace-realtime.events';
 import { pageAccessChanged } from 'src/modules/content/application/realtime/page-access-realtime.events';
 
 @Injectable()
@@ -56,6 +59,8 @@ export class SharePageHandler {
     private readonly authorizationService: AuthorizationService,
     @Inject(REALTIME_PUBLISHER)
     private readonly realtime: RealtimePublisher,
+
+    private readonly pageShareNotifier: PageShareNotifier,
   ) {}
 
   async execute(command: SharePageCommand): Promise<PageShareDto> {
@@ -111,7 +116,7 @@ export class SharePageHandler {
       }
     }
 
-    return this.uow.runInTransaction(async (manager) => {
+    const result = await this.uow.runInTransaction(async (manager) => {
       /**
        * 1. Đảm bảo Page tồn tại.
        */
@@ -139,10 +144,6 @@ export class SharePageHandler {
        * Muốn thay đổi access level thì dùng
        * endpoint update PageShare hiện có.
        */
-      if (existing && existing.getStatus() === PageShareStatus.ACCEPTED) {
-        throw new ConflictException('Page is already shared with this user');
-      }
-
       /**
        * 3. Đảm bảo target user có WorkspaceMembership.
        *
@@ -164,6 +165,13 @@ export class SharePageHandler {
           manager,
         );
 
+      if (
+        existing?.getStatus() === PageShareStatus.ACCEPTED &&
+        existingMembership
+      ) {
+        throw new ConflictException('Page is already shared with this user');
+      }
+
       if (!existingMembership) {
         const guest = WorkspaceMember.createGuest({
           workspaceId,
@@ -171,6 +179,10 @@ export class SharePageHandler {
         });
 
         await this.workspaceMemberRepository.save(guest, manager);
+
+        const changed = workspaceChanged(workspaceId);
+        this.realtime.publish(workspaceRoom(workspaceId), changed);
+        this.realtime.publish(userRoom(command.targetUserId), changed);
       }
 
       let saved: PageShare;
@@ -219,9 +231,11 @@ export class SharePageHandler {
            * ACCEPTED đã được xử lý phía trên.
            */
           case PageShareStatus.ACCEPTED:
-            throw new ConflictException(
-              'Page is already shared with this user',
-            );
+            existing.changeAccessLevel(command.accessLevel);
+
+            saved = await this.pageShareRepo.save(existing, manager);
+
+            break;
 
           default:
             throw new ConflictException('Invalid page share status');
@@ -266,5 +280,14 @@ export class SharePageHandler {
         updatedAt: saved.getUpdatedAt(),
       };
     });
+
+    await this.pageShareNotifier.notifyShared({
+      pageId: command.pageId,
+      receiverId: command.targetUserId,
+      actorId: command.userId,
+      accessLevel: result.accessLevel,
+    });
+
+    return result;
   }
 }

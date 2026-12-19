@@ -6,6 +6,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { createRedisConnection } from './common/config/redis.config';
 import { JwtAuthGuard } from './common/guard/jwt-auth.guard';
 import { PermissionGuard } from './common/guard/permission.guard';
 import { RateLimitGuard } from './common/guard/rate-limit.guard';
@@ -36,6 +37,7 @@ import { TemplateModule } from './modules/template/template.module';
 import { WorkspaceModule } from './modules/workspace/workspace.module';
 import { OutboxModule } from './shared/infrastructure/outbox/outbox.module';
 import { QueueModule } from './shared/infrastructure/queue/queue.module';
+import { FailOpenThrottlerStorage } from './shared/infrastructure/rate-limit/fail-open-throttler.storage';
 import { RealtimeModule } from './shared/infrastructure/realtime/realtime.module';
 import { WorkspaceExportModule } from './modules/workspace-export/workspace-export.module';
 
@@ -46,14 +48,18 @@ import { WorkspaceExportModule } from './modules/workspace-export/workspace-expo
       cache: true,
     }),
     EventEmitterModule.forRoot(),
-    ThrottlerModule.forRoot({
-      throttlers: [
-        {
-          ttl: 60_000,
-          limit: 300,
-        },
-      ],
-      errorMessage: 'Too many requests. Please try again later.',
+    ThrottlerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        throttlers: [
+          {
+            ttl: 60_000,
+            limit: 300,
+          },
+        ],
+        errorMessage: 'Too many requests. Please try again later.',
+        storage: new FailOpenThrottlerStorage(createRedisConnection(config)),
+      }),
     }),
     JwtModule.registerAsync({
       imports: [ConfigModule],

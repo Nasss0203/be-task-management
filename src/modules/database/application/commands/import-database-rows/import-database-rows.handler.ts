@@ -42,7 +42,8 @@ import type {
   ImportCsvError,
   ImportDatabaseRowsResult,
 } from './import-database-rows.result';
-import { readCsvRecords, type CsvRecords } from './read-csv-records';
+import { type CsvRecords } from './read-csv-records';
+import { readImportRecords } from './read-import-records';
 
 const PREVIEW_ROWS = 5;
 const MAX_REPORTED_ERRORS = 100;
@@ -109,7 +110,7 @@ export class ImportDatabaseRowsHandler {
   async execute(
     command: ImportDatabaseRowsCommand,
   ): Promise<ImportDatabaseRowsResult> {
-    const records = readCsvRecords(command.file);
+    const records = await readImportRecords(command.file);
 
     if (command.dryRun) {
       return this.run(
@@ -129,12 +130,17 @@ export class ImportDatabaseRowsHandler {
     );
   }
 
-  importIntoDatabase(
+  async importIntoDatabase(
     command: ImportDatabaseRowsCommand,
     database: Database,
     context?: PersistenceContext,
   ): Promise<ImportDatabaseRowsResult> {
-    return this.run(command, readCsvRecords(command.file), database, context);
+    return this.run(
+      command,
+      await readImportRecords(command.file),
+      database,
+      context,
+    );
   }
 
   private async findDatabase(

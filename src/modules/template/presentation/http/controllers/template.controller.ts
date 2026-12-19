@@ -4,6 +4,7 @@ import {
   Get,
   Inject,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -211,8 +212,8 @@ export class TemplateController {
   @ReadRateLimit()
   @ResponseMessage('Template thumbnail retrieved successfully')
   async getVersionThumbnail(
-    @Param('templateId') templateId: string,
-    @Param('versionId') versionId: string,
+    @Param('templateId', ParseUUIDPipe) templateId: string,
+    @Param('versionId', ParseUUIDPipe) versionId: string,
     @Req()
     request: Request & {
       user?: {

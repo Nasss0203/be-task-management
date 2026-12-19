@@ -16,4 +16,10 @@ export class HealthController {
     }
     return { status: 'ok' };
   }
+
+  @Get('live')
+  @Public()
+  live(): { status: 'ok' } {
+    return { status: 'ok' };
+  }
 }

@@ -574,6 +574,41 @@ describe('RealtimeGateway', () => {
       }
     });
 
+    it('still evicts local sockets when another instance does not answer', async () => {
+      const socket = await connect(await tokenFor('user-b'));
+      const room = `page:${PAGE_ID}`;
+      const adapter = gateway['server'].adapter as unknown as {
+        fetchSockets(options: {
+          flags?: { local?: boolean };
+        }): Promise<unknown[]>;
+      };
+      const fetchLocal = adapter.fetchSockets.bind(
+        adapter,
+      ) as typeof adapter.fetchSockets;
+      const fetch = jest
+        .spyOn(adapter, 'fetchSockets')
+        .mockImplementation((options) =>
+          options.flags?.local
+            ? fetchLocal(options)
+            : Promise.reject(new Error('timeout reached')),
+        );
+
+      try {
+        await join(socket, room);
+        authorize.mockResolvedValue(false);
+        await gateway.revalidateUser('user-b');
+        expect(await deliveredTo(socket, room)).toBe(false);
+
+        authorize.mockResolvedValue(true);
+        await join(socket, room);
+        authorize.mockResolvedValue(false);
+        await gateway.revalidateRoom(room);
+        expect(await deliveredTo(socket, room)).toBe(false);
+      } finally {
+        fetch.mockRestore();
+      }
+    });
+
     it('keeps a user in rooms it can still read through another path', async () => {
       const socket = await connect(await tokenFor('user-b'));
       await join(socket, `page:${PAGE_ID}`);

@@ -43,6 +43,10 @@ export function readCsvRecords(file: Buffer): CsvRecords {
     throw new BadRequestException('The file is not a valid CSV file');
   }
 
+  return toImportRecords(records);
+}
+
+export function toImportRecords(records: string[][]): CsvRecords {
   const [headerRow, ...rows] = records;
   if (!headerRow) {
     throw new BadRequestException('The file has no header row');
@@ -51,12 +55,12 @@ export function readCsvRecords(file: Buffer): CsvRecords {
   const headers = headerRow.map((header) => header.trim());
   if (headers.length > CSV_IMPORT_LIMITS.maxColumns) {
     throw new BadRequestException(
-      `A CSV file can have at most ${CSV_IMPORT_LIMITS.maxColumns} columns`,
+      `An import file can have at most ${CSV_IMPORT_LIMITS.maxColumns} columns`,
     );
   }
   if (rows.length > CSV_IMPORT_LIMITS.maxRows) {
     throw new BadRequestException(
-      `A CSV file can have at most ${CSV_IMPORT_LIMITS.maxRows} rows`,
+      `An import file can have at most ${CSV_IMPORT_LIMITS.maxRows} rows`,
     );
   }
 

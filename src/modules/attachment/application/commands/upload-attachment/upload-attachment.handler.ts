@@ -1,4 +1,9 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 
 import {
   ActivityAction,
@@ -66,7 +71,7 @@ export class UploadAttachmentHandler {
   ) {}
 
   async execute(command: UploadAttachmentCommand): Promise<AttachmentDto> {
-    await this.assertCanAttachToPageBlock(command);
+    await this.assertCanUpload(command);
     await this.assertCommentInWorkspace(command);
 
     const extension = this.fileValidator.validateExtension(
@@ -186,14 +191,29 @@ export class UploadAttachmentHandler {
     }
   }
 
-  private async assertCanAttachToPageBlock(
+  private async assertCanUpload(
     command: UploadAttachmentCommand,
   ): Promise<void> {
-    if (!command.pageBlockId) {
-      return;
+    if (command.pageBlockId) {
+      return this.assertCanAttachToPageBlock(command, command.pageBlockId);
     }
 
-    const block = await this.pageBlockRepository.findById(command.pageBlockId);
+    const allowed = await this.authorizationService.authorize({
+      userId: command.actorId,
+      permissions: [PERMISSIONS.ATTACHMENT_UPLOAD],
+      target: { type: 'workspace', id: command.workspaceId },
+    });
+
+    if (!allowed) {
+      throw new ForbiddenException('You cannot upload files here');
+    }
+  }
+
+  private async assertCanAttachToPageBlock(
+    command: UploadAttachmentCommand,
+    pageBlockId: string,
+  ): Promise<void> {
+    const block = await this.pageBlockRepository.findById(pageBlockId);
     const page =
       block && !block.getDeletedAt()
         ? await this.pageRepository.findById(block.getPageId())
@@ -204,7 +224,7 @@ export class UploadAttachmentHandler {
       (await this.authorizationService.authorize({
         userId: command.actorId,
         permissions: [PERMISSIONS.PAGE_BLOCK_UPDATE],
-        target: { type: 'pageBlock', id: command.pageBlockId },
+        target: { type: 'pageBlock', id: pageBlockId },
       }));
 
     if (!allowed) {

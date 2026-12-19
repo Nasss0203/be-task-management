@@ -59,6 +59,8 @@ export class GetPagesSharedWithMeHandler {
             cover_url: page.getCoverUrl(),
 
             accessLevel: share.getAccessLevel(),
+
+            shareId: page.getId() === share.getPageId() ? share.getId() : null,
           }),
         );
       }),
@@ -83,6 +85,7 @@ export class GetPagesSharedWithMeHandler {
         pageMap.set(page.id, {
           ...existing,
           accessLevel: higherAccessLevel ?? existing.accessLevel,
+          shareId: existing.shareId ?? page.shareId,
         });
       }
     }

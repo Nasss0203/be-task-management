@@ -1,3 +1,5 @@
+import { BadRequestException, ConflictException } from '@nestjs/common';
+
 import { Database } from '../../../domain/aggregates/database/database.aggregate';
 import { DatabaseRow } from '../../../domain/aggregates/row/database-row.aggregate';
 import { PropertyType } from '../../../domain/enums/property-type.enum';
@@ -67,5 +69,46 @@ describe('AddPropertyHandler', () => {
       { scope: 'schema', calendar: false },
       undefined,
     );
+  });
+
+  describe('rejected names', () => {
+    const expectNothingChanged = () => {
+      expect(databaseRepository.save).not.toHaveBeenCalled();
+      expect(recorder.record).not.toHaveBeenCalled();
+      expect(publisher.publish).not.toHaveBeenCalled();
+    };
+
+    it('answers 409 for a name that differs only in case and outer spaces', async () => {
+      await handler.execute(
+        new AddPropertyCommand('db', 'Notes', PropertyType.TEXT),
+      );
+      jest.clearAllMocks();
+
+      await expect(
+        handler.execute(
+          new AddPropertyCommand('db', ' notes ', PropertyType.NUMBER),
+        ),
+      ).rejects.toThrow(ConflictException);
+      expectNothingChanged();
+    });
+
+    it.each([
+      ['blank', '   '],
+      ['longer than 255 characters', 'a'.repeat(256)],
+    ])('answers 400 for a name that is %s', async (_case, name) => {
+      await expect(
+        handler.execute(new AddPropertyCommand('db', name, PropertyType.TEXT)),
+      ).rejects.toThrow(BadRequestException);
+      expectNothingChanged();
+    });
+  });
+
+  it('passes other failures on unchanged', async () => {
+    const failure = new Error('connection lost');
+    databaseRepository.save.mockRejectedValueOnce(failure);
+
+    await expect(
+      handler.execute(new AddPropertyCommand('db', 'Notes', PropertyType.TEXT)),
+    ).rejects.toBe(failure);
   });
 });

@@ -2,6 +2,8 @@
 
 `api-read.js` đăng nhập một lần, rồi gọi 5 API: `auth/me`, danh sách workspace, tổng quan workspace, danh sách trang, tìm kiếm. `api-read.js` chỉ đọc, không gọi AI.
 
+Thêm `-PageId` và `-DatabaseId` thì `api-read.js` gọi thêm 5 API mở page và mở database: `page/:id`, `pageBlock/page/:id`, `databases/:id`, `databases/:id/views`, `databases/:id/rows`. Mỗi vòng gọi 5 API cũ một lần và 5 API này hai lần (15 request, 2/3 là nội dung). Tỉ lệ này là giả định, không lấy từ số liệu người dùng.
+
 | `PROFILE` | Tải | Dùng để |
 |---|---|---|
 | `load` | 0 → 20 VU trong 1 phút, giữ 3 phút, giảm 30 giây | Kiểm p95 < 500 ms và lỗi < 1% |
@@ -19,6 +21,14 @@ Cần Docker và một tài khoản có ít nhất một workspace. Trong PowerS
 ```powershell
 .\test\perf\run.ps1 -Mode load
 ```
+
+Đo cả nội dung page và database (id lấy từ địa chỉ `/page/<id>` và `/database/<id>` trên web):
+
+```powershell
+.\test\perf\run.ps1 -Mode load -PageId <id page> -DatabaseId <id database>
+```
+
+Chọn page nhiều block và database nhiều dòng, vì API trả hết dòng một lần. Lượt đo in ra số block và số dòng; ghi kèm hai số đó với kết quả. Kết quả lưu thành `load-content-…json`. Không so trực tiếp số request/giây với lượt không có nội dung.
 
 Đổi `-Mode` thành `limit` hoặc `ai` để chạy kịch bản khác. Lệnh hỏi email và mật khẩu, không lưu vào file hay lịch sử lệnh. Đổi server bằng `-BaseUrl`.
 

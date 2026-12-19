@@ -41,9 +41,12 @@ import { DeleteWorkspaceMemberCommand } from './delete-workspace-member.command'
 import {
   REALTIME_PUBLISHER,
   type RealtimePublisher,
+  pageRoom,
   userRoom,
   workspaceRoom,
 } from 'src/shared/application/ports/realtime-publisher.port';
+import { pageAccessChanged } from 'src/modules/content/application/realtime/page-access-realtime.events';
+import type { WorkspacePageShareCleaner } from 'src/modules/workspace/application/ports/workspace-page-share-cleaner.port';
 import { workspaceChanged } from 'src/modules/workspace/application/realtime/workspace-realtime.events';
 
 @Injectable()
@@ -59,6 +62,9 @@ export class DeleteWorkspaceMemberHandler {
 
     @Inject(WORKSPACE_TYPES.ports.TeamspaceOwnershipGuard)
     private readonly teamspaceOwnershipGuard: TeamspaceOwnershipGuard,
+
+    @Inject(WORKSPACE_TYPES.ports.WorkspacePageShareCleaner)
+    private readonly pageShareCleaner: WorkspacePageShareCleaner,
 
     @Inject(PERSISTENCE_TYPES.UnitOfWork)
     private readonly uow: UnitOfWork,
@@ -81,151 +87,161 @@ export class DeleteWorkspaceMemberHandler {
   ) {}
 
   async execute(command: DeleteWorkspaceMemberCommand): Promise<void> {
-    const handovers = await this.uow.runInTransaction(async (manager) => {
-      const isSelfLeave = command.actorId === command.userId;
+    const { handovers, revokedPageIds } = await this.uow.runInTransaction(
+      async (manager) => {
+        const isSelfLeave = command.actorId === command.userId;
 
-      if (!isSelfLeave) {
-        await this.workspaceMemberRepository.lockMembersForUpdate(
+        if (!isSelfLeave) {
+          await this.workspaceMemberRepository.lockMembersForUpdate(
+            command.workspaceId,
+            [command.userId, command.actorId],
+            manager,
+          );
+        }
+
+        const targetMember =
+          await this.workspaceMemberRepository.findByWorkspaceAndUser(
+            command.workspaceId,
+            command.userId,
+            manager,
+          );
+
+        if (!targetMember) {
+          throw new NotFoundException('Member not found in workspace');
+        }
+
+        if (!isSelfLeave) {
+          const actorMember =
+            await this.workspaceMemberRepository.findByWorkspaceAndUser(
+              command.workspaceId,
+              command.actorId,
+              manager,
+            );
+
+          if (!actorMember) {
+            throw new ForbiddenException('Actor is not in the workspace');
+          }
+
+          if (actorMember.getRole() !== WorkspaceRole.OWNER) {
+            throw new ForbiddenException(
+              'Only admin or owner can remove members',
+            );
+          }
+        }
+
+        if (isSelfLeave && targetMember.getRole() === WorkspaceRole.OWNER) {
+          const allMembers =
+            await this.workspaceMemberRepository.findByWorkspace(
+              command.workspaceId,
+              manager,
+            );
+          const ownerCount = allMembers.filter(
+            (member) => member.getRole() === WorkspaceRole.OWNER,
+          ).length;
+
+          if (ownerCount <= 1) {
+            await this.workspaceSoftDeleteService.execute(
+              command.actorId,
+              command.workspaceId,
+              manager,
+            );
+
+            await this.updateLastActiveWorkspaceAfterLeave(
+              command.userId,
+              command.workspaceId,
+              manager,
+            );
+
+            this.announceRemoval(command);
+            return { handovers: [], revokedPageIds: [] };
+          }
+        }
+
+        let teamspaceHandovers: TeamspaceHandover[] = [];
+        if (isSelfLeave) {
+          await this.teamspaceOwnershipGuard.assertCanRemoveWorkspaceMember(
+            command.workspaceId,
+            targetMember.getId(),
+            manager,
+          );
+        } else {
+          teamspaceHandovers =
+            await this.teamspaceOwnershipGuard.handOverTeamspacesOf(
+              command.workspaceId,
+              targetMember.getId(),
+              command.userId,
+              manager,
+            );
+        }
+
+        await this.workspaceMemberRepository.deleteByWorkspaceAndUser(
           command.workspaceId,
-          [command.userId, command.actorId],
+          command.userId,
           manager,
         );
-      }
-
-      const targetMember =
-        await this.workspaceMemberRepository.findByWorkspaceAndUser(
+        const revokedPageIds = await this.pageShareCleaner.removeSharesOf(
+          command.workspaceId,
+          command.userId,
+          manager,
+        );
+        await this.subscriptionLifecycle.handleBillingContactLeft(
           command.workspaceId,
           command.userId,
           manager,
         );
 
-      if (!targetMember) {
-        throw new NotFoundException('Member not found in workspace');
-      }
-
-      if (!isSelfLeave) {
-        const actorMember =
-          await this.workspaceMemberRepository.findByWorkspaceAndUser(
-            command.workspaceId,
-            command.actorId,
-            manager,
-          );
-
-        if (!actorMember) {
-          throw new ForbiddenException('Actor is not in the workspace');
-        }
-
-        if (actorMember.getRole() !== WorkspaceRole.OWNER) {
-          throw new ForbiddenException(
-            'Only admin or owner can remove members',
-          );
-        }
-      }
-
-      if (isSelfLeave && targetMember.getRole() === WorkspaceRole.OWNER) {
-        const allMembers = await this.workspaceMemberRepository.findByWorkspace(
+        await this.updateLastActiveWorkspaceAfterLeave(
+          command.userId,
           command.workspaceId,
           manager,
         );
-        const ownerCount = allMembers.filter(
-          (member) => member.getRole() === WorkspaceRole.OWNER,
-        ).length;
 
-        if (ownerCount <= 1) {
-          await this.workspaceSoftDeleteService.execute(
-            command.actorId,
-            command.workspaceId,
-            manager,
-          );
-
-          await this.updateLastActiveWorkspaceAfterLeave(
-            command.userId,
-            command.workspaceId,
-            manager,
-          );
-
-          this.announceRemoval(command);
-          return [];
-        }
-      }
-
-      let teamspaceHandovers: TeamspaceHandover[] = [];
-      if (isSelfLeave) {
-        await this.teamspaceOwnershipGuard.assertCanRemoveWorkspaceMember(
-          command.workspaceId,
-          targetMember.getId(),
-          manager,
-        );
-      } else {
-        teamspaceHandovers =
-          await this.teamspaceOwnershipGuard.handOverTeamspacesOf(
-            command.workspaceId,
-            targetMember.getId(),
-            command.userId,
-            manager,
-          );
-      }
-
-      await this.workspaceMemberRepository.deleteByWorkspaceAndUser(
-        command.workspaceId,
-        command.userId,
-        manager,
-      );
-      await this.subscriptionLifecycle.handleBillingContactLeft(
-        command.workspaceId,
-        command.userId,
-        manager,
-      );
-
-      await this.updateLastActiveWorkspaceAfterLeave(
-        command.userId,
-        command.workspaceId,
-        manager,
-      );
-
-      await this.createActivityService.create(
-        {
-          workspaceId: command.workspaceId,
-          entityType: ActivityEntityType.WORKSPACE,
-          entityId: command.workspaceId,
-          actorId: command.actorId,
-          action: ActivityAction.WORKSPACE_MEMBER_REMOVED,
-          metadata: {
-            userId: command.userId,
-          },
-        },
-        manager,
-      );
-
-      for (const handover of teamspaceHandovers) {
         await this.createActivityService.create(
           {
             workspaceId: command.workspaceId,
-            entityType: ActivityEntityType.TEAMSPACE,
-            entityId: handover.teamspaceId,
+            entityType: ActivityEntityType.WORKSPACE,
+            entityId: command.workspaceId,
             actorId: command.actorId,
-            ...(handover.newOwnerWorkspaceMemberId
-              ? {
-                  action: ActivityAction.TEAMSPACE_MEMBER_ROLE_CHANGED,
-                  metadata: {
-                    workspaceMemberId: handover.newOwnerWorkspaceMemberId,
-                    from: TeamspaceRole.MEMBER,
-                    to: TeamspaceRole.OWNER,
-                    reason: 'previous_owner_removed_from_workspace',
-                  },
-                }
-              : {
-                  action: ActivityAction.TEAMSPACE_ARCHIVED,
-                  metadata: { reason: 'last_member_removed_from_workspace' },
-                }),
+            action: ActivityAction.WORKSPACE_MEMBER_REMOVED,
+            metadata: {
+              userId: command.userId,
+            },
           },
           manager,
         );
-      }
 
-      this.announceRemoval(command);
-      return teamspaceHandovers;
-    });
+        for (const handover of teamspaceHandovers) {
+          await this.createActivityService.create(
+            {
+              workspaceId: command.workspaceId,
+              entityType: ActivityEntityType.TEAMSPACE,
+              entityId: handover.teamspaceId,
+              actorId: command.actorId,
+              ...(handover.newOwnerWorkspaceMemberId
+                ? {
+                    action: ActivityAction.TEAMSPACE_MEMBER_ROLE_CHANGED,
+                    metadata: {
+                      workspaceMemberId: handover.newOwnerWorkspaceMemberId,
+                      from: TeamspaceRole.MEMBER,
+                      to: TeamspaceRole.OWNER,
+                      reason: 'previous_owner_removed_from_workspace',
+                    },
+                  }
+                : {
+                    action: ActivityAction.TEAMSPACE_ARCHIVED,
+                    metadata: { reason: 'last_member_removed_from_workspace' },
+                  }),
+            },
+            manager,
+          );
+        }
+
+        this.announceRemoval(command);
+        return { handovers: teamspaceHandovers, revokedPageIds };
+      },
+    );
+
+    this.announceRevokedPageAccess(command.userId, revokedPageIds);
 
     for (const handover of handovers) {
       if (handover.newOwnerUserId) {
@@ -241,6 +257,16 @@ export class DeleteWorkspaceMemberHandler {
     this.realtime.publish(userRoom(command.userId), changed);
     this.realtime.evict(command.userId, room);
     this.realtime.revalidateUser(command.userId);
+  }
+
+  private announceRevokedPageAccess(userId: string, pageIds: string[]): void {
+    for (const pageId of pageIds) {
+      const accessChanged = pageAccessChanged(pageId);
+      this.realtime.publish(pageRoom(pageId), accessChanged);
+      this.realtime.publish(userRoom(userId), accessChanged);
+      this.realtime.evict(userId, pageRoom(pageId));
+      this.realtime.evict(userId, 'presence:' + pageId);
+    }
   }
 
   private async notifyNewTeamspaceOwner(

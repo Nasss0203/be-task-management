@@ -19,7 +19,7 @@ import {
 } from 'src/modules/database/application/commands/import-database-rows/import-database-rows.command';
 import { ImportDatabaseRowsHandler } from 'src/modules/database/application/commands/import-database-rows/import-database-rows.handler';
 import type { ImportDatabaseRowsResult } from 'src/modules/database/application/commands/import-database-rows/import-database-rows.result';
-import { readCsvRecords } from 'src/modules/database/application/commands/import-database-rows/read-csv-records';
+import { readImportRecords } from 'src/modules/database/application/commands/import-database-rows/read-import-records';
 import { RenamePropertyCommand } from 'src/modules/database/application/commands/rename-property/rename-property.command';
 import { RenamePropertyHandler } from 'src/modules/database/application/commands/rename-property/rename-property.handler';
 import { DATABASE_TYPES } from 'src/modules/database/database.types';
@@ -47,7 +47,7 @@ export interface ImportCsvPageResult extends ImportDatabaseRowsResult {
 
 const nameFromFileName = (fileName: string) =>
   (fileName.split(/[\\/]/).pop() ?? '')
-    .replace(/\.csv$/i, '')
+    .replace(/\.(csv|xlsx)$/i, '')
     .trim()
     .slice(0, MAX_NAME_LENGTH) || 'Untitled';
 
@@ -84,7 +84,7 @@ export class ImportCsvPageHandler {
       throw new NotFoundException('Page not found');
     }
 
-    const { headers } = readCsvRecords(command.file);
+    const { headers } = await readImportRecords(command.file);
     this.assertMapping(command.mapping, headers.length);
 
     const name = nameFromFileName(command.fileName);

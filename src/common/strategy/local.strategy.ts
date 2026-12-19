@@ -1,4 +1,10 @@
-import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
+import {
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Inject,
+  Injectable,
+} from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import type { Request } from 'express';
 import { Strategy } from 'passport-local';
@@ -35,6 +41,13 @@ export class LocalStrategy extends PassportStrategy(Strategy) {
         attemptedEmail: email,
         client: authClientOf(req),
       });
+
+      if (reason === 'ACCOUNT_LOCKED') {
+        throw new ForbiddenException({
+          code: ErrorCode.USER_INACTIVE,
+          message: 'User is inactive',
+        });
+      }
 
       throw new HttpException(
         {

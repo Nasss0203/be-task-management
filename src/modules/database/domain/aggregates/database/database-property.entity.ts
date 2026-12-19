@@ -85,7 +85,7 @@ export class DatabaseProperty {
     );
 
     if (duplicateName) {
-      throw new Error('Property option name already exists');
+      throw new DuplicatePropertyOptionNameException();
     }
 
     this.options.push(option);

@@ -82,7 +82,14 @@ describe('CreateNotificationServiceImpl.createNotificationOnce', () => {
     expect(publish).toHaveBeenCalledTimes(1);
     expect(publish).toHaveBeenCalledWith(`user:${RECEIVER_ID}`, {
       type: 'notification.created',
-      payload: { notificationId: DELIVERY_ID, workspaceId: null },
+      payload: {
+        notificationId: DELIVERY_ID,
+        workspaceId: null,
+        type: NotificationType.TEAMSPACE_INVITATION_RECEIVED,
+        title: 'Lời mời tham gia Teamspace',
+        message: null,
+        actionUrl: '/teamspaces/invitations',
+      },
     });
   });
 

@@ -77,6 +77,11 @@ jobs:
       - name: Test the deploy scripts
         run: bash deploy/staging/tests/run.sh
 
+      - name: Test the release scripts
+        run: |
+          bash deploy/prod/tests/run.sh
+          bash .github/scripts/check-release-tag.test.sh
+
       - name: Audit dependencies
         run: npm audit --omit=dev --audit-level=critical
 

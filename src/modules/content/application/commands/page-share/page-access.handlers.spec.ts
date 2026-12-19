@@ -200,6 +200,10 @@ const expectAccessChanged = () =>
 beforeEach(() => realtime.publish.mockClear());
 
 describe('SharePageHandler', () => {
+  const shareNotifier = { notifyShared: jest.fn() };
+
+  beforeEach(() => shareNotifier.notifyShared.mockClear());
+
   function run(
     s: Setup,
     accessLevel: ResourceAccessLevel = VIEWER,
@@ -212,6 +216,7 @@ describe('SharePageHandler', () => {
       s.uow as never,
       s.authorization as never,
       realtime as never,
+      shareNotifier as never,
     ).execute(new SharePageCommand(OWNER, PAGE, target, accessLevel));
   }
 
@@ -221,6 +226,18 @@ describe('SharePageHandler', () => {
     const result = await run(s, EDITOR);
 
     expectGuestSaved(s);
+    const workspaceChanged = {
+      type: 'workspace.changed',
+      payload: { workspaceId: WORKSPACE },
+    };
+    expect(realtime.publish).toHaveBeenCalledWith(
+      `workspace:${WORKSPACE}`,
+      workspaceChanged,
+    );
+    expect(realtime.publish).toHaveBeenCalledWith(
+      `user:${GUEST}`,
+      workspaceChanged,
+    );
     expect(s.shares.save).toHaveBeenCalledTimes(1);
     const [share, received] = s.shares.save.mock.calls[0];
     expect(share.getStatus()).toBe(PageShareStatus.ACCEPTED);
@@ -232,6 +249,12 @@ describe('SharePageHandler', () => {
       createdBy: OWNER,
     });
     expectAccessChanged();
+    expect(shareNotifier.notifyShared).toHaveBeenCalledWith({
+      pageId: PAGE,
+      receiverId: GUEST,
+      actorId: OWNER,
+      accessLevel: EDITOR,
+    });
   });
 
   it('does not change an existing workspace membership', async () => {
@@ -241,6 +264,10 @@ describe('SharePageHandler', () => {
     await run(s);
 
     expect(s.members.save).not.toHaveBeenCalled();
+    expect(realtime.publish).not.toHaveBeenCalledWith(
+      `workspace:${WORKSPACE}`,
+      expect.anything(),
+    );
     expect(s.shares.save).toHaveBeenCalledTimes(1);
   });
 
@@ -261,12 +288,25 @@ describe('SharePageHandler', () => {
   it('keeps an accepted share unchanged', async () => {
     const share = shareWith(PageShareStatus.ACCEPTED);
     const s = setup(share);
+    s.state.member = existingMember();
 
     await expect(run(s, EDITOR)).rejects.toBeInstanceOf(ConflictException);
 
     expect(share.getAccessLevel()).toBe(VIEWER);
     expect(s.shares.save).not.toHaveBeenCalled();
     expect(s.members.save).not.toHaveBeenCalled();
+    expect(shareNotifier.notifyShared).not.toHaveBeenCalled();
+  });
+
+  it('reuses an accepted share left behind after the user left the workspace', async () => {
+    const share = shareWith(PageShareStatus.ACCEPTED);
+    const s = setup(share);
+
+    await run(s, EDITOR);
+
+    expectGuestSaved(s);
+    expect(share.getAccessLevel()).toBe(EDITOR);
+    expect(s.shares.save).toHaveBeenCalledWith(share, context);
   });
 
   it('needs share management permission only for full access', async () => {

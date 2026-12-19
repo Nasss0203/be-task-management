@@ -1,14 +1,24 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 
 import { randomUUID } from 'crypto';
 
 import { DATABASE_TYPES } from '../../../database.types';
 
+import { Database } from '../../../domain/aggregates/database/database.aggregate';
 import { DatabaseProperty } from '../../../domain/aggregates/database/database-property.entity';
 import { PropertyOption } from '../../../domain/aggregates/database/property-option.entity';
 import { RowValue } from '../../../domain/aggregates/row/row-value.entity';
 
 import { PropertyType } from '../../../domain/enums/property-type.enum';
+
+import { DuplicatePropertyNameException } from '../../../domain/exceptions/duplicate-property-name.exception';
+import { InvalidPropertyNameException } from '../../../domain/exceptions/invalid-property-name.exception';
 
 import type { DatabaseRowRepository } from '../../../domain/repositories/database-row.repository';
 import type { DatabaseViewRepository } from '../../../domain/repositories/database-view.repository';
@@ -53,30 +63,7 @@ export class AddPropertyHandler {
       throw new NotFoundException('Database not found');
     }
 
-    const property = new DatabaseProperty(
-      randomUUID(),
-      database.getId(),
-      command.name,
-      command.type,
-      false,
-      true,
-      String(database.getProperties().length),
-    );
-
-    if (command.type === PropertyType.STATUS) {
-      for (const [index, option] of DEFAULT_STATUS_OPTIONS.entries()) {
-        property.addOption(
-          new PropertyOption(
-            randomUUID(),
-            option.name,
-            option.color,
-            String(index),
-          ),
-        );
-      }
-    }
-
-    database.addProperty(property);
+    const property = this.addToDatabase(database, command);
 
     await this.databaseRepository.save(database, context);
     await this.activityRecorder.record(
@@ -151,5 +138,49 @@ export class AddPropertyHandler {
         position: option.getPosition(),
       })),
     };
+  }
+
+  private addToDatabase(
+    database: Database,
+    command: AddPropertyCommand,
+  ): DatabaseProperty {
+    try {
+      const property = new DatabaseProperty(
+        randomUUID(),
+        database.getId(),
+        command.name,
+        command.type,
+        false,
+        true,
+        String(database.getProperties().length),
+      );
+
+      if (command.type === PropertyType.STATUS) {
+        for (const [index, option] of DEFAULT_STATUS_OPTIONS.entries()) {
+          property.addOption(
+            new PropertyOption(
+              randomUUID(),
+              option.name,
+              option.color,
+              String(index),
+            ),
+          );
+        }
+      }
+
+      database.addProperty(property);
+
+      return property;
+    } catch (error) {
+      if (error instanceof DuplicatePropertyNameException) {
+        throw new ConflictException(error.message);
+      }
+
+      if (error instanceof InvalidPropertyNameException) {
+        throw new BadRequestException(error.message);
+      }
+
+      throw error;
+    }
   }
 }

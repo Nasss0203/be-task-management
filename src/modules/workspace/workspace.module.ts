@@ -18,6 +18,7 @@ import { CreateDefaultWorkspaceHandler } from './application/commands/workspace/
 import { CreateWorkspaceHandler } from './application/commands/workspace/create-workspace/create-workspace.handler';
 import { RemoveWorkspaceFromTrashHandler } from './application/commands/workspace/remove-workspace-from-trash/remove-workspace-from-trash.handler';
 import { RestoreWorkspaceHandler } from './application/commands/workspace/restore-workspace/restore-workspace.handler';
+import { PermanentlyDeleteWorkspaceHandler } from './application/commands/workspace/permanently-delete-workspace/permanently-delete-workspace.handler';
 import { SoftDeleteWorkspaceHandler } from './application/commands/workspace/soft-delete-workspace/soft-delete-workspace.handler';
 import { UpdateWorkspaceLayoutModeHandler } from './application/commands/workspace/update-workspace-layout-mode/update-workspace-layout-mode.handler';
 import { UpdateWorkspaceHandler } from './application/commands/workspace/update-workspace/update-workspace.handler';
@@ -37,6 +38,8 @@ import { TypeOrmWorkspaceInviteRepository } from './infrastructure/persistence/t
 import { TypeOrmWorkspaceMemberRepository } from './infrastructure/persistence/typeorm/repositories/typeorm-workspace-member.repository';
 import { TypeOrmWorkspaceRepository } from './infrastructure/persistence/typeorm/repositories/typeorm-workspace.repository';
 import { TypeOrmTeamspaceOwnershipGuard } from './infrastructure/persistence/typeorm/adapters/typeorm-teamspace-ownership.guard';
+import { TypeOrmWorkspacePageShareCleaner } from './infrastructure/persistence/typeorm/adapters/typeorm-workspace-page-share.cleaner';
+import { TypeOrmWorkspacePurger } from './infrastructure/persistence/typeorm/adapters/typeorm-workspace.purger';
 import { WorkspaceInviteController } from './presentation/http/controllers/workspace-invite.controller';
 import { WorkspaceMemberController } from './presentation/http/controllers/workspace-member.controller';
 import { WorkspacesController } from './presentation/http/controllers/workspace.controller';
@@ -45,6 +48,7 @@ import { WORKSPACE_TYPES } from './workspace.types';
 import { DatabaseModule } from 'src/database/database.module';
 import { BillingModule } from 'src/modules/billing/billing.module';
 import { PermissionModule } from '../permission/permission.module';
+import { StorageInfrastructureModule } from 'src/shared/infrastructure/storage/storage.module';
 import { SelectWorkspaceHandler } from './application/commands/workspace/select-workspace/select-workspace.handler';
 import { GetPendingWorkspaceInvitesHandler } from './application/queries/workspace-invite/get-pending-workspace-invites/get-pending-workspace-invites.handler';
 import { WorkspaceSoftDeleteService } from './application/services/workspace-soft-delete.service';
@@ -65,6 +69,7 @@ import { FreeWorkspaceLimitService } from './application/services/free-workspace
     DatabaseModule,
     PermissionModule,
     BillingModule,
+    StorageInfrastructureModule,
   ],
   controllers: [
     WorkspacesController,
@@ -131,6 +136,10 @@ import { FreeWorkspaceLimitService } from './application/services/free-workspace
       useClass: RemoveWorkspaceFromTrashHandler,
     },
     {
+      provide: WORKSPACE_TYPES.applications.PermanentlyDeleteWorkspaceHandler,
+      useClass: PermanentlyDeleteWorkspaceHandler,
+    },
+    {
       provide: WORKSPACE_TYPES.applications.SelectWorkspaceHandler,
       useClass: SelectWorkspaceHandler,
     },
@@ -189,6 +198,14 @@ import { FreeWorkspaceLimitService } from './application/services/free-workspace
     {
       provide: WORKSPACE_TYPES.ports.TeamspaceOwnershipGuard,
       useClass: TypeOrmTeamspaceOwnershipGuard,
+    },
+    {
+      provide: WORKSPACE_TYPES.ports.WorkspacePageShareCleaner,
+      useClass: TypeOrmWorkspacePageShareCleaner,
+    },
+    {
+      provide: WORKSPACE_TYPES.ports.WorkspacePurger,
+      useClass: TypeOrmWorkspacePurger,
     },
     {
       provide: WORKSPACE_TYPES.repositories.WorkspaceRepository,

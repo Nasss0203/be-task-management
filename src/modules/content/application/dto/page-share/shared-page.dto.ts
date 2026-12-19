@@ -18,4 +18,6 @@ export class SharedPageDto {
   cover_url: string | null;
 
   accessLevel: ResourceAccessLevel;
+
+  shareId: string | null;
 }

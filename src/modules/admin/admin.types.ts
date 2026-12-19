@@ -55,6 +55,8 @@ export const ADMIN_TYPES = {
     ),
     UpdateAdminUserStatusHandler: Symbol('AdminUpdateAdminUserStatusHandler'),
     UpdateAdminUserRoleHandler: Symbol('AdminUpdateAdminUserRoleHandler'),
+    InviteAdminUserHandler: Symbol('AdminInviteAdminUserHandler'),
+    ResendAdminInvitationHandler: Symbol('AdminResendAdminInvitationHandler'),
     ListAdminWorkspacesHandler: Symbol('AdminListAdminWorkspacesHandler'),
     GetAdminWorkspaceHandler: Symbol('AdminGetAdminWorkspaceHandler'),
     GetAdminWorkspaceUsageHandler: Symbol('AdminGetAdminWorkspaceUsageHandler'),
