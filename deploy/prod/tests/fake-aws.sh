@@ -27,7 +27,10 @@ case "$args" in
   "autoscaling start-instance-refresh "*) echo "refresh-1" ;;
   "ecr describe-images "*)
     tag="$(sed -n 's/.*imageTag=\([^ ]*\).*/\1/p' <<< "$args")"
-    if [[ -e "$FAKE/digest-$tag" ]]; then
+    if [[ -e "$FAKE/fail-ecr" ]]; then
+      echo "An error occurred (AccessDeniedException) when calling DescribeImages" >&2
+      exit 254
+    elif [[ -e "$FAKE/digest-$tag" ]]; then
       cat "$FAKE/digest-$tag"
     else
       echo "An error occurred (ImageNotFoundException) when calling DescribeImages" >&2
