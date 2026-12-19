@@ -116,31 +116,24 @@ again on each deploy.
 `GET /api/v1/health` returns 200 when PostgreSQL and Redis respond, or 503 when either
 one fails or does not respond within 2 seconds.
 
-#### Staging deploy
+#### Production deploy
 
-`deploy/staging/` deploys one commit to the staging EC2 instance:
+Pushing a tag `vX.Y.Z` on a commit of `main` deploys it to the Auto Scaling group
+`taskmanly-prod`. Branch pushes and pull requests only run the checks.
 
-- On a push to `develop-v2` that passes CI, `push-images` pushes `back-task:<sha>`
-  and `back-task:tools-<sha>` when the repository variable `STAGING_PUSH_ENABLED`
-  is `true`. `deploy-staging` runs only when `STAGING_DEPLOY_ENABLED` is also `true`
-  and the commit is still the latest on `develop-v2`.
-- GitHub signs in to AWS through OIDC and runs the SSM document
-  `TaskmanlyStagingDeploy`, which accepts only a full commit SHA.
-- `staging.sh` takes a lock, reads settings from Parameter Store
-  (`/taskmanly/staging/*`, names in `required-env.txt`), counts pending migrations
-  without writing, backs up to S3, runs migrations once, starts the app and waits
-  for its health check.
-- Without migrations, an unhealthy release rolls back and the deploy still fails.
-  After a migration it never rolls back or restores the database. A failed
-  migration leaves the app stopped and blocks later deploys until someone checks
-  the database and runs `staging.sh allow-retry`.
-- `staging.sh restore-check` restores the latest backup from S3 into a temporary
-  PostgreSQL 18 container and compares every table's row count and the schema.
+- `push-images` runs after CI passes. It checks the tag, pushes `back-task:<sha>` and
+  `back-task:tools-<sha>` to ECR when they are missing, and adds the version tag.
+- `deploy-production` counts pending migrations through the SSM document
+  `TaskmanlyProdMigrate`. If there are any, it takes an RDS snapshot and runs them.
+- It then adds a launch template version and replaces the servers. Unhealthy servers
+  roll back to the previous version. The database does not roll back.
+- The servers read their settings from Parameter Store (`/taskmanly/staging/*`). The
+  path keeps its old name.
 
-Run the script tests with fake `docker` and `aws` commands on Linux:
+Run the script tests with a fake `aws` command:
 
 ```bash
-bash deploy/staging/tests/run.sh
+bash deploy/prod/tests/run.sh
 ```
 
 The AWS setup steps are in the project worklog (`worklog/tai-lieu/aws/`).

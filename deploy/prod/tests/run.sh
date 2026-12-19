@@ -75,6 +75,21 @@ run asg-state.sh taskmanly-prod
 check "is refused" failed
 check "says why" says "Another instance refresh"
 
+new_case "image already in ECR"
+echo "sha256:aaa" > "$FAKE/digest-$SHA"
+run ecr-image-exists.sh back-task "$SHA"
+check "returns true" test "$status:$(cat "$FAKE/output")" = "0:true"
+
+new_case "image missing from ECR"
+run ecr-image-exists.sh back-task "$SHA"
+check "returns false" test "$status:$(cat "$FAKE/output")" = "0:false"
+
+new_case "ECR cannot be read"
+touch "$FAKE/fail-ecr"
+run ecr-image-exists.sh back-task "$SHA"
+check "fails" failed
+check "says why" says "Could not check ECR"
+
 new_case "new version tag"
 echo "sha256:aaa" > "$FAKE/digest-$SHA"
 run tag-image.sh back-task "$SHA" v1.2.0
