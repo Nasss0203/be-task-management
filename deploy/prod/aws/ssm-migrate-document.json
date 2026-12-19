@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "2.2",
+  "description": "Check or run Taskmanly database migrations from the tools image of one commit",
+  "parameters": {
+    "Action": {
+      "type": "String",
+      "description": "check counts pending migrations, migrate runs them",
+      "allowedValues": ["check", "migrate"]
+    },
+    "CommitSha": {
+      "type": "String",
+      "description": "Full commit SHA",
+      "allowedPattern": "^[0-9a-f]{40}$"
+    },
+    "DbHost": {
+      "type": "String",
+      "description": "RDS endpoint",
+      "allowedPattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)*\\.rds\\.amazonaws\\.com$"
+    },
+    "ImageRepository": {
+      "type": "String",
+      "description": "ECR repository URI of back-task",
+      "allowedPattern": "^[0-9]{12}\\.dkr\\.ecr\\.ap-southeast-1\\.amazonaws\\.com/back-task$"
+    }
+  },
+  "mainSteps": [
+    {
+      "action": "aws:runShellScript",
+      "name": "migrations",
+      "precondition": {
+        "StringEquals": ["platformType", "Linux"]
+      },
+      "inputs": {
+        "timeoutSeconds": "1800",
+        "runCommand": [
+          "set -eu",
+          "image='{{ ImageRepository }}:tools-{{ CommitSha }}'",
+          "aws ecr get-login-password --region ap-southeast-1 | docker login --username AWS --password-stdin \"${image%%/*}\" > /dev/null",
+          "if [ '{{ Action }}' = check ]; then set -- node -r ts-node/register -r tsconfig-paths/register scripts/pending-migrations.ts; else set -- npm run migration:run; fi",
+          "docker run --rm --env-file /opt/app/app.env --env DB_HOST='{{ DbHost }}' --env DB_PORT=5432 --env DB_SYNCHRONIZE=false --env PGSSLMODE=verify-full --env NODE_EXTRA_CA_CERTS=/rds.pem --volume /opt/app/rds.pem:/rds.pem:ro \"$image\" \"$@\" < /dev/null"
+        ]
+      }
+    }
+  ]
+}
