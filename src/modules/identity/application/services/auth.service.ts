@@ -37,7 +37,7 @@ export class AuthService {
     await this.userRepository.save(user);
 
     await this.mailService.sendVerificationEmail({
-      to: user.email,
+      to: user.contactEmail ?? user.email,
       recipientName: user.username,
       verifyUrl: `${process.env.FRONTEND_URL || 'http://localhost:3000'}/verify-email?token=${rawToken}`,
     });
@@ -112,7 +112,7 @@ export class AuthService {
     await this.userRepository.save(user);
     this.mailService
       .sendResetPasswordEmail({
-        to: user.email,
+        to: user.contactEmail ?? user.email,
         recipientName: user.username,
         resetUrl: `${process.env.FRONTEND_URL || 'http://localhost:3000'}/reset-password?token=${rawToken}`,
       })

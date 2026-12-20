@@ -56,6 +56,7 @@ export class TypeOrmAdminUserReader implements AdminUserReader {
       .select([
         'u.id AS "id"',
         'u.email AS "email"',
+        'u.contact_email AS "contactEmail"',
         'u.username AS "username"',
         'u.system_role AS "systemRole"',
         'u.is_active AS "isActive"',
@@ -90,6 +91,7 @@ export class TypeOrmAdminUserReader implements AdminUserReader {
       .select([
         'u.id AS "id"',
         'u.email AS "email"',
+        'u.contact_email AS "contactEmail"',
         'u.username AS "username"',
         'u.avatar_url AS "avatarUrl"',
         'u.system_role AS "systemRole"',

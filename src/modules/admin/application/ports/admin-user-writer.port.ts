@@ -27,8 +27,10 @@ export interface UpdateAdminUserRoleResult {
 }
 
 export interface InviteAdminUserInput {
-  email: string;
-  username: string;
+  contactEmail: string;
+  accountName: string;
+  accountDomain: string;
+  isAccountNameGenerated: boolean;
   systemRole: SystemRole;
   activationTokenHash: string;
   activationExpiresAt: Date;
@@ -38,6 +40,7 @@ export interface InviteAdminUserInput {
 export interface InvitedAdminUser {
   id: string;
   email: string;
+  contactEmail: string;
   username: string;
   systemRole: SystemRole;
   activationExpiresAt: Date;

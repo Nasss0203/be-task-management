@@ -131,4 +131,108 @@ describe('TypeOrmAdminUserWriter', () => {
     ).resolves.toBeNull();
     expect(query).toHaveBeenCalledTimes(1);
   });
+
+  describe('inviteAdmin', () => {
+    const input = {
+      contactEmail: 'nam@gmail.com',
+      accountName: 'nam',
+      accountDomain: 'admin.example.test',
+      isAccountNameGenerated: true,
+      systemRole: SystemRole.SYSTEM_ADMIN,
+      activationTokenHash: 'hash',
+      activationExpiresAt: new Date('2026-12-23T00:00:00Z'),
+      actor,
+    };
+    const created = {
+      id: 'user-9',
+      email: 'nam@admin.example.test',
+      contactEmail: 'nam@gmail.com',
+      username: 'nam-2',
+      systemRole: SystemRole.SYSTEM_ADMIN,
+    };
+    const uniqueViolation = () =>
+      Object.assign(new Error('duplicate key'), { code: '23505' });
+    const insertedUser = (query: jest.Mock): unknown[] => {
+      const calls = query.mock.calls as [string, unknown[]][];
+      return calls
+        .filter(([sql]) => sql.includes('INSERT INTO users'))
+        .at(-1)![1];
+    };
+
+    it('creates a separate account and records both addresses', async () => {
+      const { writer, query } = createWriter(
+        [],
+        [{ username: 'nam' }],
+        [created],
+        [],
+        [],
+      );
+
+      await expect(writer.inviteAdmin(input)).resolves.toMatchObject({
+        status: 'INVITED',
+        user: created,
+      });
+      expect(insertedUser(query).slice(0, 3)).toEqual([
+        'nam@admin.example.test',
+        'nam@gmail.com',
+        'nam-2',
+      ]);
+      expect(insertedChanges(query)).toEqual({
+        email: created.email,
+        contactEmail: created.contactEmail,
+        systemRole: created.systemRole,
+      });
+    });
+
+    it('adds a suffix when a generated name is taken', async () => {
+      const { writer, query } = createWriter(
+        [{ name: 'nam' }, { name: 'nam-2' }],
+        [],
+        [created],
+        [],
+        [],
+      );
+
+      await writer.inviteAdmin(input);
+
+      expect(insertedUser(query)[0]).toBe('nam-3@admin.example.test');
+    });
+
+    it('refuses a typed name that is taken', async () => {
+      const { writer, query, notify } = createWriter([{ name: 'nam' }]);
+
+      await expect(
+        writer.inviteAdmin({ ...input, isAccountNameGenerated: false }),
+      ).resolves.toEqual({ status: 'EMAIL_TAKEN' });
+      expect(query).toHaveBeenCalledTimes(1);
+      expect(notify).not.toHaveBeenCalled();
+    });
+
+    it('retries with the next name after losing a race', async () => {
+      const { writer, query } = createWriter(
+        [],
+        [],
+        uniqueViolation(),
+        [{ name: 'nam' }],
+        [{ username: 'nam' }],
+        [created],
+        [],
+        [],
+      );
+
+      await writer.inviteAdmin(input);
+
+      expect(insertedUser(query)[0]).toBe('nam-2@admin.example.test');
+    });
+
+    it('reports a typed name as taken after losing a race', async () => {
+      const { writer } = createWriter([], [], uniqueViolation(), [
+        { name: 'nam' },
+      ]);
+
+      await expect(
+        writer.inviteAdmin({ ...input, isAccountNameGenerated: false }),
+      ).resolves.toEqual({ status: 'EMAIL_TAKEN' });
+    });
+  });
 });

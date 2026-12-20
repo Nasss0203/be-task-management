@@ -12,6 +12,7 @@ import { AccountService } from './account.service';
 const user = (overrides: Partial<UserRecord> = {}): UserRecord => ({
   id: 'user-1',
   email: 'nam@example.com',
+  contactEmail: null,
   username: 'nam',
   googleId: null,
   avatarUrl: null,

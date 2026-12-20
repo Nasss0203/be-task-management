@@ -6,7 +6,11 @@ import type {
   AdminUserWriter,
   InviteAdminUserInput,
 } from '../../ports/admin-user-writer.port';
-import { ADMIN_INVITATION_TTL_MS, usernameFromEmail } from './admin-invitation';
+import {
+  ADMIN_INVITATION_TTL_MS,
+  accountNameFromEmail,
+  adminActivationUrl,
+} from './admin-invitation';
 import { InviteAdminUserCommand } from './invite-admin-user.command';
 import { InviteAdminUserHandler } from './invite-admin-user.handler';
 
@@ -15,7 +19,8 @@ type MailInput = { to: string; accountEmail: string; activationUrl: string };
 describe('InviteAdminUserHandler', () => {
   const invitedUser = {
     id: 'user-2',
-    email: 'new.admin@example.test',
+    email: 'new.admin@admin.taskmanly.app',
+    contactEmail: 'new.admin@example.test',
     username: 'new.admin',
     systemRole: SystemRole.SYSTEM_ADMIN,
     activationExpiresAt: new Date('2026-12-20T00:00:00Z'),
@@ -37,9 +42,10 @@ describe('InviteAdminUserHandler', () => {
     handler: InviteAdminUserHandler,
     email = '  New.Admin@Example.test ',
     role = SystemRole.SYSTEM_ADMIN,
+    accountName?: string,
   ) =>
     handler.execute(
-      new InviteAdminUserCommand('actor-1', email, role, {
+      new InviteAdminUserCommand('actor-1', email, accountName, role, {
         ipAddress: '203.0.113.5',
       }),
     );
@@ -55,8 +61,10 @@ describe('InviteAdminUserHandler', () => {
 
     const input = (inviteAdmin.mock.calls as [[InviteAdminUserInput]])[0][0];
     expect(input).toMatchObject({
-      email: 'new.admin@example.test',
-      username: 'new.admin',
+      contactEmail: 'new.admin@example.test',
+      accountName: 'new.admin',
+      accountDomain: 'admin.taskmanly.app',
+      isAccountNameGenerated: true,
       systemRole: SystemRole.SYSTEM_ADMIN,
       actor: { userId: 'actor-1', ipAddress: '203.0.113.5' },
     });
@@ -67,7 +75,7 @@ describe('InviteAdminUserHandler', () => {
     const mail = (sendSystemAdminInvitation.mock.calls as [[MailInput]])[0][0];
     const rawToken = new URL(mail.activationUrl).searchParams.get('token');
     expect(mail).toMatchObject({
-      to: invitedUser.email,
+      to: invitedUser.contactEmail,
       accountEmail: invitedUser.email,
     });
     expect(new URL(mail.activationUrl).pathname).toBe('/activate-admin');
@@ -77,7 +85,21 @@ describe('InviteAdminUserHandler', () => {
     );
   });
 
-  it('rejects an email that already has an account without sending mail', async () => {
+  it('keeps the account name typed by the inviter', async () => {
+    const { handler, inviteAdmin } = setup();
+
+    await invite(handler, 'x@example.test', SystemRole.SUPER_ADMIN, 'nam');
+
+    expect(inviteAdmin).toHaveBeenCalledWith(
+      expect.objectContaining({
+        contactEmail: 'x@example.test',
+        accountName: 'nam',
+        isAccountNameGenerated: false,
+      }),
+    );
+  });
+
+  it('rejects an account name that is already used without sending mail', async () => {
     const { handler, inviteAdmin, sendSystemAdminInvitation } = setup();
     inviteAdmin.mockResolvedValue({ status: 'EMAIL_TAKEN' });
 
@@ -111,12 +133,45 @@ describe('InviteAdminUserHandler', () => {
   });
 });
 
-describe('usernameFromEmail', () => {
+describe('adminActivationUrl', () => {
+  const originalEnv = process.env;
+
+  beforeEach(() => {
+    process.env = {
+      ...originalEnv,
+      FRONTEND_URL: 'https://app.example.test',
+    };
+    delete process.env.ADMIN_CLIENT_URL;
+  });
+
+  afterEach(() => {
+    process.env = originalEnv;
+  });
+
+  it.each([
+    ['https://admin.example.test', 'https://admin.example.test'],
+    ['https://admin.example.test/', 'https://admin.example.test'],
+    [undefined, 'http://localhost:5173'],
+    ['', 'http://localhost:5173'],
+  ])('opens the admin console when its address is %p', (configured, origin) => {
+    if (configured !== undefined) process.env.ADMIN_CLIENT_URL = configured;
+
+    expect(adminActivationUrl('raw-token')).toBe(
+      `${origin}/activate-admin?token=raw-token`,
+    );
+  });
+});
+
+describe('accountNameFromEmail', () => {
   it.each([
     ['Jane.Doe+ops@example.test', 'jane.doeops'],
     ['a@example.test', 'admin'],
+    ['ab@example.test', 'admin'],
     ['quản_trị@example.test', 'quntr'],
-  ])('turns %s into %s', (email, username) => {
-    expect(usernameFromEmail(email)).toBe(username);
+    ['nam+test_1@gmail.com', 'namtest1'],
+    ['-nam..b_.c.@example.test', 'nam.b.c'],
+    [`${'a'.repeat(49)}.bc@example.test`, 'a'.repeat(49)],
+  ])('turns %s into %s', (email, name) => {
+    expect(accountNameFromEmail(email)).toBe(name);
   });
 });

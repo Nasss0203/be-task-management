@@ -22,18 +22,24 @@ export function createAdminActivationToken(
   };
 }
 
-export function usernameFromEmail(email: string): string {
-  const base = email
+export const ADMIN_ACCOUNT_NAME_PATTERN =
+  /^(?!.*\.\.)[a-z0-9][a-z0-9.-]{1,48}[a-z0-9]$/;
+
+export function accountNameFromEmail(email: string): string {
+  const name = email
     .split('@')[0]
     .toLowerCase()
     .replace(/[^a-z0-9.-]/g, '')
-    .slice(0, 80);
-  return base.length >= 2 ? base : 'admin';
+    .replace(/\.{2,}/g, '.')
+    .replace(/^[.-]+/, '')
+    .slice(0, 50)
+    .replace(/[.-]+$/, '');
+  return ADMIN_ACCOUNT_NAME_PATTERN.test(name) ? name : 'admin';
 }
 
 export function adminActivationUrl(rawToken: string): string {
-  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
-  return `${frontendUrl}/activate-admin?token=${rawToken}`;
+  const adminUrl = process.env.ADMIN_CLIENT_URL || 'http://localhost:5173';
+  return new URL(`/activate-admin?token=${rawToken}`, adminUrl).toString();
 }
 
 export async function sendAdminInvitation(
@@ -44,7 +50,7 @@ export async function sendAdminInvitation(
 ): Promise<boolean> {
   try {
     await mailService.sendSystemAdminInvitation({
-      to: user.email,
+      to: user.contactEmail,
       accountEmail: user.email,
       activationUrl: adminActivationUrl(rawToken),
     });
