@@ -6,6 +6,7 @@ import type {
   AdminUserWriter,
   RenewAdminInvitationInput,
 } from '../../ports/admin-user-writer.port';
+import { adminActivationUrl } from '../invite-admin-user/admin-invitation';
 import { ResendAdminInvitationCommand } from './resend-admin-invitation.command';
 import { ResendAdminInvitationHandler } from './resend-admin-invitation.handler';
 
@@ -57,6 +58,7 @@ describe('ResendAdminInvitationHandler', () => {
     expect(crypto.createHash('sha256').update(rawToken!).digest('hex')).toBe(
       activationTokenHash,
     );
+    expect(mail.activationUrl).toBe(adminActivationUrl(rawToken!));
   });
 
   it.each([

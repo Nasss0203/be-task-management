@@ -9,6 +9,7 @@ import type {
 import {
   ADMIN_INVITATION_TTL_MS,
   accountNameFromEmail,
+  adminActivationUrl,
 } from './admin-invitation';
 import { InviteAdminUserCommand } from './invite-admin-user.command';
 import { InviteAdminUserHandler } from './invite-admin-user.handler';
@@ -129,6 +130,35 @@ describe('InviteAdminUserHandler', () => {
       id: 'user-2',
       invitationSent: false,
     });
+  });
+});
+
+describe('adminActivationUrl', () => {
+  const originalEnv = process.env;
+
+  beforeEach(() => {
+    process.env = {
+      ...originalEnv,
+      FRONTEND_URL: 'https://app.example.test',
+    };
+    delete process.env.ADMIN_CLIENT_URL;
+  });
+
+  afterEach(() => {
+    process.env = originalEnv;
+  });
+
+  it.each([
+    ['https://admin.example.test', 'https://admin.example.test'],
+    ['https://admin.example.test/', 'https://admin.example.test'],
+    [undefined, 'http://localhost:5173'],
+    ['', 'http://localhost:5173'],
+  ])('opens the admin console when its address is %p', (configured, origin) => {
+    if (configured !== undefined) process.env.ADMIN_CLIENT_URL = configured;
+
+    expect(adminActivationUrl('raw-token')).toBe(
+      `${origin}/activate-admin?token=raw-token`,
+    );
   });
 });
 

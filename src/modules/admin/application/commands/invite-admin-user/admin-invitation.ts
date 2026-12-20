@@ -38,8 +38,8 @@ export function accountNameFromEmail(email: string): string {
 }
 
 export function adminActivationUrl(rawToken: string): string {
-  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
-  return `${frontendUrl}/activate-admin?token=${rawToken}`;
+  const adminUrl = process.env.ADMIN_CLIENT_URL || 'http://localhost:5173';
+  return new URL(`/activate-admin?token=${rawToken}`, adminUrl).toString();
 }
 
 export async function sendAdminInvitation(
