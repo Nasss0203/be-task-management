@@ -9,12 +9,13 @@ import type {
 import { ResendAdminInvitationCommand } from './resend-admin-invitation.command';
 import { ResendAdminInvitationHandler } from './resend-admin-invitation.handler';
 
-type MailInput = { activationUrl: string };
+type MailInput = { to: string; accountEmail: string; activationUrl: string };
 
 describe('ResendAdminInvitationHandler', () => {
   const user = {
     id: 'user-2',
-    email: 'new.admin@example.test',
+    email: 'new.admin@admin.taskmanly.app',
+    contactEmail: 'new.admin@example.test',
     username: 'new.admin',
     systemRole: SystemRole.SYSTEM_ADMIN,
     activationExpiresAt: new Date('2026-12-20T00:00:00Z'),
@@ -48,6 +49,10 @@ describe('ResendAdminInvitationHandler', () => {
       renewAdminInvitation.mock.calls as [[RenewAdminInvitationInput]]
     )[0][0];
     const mail = (sendSystemAdminInvitation.mock.calls as [[MailInput]])[0][0];
+    expect(mail).toMatchObject({
+      to: user.contactEmail,
+      accountEmail: user.email,
+    });
     const rawToken = new URL(mail.activationUrl).searchParams.get('token');
     expect(crypto.createHash('sha256').update(rawToken!).digest('hex')).toBe(
       activationTokenHash,

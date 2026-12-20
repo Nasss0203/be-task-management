@@ -5,6 +5,7 @@ import { SystemRole } from '../enums/system-role.enum';
 export interface UserRecord {
   id: string;
   email: string;
+  contactEmail: string | null;
   username: string;
   googleId: string | null;
   avatarUrl: string | null;

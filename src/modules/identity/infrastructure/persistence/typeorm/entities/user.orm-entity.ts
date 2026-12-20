@@ -24,6 +24,14 @@ export class User {
   @Column({ type: 'varchar', length: 255 })
   email: string;
 
+  @Column({
+    name: 'contact_email',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  contactEmail: string | null;
+
   @Index({ unique: true })
   @Column({ type: 'varchar', length: 100 })
   username: string;

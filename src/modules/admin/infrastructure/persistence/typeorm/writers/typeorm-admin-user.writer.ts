@@ -19,10 +19,12 @@ import type {
 import { insertAdminAction } from './typeorm-admin-action.recorder';
 
 const UNIQUE_VIOLATION = '23505';
+const MAX_INVITE_ATTEMPTS = 5;
 
 interface InvitedUserRow {
   id: string;
   email: string;
+  contactEmail: string;
   username: string;
   systemRole: SystemRole;
 }
@@ -139,66 +141,17 @@ export class TypeOrmAdminUserWriter implements AdminUserWriter {
   async inviteAdmin(
     input: InviteAdminUserInput,
   ): Promise<InviteAdminUserResult> {
-    try {
-      return await this.dataSource.transaction(async (manager) => {
-        if (await this.emailExists(manager, input.email)) {
-          return { status: 'EMAIL_TAKEN' } as const;
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await this.createInvitedAdmin(input);
+      } catch (error) {
+        if (
+          (error as { code?: string }).code !== UNIQUE_VIOLATION ||
+          attempt === MAX_INVITE_ATTEMPTS
+        ) {
+          throw error;
         }
-
-        const username = await this.freeUsername(manager, input.username);
-        const [user] = await manager.query<InvitedUserRow[]>(
-          `
-            INSERT INTO users (
-              email,
-              username,
-              is_active,
-              is_email_verified,
-              email_verification_token,
-              email_verification_expires,
-              system_role
-            )
-            VALUES ($1, $2, true, false, $3, $4, $5)
-            RETURNING
-              id,
-              email,
-              username,
-              system_role AS "systemRole"
-          `,
-          [
-            input.email,
-            username,
-            input.activationTokenHash,
-            input.activationExpiresAt,
-            input.systemRole,
-          ],
-        );
-
-        await manager.query(`INSERT INTO user_profiles (user_id) VALUES ($1)`, [
-          user.id,
-        ]);
-
-        await insertAdminAction(manager, {
-          actor: input.actor,
-          action: 'ADMIN_INVITED',
-          targetType: 'USER',
-          targetId: user.id,
-          changes: { email: user.email, systemRole: user.systemRole },
-        });
-
-        this.notifyChanged();
-        return {
-          status: 'INVITED',
-          user: { ...user, activationExpiresAt: input.activationExpiresAt },
-        } as const;
-      });
-    } catch (error) {
-      if (
-        (error as { code?: string }).code === UNIQUE_VIOLATION &&
-        (await this.emailExists(this.dataSource.manager, input.email))
-      ) {
-        return { status: 'EMAIL_TAKEN' };
       }
-      throw error;
     }
   }
 
@@ -211,6 +164,7 @@ export class TypeOrmAdminUserWriter implements AdminUserWriter {
           SELECT
             id,
             email,
+            COALESCE(contact_email, email) AS "contactEmail",
             username,
             system_role AS "systemRole",
             (
@@ -260,6 +214,7 @@ export class TypeOrmAdminUserWriter implements AdminUserWriter {
         user: {
           id: current.id,
           email: current.email,
+          contactEmail: current.contactEmail,
           username: current.username,
           systemRole: current.systemRole,
           activationExpiresAt: input.activationExpiresAt,
@@ -268,15 +223,87 @@ export class TypeOrmAdminUserWriter implements AdminUserWriter {
     });
   }
 
-  private async emailExists(
+  private createInvitedAdmin(
+    input: InviteAdminUserInput,
+  ): Promise<InviteAdminUserResult> {
+    return this.dataSource.transaction(async (manager) => {
+      const freeName = await this.freeAccountName(manager, input);
+
+      if (freeName !== input.accountName && !input.isAccountNameGenerated) {
+        return { status: 'EMAIL_TAKEN' } as const;
+      }
+
+      const username = await this.freeUsername(manager, freeName);
+      const [user] = await manager.query<InvitedUserRow[]>(
+        `
+          INSERT INTO users (
+            email,
+            contact_email,
+            username,
+            is_active,
+            is_email_verified,
+            email_verification_token,
+            email_verification_expires,
+            system_role
+          )
+          VALUES ($1, $2, $3, true, false, $4, $5, $6)
+          RETURNING
+            id,
+            email,
+            contact_email AS "contactEmail",
+            username,
+            system_role AS "systemRole"
+        `,
+        [
+          `${freeName}@${input.accountDomain}`,
+          input.contactEmail,
+          username,
+          input.activationTokenHash,
+          input.activationExpiresAt,
+          input.systemRole,
+        ],
+      );
+
+      await manager.query(`INSERT INTO user_profiles (user_id) VALUES ($1)`, [
+        user.id,
+      ]);
+
+      await insertAdminAction(manager, {
+        actor: input.actor,
+        action: 'ADMIN_INVITED',
+        targetType: 'USER',
+        targetId: user.id,
+        changes: {
+          email: user.email,
+          contactEmail: user.contactEmail,
+          systemRole: user.systemRole,
+        },
+      });
+
+      this.notifyChanged();
+      return {
+        status: 'INVITED',
+        user: { ...user, activationExpiresAt: input.activationExpiresAt },
+      } as const;
+    });
+  }
+
+  private async freeAccountName(
     manager: EntityManager,
-    email: string,
-  ): Promise<boolean> {
-    const rows = await manager.query<unknown[]>(
-      `SELECT 1 FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1`,
-      [email],
+    { accountName, accountDomain }: InviteAdminUserInput,
+  ): Promise<string> {
+    const rows = await manager.query<{ name: string }[]>(
+      `
+        SELECT SPLIT_PART(LOWER(email), '@', 1) AS name
+        FROM users
+        WHERE LOWER(email) = $1 OR LOWER(email) LIKE $2
+      `,
+      [`${accountName}@${accountDomain}`, `${accountName}-%@${accountDomain}`],
     );
-    return rows.length > 0;
+    return this.firstFree(
+      accountName,
+      rows.map((row) => row.name),
+    );
   }
 
   private async freeUsername(
@@ -287,7 +314,14 @@ export class TypeOrmAdminUserWriter implements AdminUserWriter {
       `SELECT username FROM users WHERE username = $1 OR username LIKE $2`,
       [base, `${base}-%`],
     );
-    const taken = new Set(rows.map((row) => row.username));
+    return this.firstFree(
+      base,
+      rows.map((row) => row.username),
+    );
+  }
+
+  private firstFree(base: string, takenNames: string[]): string {
+    const taken = new Set(takenNames);
     let candidate = base;
     for (let suffix = 2; taken.has(candidate); suffix += 1) {
       candidate = `${base}-${suffix}`;

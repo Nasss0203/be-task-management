@@ -209,6 +209,7 @@ export class AdminUsersController {
       new InviteAdminUserCommand(
         actor.id,
         dto.email,
+        dto.accountName,
         dto.systemRole,
         adminRequestClientOf(req),
       ),

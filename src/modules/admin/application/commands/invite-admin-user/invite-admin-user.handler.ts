@@ -5,6 +5,7 @@ import {
   Injectable,
   Logger,
 } from '@nestjs/common';
+import { resolveAdminAccountDomain } from 'src/common/config/admin-account-domain.config';
 import { ErrorCode } from 'src/common/constants/error-code.constant';
 import { SystemRole } from 'src/modules/identity/domain/enums/system-role.enum';
 import { MailService } from 'src/modules/mail/application/services/mail.service';
@@ -13,9 +14,9 @@ import { ADMIN_TYPES } from '../../../admin.types';
 import { AdminInvitationResponseDto } from '../../dto/response/admin-invitation.response.dto';
 import type { AdminUserWriter } from '../../ports/admin-user-writer.port';
 import {
+  accountNameFromEmail,
   createAdminActivationToken,
   sendAdminInvitation,
-  usernameFromEmail,
 } from './admin-invitation';
 import { InviteAdminUserCommand } from './invite-admin-user.command';
 
@@ -36,11 +37,13 @@ export class InviteAdminUserHandler {
       throw new BadRequestException('Only administrator roles can be invited');
     }
 
-    const email = command.email.trim().toLowerCase();
+    const contactEmail = command.contactEmail.trim().toLowerCase();
     const token = createAdminActivationToken();
     const result = await this.adminUserWriter.inviteAdmin({
-      email,
-      username: usernameFromEmail(email),
+      contactEmail,
+      accountName: command.accountName ?? accountNameFromEmail(contactEmail),
+      accountDomain: resolveAdminAccountDomain(),
+      isAccountNameGenerated: command.accountName === undefined,
       systemRole: command.systemRole,
       activationTokenHash: token.hash,
       activationExpiresAt: token.expiresAt,

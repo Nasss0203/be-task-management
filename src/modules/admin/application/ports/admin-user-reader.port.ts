@@ -11,6 +11,7 @@ export interface ListAdminUsersInput {
 export interface AdminUserSummary {
   id: string;
   email: string;
+  contactEmail: string | null;
   username: string;
   systemRole: SystemRole;
   isActive: boolean;

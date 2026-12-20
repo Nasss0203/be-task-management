@@ -16,7 +16,7 @@ const DUE_SQL = `SELECT s.id AS subscription_id, (w.deleted_at IS NOT NULL) AS w
     AND s.current_period_end <= $3
   ORDER BY s.current_period_end`;
 
-const NOTICE_SQL = `SELECT u.email, u.username, w.name AS workspace_name, p.name AS plan_name
+const NOTICE_SQL = `SELECT COALESCE(u.contact_email, u.email) AS email, u.username, w.name AS workspace_name, p.name AS plan_name
   FROM users u
   JOIN workspaces w ON w.id = $1
   JOIN billing_plans p ON p.id = $2

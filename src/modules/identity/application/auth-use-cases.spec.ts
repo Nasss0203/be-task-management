@@ -176,6 +176,28 @@ describe('Auth services', () => {
       expect(userRepository.createLocalUser).not.toHaveBeenCalled();
     });
 
+    it('refuses an email on the administrator account domain', async () => {
+      const userRepository = createUserRepositoryMock();
+      const service = new RegisterAuthHandler(
+        userRepository,
+        createUserProfileRepositoryMock(),
+        createWorkspaceHandlerMock(),
+        { sendVerificationEmail: jest.fn() } as any,
+        { runInTransaction: jest.fn((cb) => cb({})) } as any,
+      );
+
+      await expect(
+        service.execute(
+          new RegisterAuthCommand({
+            email: 'Nam@Admin.Taskmanly.app',
+            username: 'nam',
+            password: 'password',
+          } as RegisterUserDto),
+        ),
+      ).rejects.toMatchObject({ status: HttpStatus.BAD_REQUEST });
+      expect(userRepository.createLocalUser).not.toHaveBeenCalled();
+    });
+
     it('creates user and default workspace', async () => {
       const userRepository = createUserRepositoryMock();
       const userProfileRepository = createUserProfileRepositoryMock();

@@ -1,5 +1,6 @@
 import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import * as crypto from 'crypto';
+import { isAdminAccountEmail } from 'src/common/config/admin-account-domain.config';
 import { ErrorCode } from 'src/common/constants/error-code.constant';
 import { UserProfileAggregate } from 'src/modules/identity/domain/aggregates/user-profile/user-profile.aggregate';
 import { type UserProfileRepository } from 'src/modules/identity/domain/repositories/user-profile.repository';
@@ -34,6 +35,17 @@ export class RegisterAuthHandler {
 
   async execute(command: RegisterAuthCommand): Promise<RegisterAuthResult> {
     const { registerUserDto } = command;
+
+    if (isAdminAccountEmail(registerUserDto.email)) {
+      throw new HttpException(
+        {
+          code: ErrorCode.VALIDATION_ERROR,
+          message: 'This email domain cannot be used to register',
+        },
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
     const exists = await this.userRepository.findByEmailOrUsername(
       registerUserDto.email,
       registerUserDto.username,

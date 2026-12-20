@@ -259,6 +259,30 @@ describe('AuthService', () => {
       );
     });
 
+    it.each([
+      ['nam@gmail.com', 'nam@gmail.com'],
+      [null, 'test@example.com'],
+    ])(
+      'sends account emails to the contact address %p as %s',
+      async (contactEmail, to) => {
+        mockMailService.sendResetPasswordEmail.mockResolvedValue(undefined);
+        mockMailService.sendVerificationEmail.mockResolvedValue(undefined);
+        mockUserRepository.findByEmail.mockImplementation(() =>
+          Promise.resolve(account({ contactEmail })),
+        );
+
+        await service.forgotPassword('test@example.com');
+        await service.resendVerificationEmail('test@example.com');
+
+        expect(mockMailService.sendResetPasswordEmail).toHaveBeenCalledWith(
+          expect.objectContaining({ to }),
+        );
+        expect(mockMailService.sendVerificationEmail).toHaveBeenCalledWith(
+          expect.objectContaining({ to }),
+        );
+      },
+    );
+
     it('does not reveal that an email is unknown', async () => {
       mockUserRepository.findByEmail.mockResolvedValue(null);
 
