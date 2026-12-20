@@ -29,6 +29,7 @@ import type {
   LoginAttemptRecorder,
   LoginFailureReason,
 } from '../../ports/login-attempt-recorder.port';
+import { USERNAME_LETTER_PATTERN } from '../../dto/user/username.rule';
 import { GoogleAuthCommand } from './google-auth.command';
 import { GOOGLE_OIDC_ISSUER } from './google-auth.constants';
 
@@ -337,7 +338,8 @@ export class GoogleAuthHandler {
 
   private generateUsername(email: string): string {
     const base = email.split('@')[0]?.replace(/[^a-zA-Z0-9_]/g, '') || 'user';
+    const name = USERNAME_LETTER_PATTERN.test(base) ? base : `user_${base}`;
 
-    return `${base}_${Date.now()}`;
+    return `${name}_${Date.now()}`;
   }
 }
