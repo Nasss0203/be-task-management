@@ -1,216 +1,257 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Taskmanly · Backend (NestJS)
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Backend của Taskmanly, nền tảng quản lý nội dung, công việc và dữ liệu theo mô hình Workspace → Page → Block → Database. Kho này giữ toàn bộ quy tắc nghiệp vụ: xác thực, phân quyền, nội dung, thanh toán, tích hợp bên ngoài và điều phối AI. Web người dùng, web quản trị và dịch vụ AI chỉ gọi vào đây, không tự truy cập cơ sở dữ liệu.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+| Kho | Vai trò |
+|---|---|
+| **be-task-management** (kho này) | REST API, realtime (Socket.IO), job nền, migration |
+| [fe-task-management](https://github.com/Nasss0203/fe-task-management) | Web người dùng (Next.js) |
+| [admin-task](https://github.com/Nasss0203/admin-task) | Web quản trị (Vite + React) |
+| [ai-taskmanly](https://github.com/Nasss0203/ai-taskmanly) | Dịch vụ AI nội bộ (FastAPI + Ollama/Gemini) |
 
-## Description
+**Môi trường đang chạy:** API `https://dwj791jjp4bw4.cloudfront.net/api/v1` ([health check](https://dwj791jjp4bw4.cloudfront.net/api/v1/health)) · web người dùng https://taskmanly-staging.vercel.app · web quản trị https://admin-task-gamma.vercel.app
 
-Database operations: [Taskmanly V2 database baseline and migration runbook](docs/database-baseline.md).
+## Mục lục
 
-### Migration workflow
+1. [Kiến trúc hệ thống](#1-kiến-trúc-hệ-thống)
+2. [Kiến trúc mã nguồn](#2-kiến-trúc-mã-nguồn)
+3. [Các module](#3-các-module)
+4. [Công nghệ](#4-công-nghệ)
+5. [Chạy trên máy](#5-chạy-trên-máy)
+6. [Migration và cơ sở dữ liệu](#6-migration-và-cơ-sở-dữ-liệu)
+7. [Kiểm thử và chất lượng mã](#7-kiểm-thử-và-chất-lượng-mã)
+8. [CI/CD và triển khai](#8-cicd-và-triển-khai)
 
-Add or update the entity, register it once in `src/database/entities.ts`, then run:
+## 1. Kiến trúc hệ thống
+
+```mermaid
+flowchart LR
+    U[Người dùng] --> FE[Web người dùng<br/>Next.js · Vercel]
+    A[Quản trị viên] --> AD[Web quản trị<br/>Vite React · Vercel]
+    FE -- REST /api/v1 + Socket.IO --> BE
+    AD -- REST /api/v1 + Socket.IO --> BE
+    subgraph AWS["AWS · ap-southeast-1"]
+        BE[Backend NestJS<br/>Auto Scaling EC2]
+        BE --> PG[(PostgreSQL 18<br/>RDS)]
+        BE --> R[(Redis<br/>ElastiCache)]
+        BE --> S3[(Amazon S3)]
+        BE -- HTTP nội bộ + token --> AI[Dịch vụ AI<br/>FastAPI + Ollama · EC2 GPU]
+    end
+    AI -. chỉ tạo nội dung trang .-> GM[Gemini API]
+    BE <--> ST[Stripe]
+    BE <--> GG[Google OAuth, Calendar]
+    BE <--> SL[Slack]
+    BE --> SMTP[SMTP]
+```
+
+- **Backend là nguồn sự thật.** Mọi kiểm tra quyền và quy tắc nghiệp vụ nằm ở đây. Dịch vụ AI không kết nối cơ sở dữ liệu; backend chỉ gửi phần nội dung cần cho một tác vụ AI và tự áp dụng kết quả sau khi kiểm quyền.
+- **Redis** dùng cho hàng đợi BullMQ, giới hạn tần suất gọi API và adapter Socket.IO để nhiều server cùng phát sự kiện realtime.
+- **Job nền** (BullMQ): hết hạn gói, render ảnh template, gửi Slack, đồng bộ lịch, xuất workspace ra zip.
+- **Outbox:** sự kiện cần gửi ra ngoài (email, thông báo) được ghi vào bảng outbox trong cùng transaction với dữ liệu, rồi một worker gửi sau. Không gọi dịch vụ ngoài khi đang giữ transaction.
+
+Hạ tầng production:
+
+![Kiến trúc triển khai Taskmanly trên AWS](assets/aws-deployment.png)
+
+## 2. Kiến trúc mã nguồn
+
+Backend là một **modular monolith**: một tiến trình NestJS gồm 23 module nghiệp vụ, mỗi module tự quản dữ liệu của mình và chỉ gọi module khác qua port (interface) đã export.
+
+```text
+src/
+├── main.ts              # khởi động: helmet, CORS, cookie, prefix /api, version v1
+├── app.module.ts        # gom các module
+├── common/              # guard, decorator, filter, interceptor, phân trang, cấu hình dùng chung
+├── shared/              # hạ tầng dùng chung: outbox, queue, realtime gateway, rate limit, storage, mã hoá token
+├── database/            # data-source, danh sách entity, migration, baseline, seed
+├── config/, log/, types/, utils/
+└── modules/<tên-module>/
+    ├── domain/          # entity, aggregate, quy tắc nghiệp vụ thuần, interface repository
+    ├── application/     # commands/ (ghi) và queries/ (đọc) kèm handler, dto, ports, services
+    ├── infrastructure/  # TypeORM repository và reader, provider bên ngoài (Stripe, S3, Slack…), queue
+    ├── presentation/    # controller HTTP
+    └── <tên>.module.ts  # khai báo DI, export port cho module khác
+```
+
+**Hướng phụ thuộc:** `presentation → application → domain`, còn `infrastructure` hiện thực các interface của `domain` và `application`. Domain không import NestJS hay TypeORM.
+
+**Tách đọc và ghi:** thao tác ghi đi qua command handler (mở transaction qua `TypeOrmUnitOfWork`, kiểm quy tắc trong aggregate, lưu repository). Thao tác đọc đi qua query handler dùng reader truy vấn thẳng, không nạp aggregate.
+
+**Xử lý chung cho mọi request:**
+
+| Thành phần | Vị trí | Việc làm |
+|---|---|---|
+| `JwtAuthGuard` | `src/common/guard/` | Xác thực access token; route mở dùng `@Public()` |
+| `PermissionGuard`, `SystemRoleGuard` | `src/common/guard/` | Kiểm quyền theo workspace, teamspace, trang (`@RequirePermissions`) và vai trò hệ thống (`@RequireSystemRoles`) |
+| `RateLimitGuard` | `src/common/guard/` | Giới hạn tần suất theo preset, đếm trên Redis |
+| `TransformInterceptor` | `src/common/interceptor/` | Bọc response thành `{ statusCode, message, data }` |
+| `HttpExceptionFilter` | `src/common/filter/` | Trả lỗi theo một định dạng, kèm mã lỗi trong `ErrorCode` |
+
+**Phân quyền** có ba tầng: vai trò hệ thống (người dùng, quản trị viên, quản trị viên cấp cao), vai trò trong workspace và vai trò riêng trong teamspace. Chủ workspace vào teamspace chỉ có quyền thành viên nếu không được cấp thêm.
+
+## 3. Các module
+
+374 endpoint (đếm theo decorator `@Get/@Post/@Put/@Patch/@Delete` trong các file `*.controller.ts`, gồm 1 endpoint ở `app.controller.ts`).
+
+| Nhóm | Module | Endpoint | Chức năng |
+|---|---|---:|---|
+| Tài khoản | `identity` | 20 | Đăng ký, xác minh email, đăng nhập bằng mật khẩu hoặc Google, access token và refresh token trong cookie HttpOnly, hồ sơ người dùng, tài khoản quản trị viên riêng |
+| | `permission` | 0 | Tính quyền hiệu lực theo vai trò; các module khác gọi qua port |
+| Không gian làm việc | `workspace` | 28 | Workspace, thành viên, lời mời, giới hạn số workspace của gói Free |
+| | `teamspace` | 26 | Teamspace, thành viên và vai trò trong teamspace |
+| Nội dung | `content` | 76 | Trang, cây trang, block, chia sẻ bằng link, yêu cầu quyền xem/sửa, nhập CSV thành trang (có chạy thử), xuất bản trang ra subdomain công khai |
+| | `database` | 35 | Database dạng bảng: thuộc tính, hàng, giá trị ô |
+| | `attachment` | 8 | Tải tệp lên S3, tải về bằng presigned URL |
+| | `comments` | 10 | Bình luận trên trang và block |
+| | `mentions` | 1 | Nhắc tên (mention) trong nội dung và bình luận |
+| | `activity` | 5 | Lịch sử thay đổi của trang |
+| | `notifications` | 4 | Thông báo trong ứng dụng, đẩy realtime |
+| | `workspace-export` | 3 | Xuất cả workspace ra tệp zip chạy nền, link hết hạn tự xoá |
+| Template | `template` | 16 | Lưu trang thành template, dùng template, render ảnh xem trước bằng Playwright |
+| | `marketplace` | 31 | Hồ sơ creator, đăng bán template, danh mục, mua template, hoa hồng nền tảng, thống kê cho creator |
+| Thanh toán | `billing` | 12 | Gói, đăng ký, đơn thanh toán, quyền lợi theo gói, job hết hạn gói |
+| | `payment` | 0 | Adapter cổng thanh toán Stripe dùng chung cho billing và marketplace |
+| | `stripe-webhook` | 1 | Nhận webhook Stripe, kiểm chữ ký, mỗi sự kiện chỉ xử lý một lần |
+| Tích hợp | `calendar-sync` | 7 | Đồng bộ ngày trong database với Google Calendar, feed lịch |
+| | `slack-integration` | 8 | Kết nối Slack bằng OAuth, gửi thông báo sang Slack, nhận tương tác từ Slack |
+| | `mail` | 1 | Gửi email qua SMTP bằng template Handlebars |
+| AI | `ai_assistant` | 16 | Hỏi AI, tạo và sửa trang bằng bản nháp có xem trước, xác nhận và hoàn tác, lịch sử chat, giới hạn lượt gọi mỗi ngày; gọi dịch vụ `ai-taskmanly` |
+| Quản trị | `admin` | 63 | API của web quản trị: người dùng, workspace, gói và thanh toán, site công khai, template, nhật ký thao tác, mời quản trị viên |
+| Vận hành | `health` | 2 | `GET /api/v1/health` trả 200 khi PostgreSQL và Redis đều phản hồi, 503 nếu một trong hai lỗi hoặc quá 2 giây |
+
+Đếm lại số endpoint tại thư mục gốc của kho:
+
+```bash
+grep -rhoE "@(Get|Post|Put|Patch|Delete)\(" src --include=*.controller.ts | wc -l
+```
+
+## 4. Công nghệ
+
+| Lĩnh vực | Thư viện |
+|---|---|
+| Nền tảng | Node.js 22, NestJS 11, TypeScript |
+| Dữ liệu | PostgreSQL 18, TypeORM (`synchronize: false`, chỉ dùng migration) |
+| Hàng đợi, cache | Redis, BullMQ, `@nest-lab/throttler-storage-redis` |
+| Realtime | Socket.IO với `@socket.io/redis-adapter` |
+| Xác thực | Passport (local, JWT, Google OAuth 2.0), bcrypt |
+| Thanh toán | Stripe Checkout và webhook |
+| Lưu trữ | Amazon S3 (`@aws-sdk/client-s3`) |
+| Khác | Nodemailer, Handlebars, Playwright (render ảnh template), archiver (xuất zip), csv-parse, helmet, Winston |
+
+## 5. Chạy trên máy
+
+**Cần có:** Node.js 22, PostgreSQL 18, Redis 7 (cổng 6379), tuỳ chọn Stripe CLI và dịch vụ AI chạy ở cổng 8000.
+
+```bash
+npm install                       # đồng thời đăng ký merge driver cho manifest migration
+cp .env.example .env              # rồi điền giá trị
+npm run migration:run
+npm run seed:billing
+npm run seed:template-categories
+npm run seed:super-admin
+npm run start:dev                 # http://localhost:<PORT>/api/v1
+```
+
+`npm run dev` chạy backend cùng `stripe listen` để nhận webhook thanh toán trên máy.
+
+**Biến môi trường chính** (đủ danh sách trong `.env.example`; không commit `.env`):
+
+| Nhóm | Biến |
+|---|---|
+| Ứng dụng | `PORT`, `CLIENT_URL`, `FRONTEND_URL`, `ADMIN_CLIENT_URL`, `PUBLIC_SITE_DOMAIN`, `ADMIN_ACCOUNT_DOMAIN`, `SHARE_LINK_SECRET` |
+| Cơ sở dữ liệu | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` |
+| Redis | `REDIS_HOST`, `REDIS_PORT` (mặc định `127.0.0.1:6379`, không có trong `.env.example`) |
+| Xác thực | `JWT_ACCESS_TOKEN_SECRET`, `JWT_ACCESS_EXPIRES_IN`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL` |
+| Quản trị viên đầu tiên | `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_USERNAME`, `SUPER_ADMIN_PASSWORD` |
+| Email | `HOST_EMAIL`, `PORT_EMAIL`, `USER_EMAIL`, `PASSWORD_EMAIL`, `FROM_EMAIL`, `OUTBOX_*` |
+| Lưu trữ | `AWS_REGION`, `AWS_S3_BUCKET`, `AWS_S3_PUBLIC_BASE_URL` |
+| Tích hợp | `GOOGLE_CALENDAR_REDIRECT_URI`, `SLACK_*`, `TOKEN_ENCRYPTION_KEY` (mã hoá token OAuth lưu trong DB) |
+| AI | `AI_SERVICE_BASE_URL`, `AI_SERVICE_TIMEOUT_MS`, `AI_INTERNAL_TOKEN` (trùng với dịch vụ AI), `AI_GEMINI_DAILY_CALLS_PER_USER` |
+
+## 6. Migration và cơ sở dữ liệu
+
+### Tạo và chạy migration
+
+Thêm hoặc sửa entity, khai báo một lần trong `src/database/entities.ts`, rồi chạy:
 
 ```bash
 npm run migration:generate
 npm run migration:run
 ```
 
-`migration:generate` compares TypeORM entity metadata with the current PostgreSQL
-schema and writes a timestamped migration in `src/database/migrations`. It never
-creates an empty migration. On a localhost database it first applies pending
-migrations (for example teammates' migrations after a merge), so after a merge one
-`npm run migration:generate` is enough. `migration:run` applies pending migrations in timestamp order, using a
-transaction for each migration and TypeORM's `migrations` history table. Neither
-command requires `migration:prepare` or `migration:preflight`.
+- `migration:generate` so metadata của entity với schema PostgreSQL hiện tại và sinh một migration có timestamp trong `src/database/migrations`. Không bao giờ sinh migration rỗng. Trên database localhost, lệnh tự chạy các migration đang chờ trước (ví dụ migration của người khác sau khi merge).
+- `migration:run` chạy các migration đang chờ theo thứ tự timestamp, mỗi migration một transaction, lịch sử lưu ở bảng `migrations`.
+- Cả hai lệnh kiểm lịch sử baseline và tính toàn vẹn của các migration đã duyệt (hash trong `src/database/migration-review-manifest.json`).
+- `DROP TABLE`, `DROP COLUMN`, đổi kiểu dữ liệu nguy hiểm và các thao tác làm mất dữ liệu bị chặn, trừ khi đặt rõ `MIGRATION_ALLOW_DESTRUCTIVE=1` lúc sinh.
+- Đọc lại SQL trong `up()` và `down()` trước khi commit. Không sửa migration đã chạy. Không chạy Prettier hay `eslint --fix` trên migration vì nội dung của chúng được băm.
 
-Both commands verify baseline history and reviewed migration integrity. On a
-localhost database, pre-baseline history only needs the same legacy migrations;
-row ids and order may differ between developers' machines. Existing
-schema checkpoints are checked when available. New states without a checkpoint
-verify history and PostgreSQL version; use the optional `migration:audit` for deeper
-checks. Review the generated `up()` and `down()` SQL before committing. `DROP TABLE`,
-`DROP COLUMN`, dangerous type changes and similar data loss operations are blocked
-unless `MIGRATION_ALLOW_DESTRUCTIVE=1` is explicitly set for generation. Executing an
-already-recorded, unchanged migration on a localhost database needs no flag again.
-Keep `synchronize: false` and never edit an already executed migration.
+### Dựng lại database trên máy từ baseline
 
-After cloning, run `npm install` once: it registers the git merge driver that merges
-`migration-review-manifest.json` when two branches both generated migrations. Do
-not run Prettier or ESLint `--fix` on generated migrations; their bytes are hashed.
-
-#### Rebuild a local database from the baseline
-
-If `migration:run` or `migration:generate` lists pre-baseline migrations that are
-missing or extra, that local database was built from another migration history and
-cannot be migrated safely. Keep it as a backup and switch to a fresh database
-(PostgreSQL 18 server and `psql`; `task_manly_v2` itself is refused as a bootstrap
-target). In Git Bash, with your own database user:
+Nếu `migration:run` báo thiếu hoặc thừa migration trước baseline, database đó được dựng từ lịch sử khác và không migrate an toàn được. Giữ nó làm bản sao lưu và tạo database mới (cần PostgreSQL 18 và `psql`). Trong Git Bash:
 
 ```bash
 "C:/Program Files/PostgreSQL/18/bin/psql.exe" -U postgres -h localhost -c "CREATE DATABASE task_manly_v2_local OWNER your_db_user"
 DB_NAME=task_manly_v2_local BASELINE_BOOTSTRAP_CONFIRM=EMPTY_DATABASE npm run baseline:bootstrap -- --expect-host=localhost --expect-port=5432 --expect-database=task_manly_v2_local --apply
 ```
 
-Then set `DB_NAME=task_manly_v2_local` in `.env` and run `npm run migration:run`,
-`npm run seed:billing`, `npm run seed:template-categories` and `npm run seed:super-admin`.
+Sau đó đặt `DB_NAME=task_manly_v2_local` trong `.env`, chạy `migration:run` và ba lệnh seed ở mục 5.
 
-The PostgreSQL integration test uses a separate, empty database named by
-`MIGRATION_TEST_DB_NAME` (ending in `_test`). It refuses the configured `DB_NAME` and
-cleans up its test schema afterward. Example in PowerShell:
+Test tích hợp PostgreSQL dùng một database rỗng riêng, tên đặt trong `MIGRATION_TEST_DB_NAME` (phải kết thúc bằng `_test`):
 
 ```powershell
 $env:MIGRATION_TEST_DB_NAME = 'taskmanly_marketplace_test'
 npm test -- --runInBand src/database/local-migration.spec.ts
 ```
 
-#### Set up an empty server database
+### Khởi tạo database trống trên server
 
-`docker-compose.prod.yml` runs Caddy, the app, PostgreSQL 18 and Redis. Only Caddy
-publishes ports. It needs `.env` next to it, including `IMAGE_URI`, `TOOLS_IMAGE_URI`,
-`API_DOMAIN`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `SHARE_LINK_SECRET` and the
-`SUPER_ADMIN_*` values. PostgreSQL 18 uses the new `postgres18_data` volume. Never
-mount or delete a PostgreSQL 16 volume to set it up.
-
-Run this once, only for a new empty database. Replace `your_db_name` with the same
-value as `DB_NAME`:
+Chỉ chạy một lần cho database mới, thay `your_db_name` bằng giá trị `DB_NAME`:
 
 ```bash
 docker compose -f docker-compose.prod.yml run --rm -e BASELINE_BOOTSTRAP_CONFIRM=EMPTY_DATABASE tools npm run db:init -- --expect-host=postgres --expect-port=5432 --expect-database=your_db_name --apply
 ```
 
-Without `--apply`, it only checks the target. `db:init` applies the baseline, checks
-that there are no rows and no migration history, then runs the migrations and seeds.
-Destructive SQL is allowed only for that first migration run. The command refuses a
-database that is not empty. If it stops partway, check the database state first; it
-never resets the database.
+Không có `--apply` thì lệnh chỉ kiểm tra. `db:init` áp baseline, kiểm database không có dữ liệu và chưa có lịch sử migration, rồi chạy migration và seed. Lệnh từ chối database không rỗng và không bao giờ xoá dữ liệu.
 
-For later deploys, back up the database, review the new migrations, then run:
+Các lệnh `migration:audit`, `migration:check`, `baseline:static`, `baseline:verify` dùng cho CI và kiểm tra sâu hơn khi cần.
+
+## 7. Kiểm thử và chất lượng mã
 
 ```bash
-docker compose -f docker-compose.prod.yml run --rm tools npm run migration:run
+npm test                 # Jest: unit và integration (file *.spec.ts cạnh mã nguồn)
+npm run test:cov         # kèm độ phủ, xuất ra coverage/
+npm run test:e2e         # test/jest-e2e.json
+npm run lint:check       # ESLint, không sửa file
+npx tsc --noEmit         # kiểm kiểu
+bash deploy/prod/tests/run.sh   # test script triển khai với lệnh aws giả
 ```
 
-This command blocks destructive SQL found in generated migrations. It does not scan
-recorded handwritten migrations, so review those yourself. Do not run the seeds
-again on each deploy.
+- Test hiệu năng bằng k6 nằm ở `test/perf/`.
+- Lỗi lint cũ được ghi trong `eslint-suppressions.json`; CI chặn lỗi mới.
+- Phân tích tĩnh trên SonarQube Cloud (`sonar-project.properties`).
 
-`GET /api/v1/health` returns 200 when PostgreSQL and Redis respond, or 503 when either
-one fails or does not respond within 2 seconds.
+## 8. CI/CD và triển khai
 
-#### Production deploy
+Workflow `.github/workflows/ci.yml`:
 
-Pushing a tag `vX.Y.Z` on a commit of `main` deploys it to the Auto Scaling group
-`taskmanly-prod`. Branch pushes and pull requests only run the checks.
+| Job | Chạy khi | Việc làm |
+|---|---|---|
+| `verify` | Push lên `main`, `feat/database-row`, `develop-v2`, tag `v*.*.*`; pull request vào `main`, `develop-v2` | Lint, kiểm kiểu (cả test), build, unit test trên PostgreSQL 18, test script triển khai, `npm audit` |
+| `sonar` | Sau `verify`, bỏ qua khi chạy theo tag | Gửi độ phủ lên SonarQube Cloud |
+| `docker` | Cùng lúc với `verify` | Build image runtime và image tools |
+| `database` | Cùng lúc với `verify` | Dựng một PostgreSQL 18 trống bằng `db:init`, kiểm không chạy lại được lần hai và không còn migration chờ |
+| `push-images` | Tag `vX.Y.Z` trên `main`, sau khi CI xanh | Đẩy `back-task:<sha>` và `back-task:tools-<sha>` lên ECR, gắn thêm tag phiên bản |
+| `deploy-production` | Sau `push-images` | Đếm migration đang chờ qua SSM (`TaskmanlyProdMigrate`); nếu có thì chụp snapshot RDS rồi chạy; sau đó tạo launch template mới và thay server (Instance refresh). Server mới lỗi thì tự quay về bản cũ; database không quay lại |
 
-- `push-images` runs after CI passes. It checks the tag, pushes `back-task:<sha>` and
-  `back-task:tools-<sha>` to ECR when they are missing, and adds the version tag.
-- `deploy-production` counts pending migrations through the SSM document
-  `TaskmanlyProdMigrate`. If there are any, it takes an RDS snapshot and runs them.
-- It then adds a launch template version and replaces the servers. Unhealthy servers
-  roll back to the previous version. The database does not roll back.
-- The servers read their settings from Parameter Store (`/taskmanly/staging/*`). The
-  path keeps its old name.
+`.github/workflows/nft.yml` chạy tay quét bảo mật OWASP ZAP (passive) trên môi trường đang chạy.
 
-Run the script tests with a fake `aws` command:
+**Phát hành một phiên bản:**
 
 ```bash
-bash deploy/prod/tests/run.sh
+git tag vX.Y.Z origin/main
+git push origin vX.Y.Z
 ```
 
-The AWS setup steps are in the project worklog (`worklog/tai-lieu/aws/`).
+Branch push và pull request chỉ chạy kiểm tra, không triển khai. Server đọc cấu hình từ Parameter Store (`/taskmanly/staging/*`, đường dẫn giữ tên cũ). Script triển khai nằm ở `deploy/prod/`.
 
-`migration:audit`, `migration:check`, `baseline:static`, and the older checkpoint
-scripts remain available for CI and historical verification.
-
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
-
-## Project setup
-
-```bash
-$ npm install
-```
-
-## Compile and run the project
-
-```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
-```
-
-## Run tests
-
-```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
-```
-
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+`docker-compose.prod.yml` (Caddy, app, PostgreSQL 18, Redis, tools) dùng để chạy toàn bộ trên một máy; chỉ Caddy mở cổng ra ngoài.
