@@ -1,4 +1,16 @@
-import { IsEmail, IsNotEmpty, IsString, MinLength } from 'class-validator';
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
+
+import {
+  USERNAME_LETTER_MESSAGE,
+  USERNAME_LETTER_PATTERN,
+} from './username.rule';
 
 export class CreateUserDto {
   id: string;
@@ -18,6 +30,9 @@ export class RegisterUserDto {
 
   @IsString()
   @IsNotEmpty()
+  @MinLength(5)
+  @MaxLength(32)
+  @Matches(USERNAME_LETTER_PATTERN, { message: USERNAME_LETTER_MESSAGE })
   username: string;
 
   @IsString()

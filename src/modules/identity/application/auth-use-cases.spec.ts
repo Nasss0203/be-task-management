@@ -1033,6 +1033,29 @@ describe('Auth services', () => {
       expect(userRepository.findByGoogleId).not.toHaveBeenCalled();
     });
 
+    it.each([
+      ['123456@example.com', /^user_123456_\d+$/],
+      ['12.34_5@example.com', /^user_1234_5_\d+$/],
+      ['nam123@example.com', /^nam123_\d+$/],
+    ])('names the account of %s with a letter', async (email, expected) => {
+      const { service, userRepository, userAuthIdentityRepository } = setup();
+      userAuthIdentityRepository.findByProviderIdentity.mockResolvedValue(null);
+      userRepository.findByEmail.mockResolvedValue(null);
+      userRepository.createGoogleUser.mockResolvedValue(createUser({ email }));
+
+      await service.execute(
+        new GoogleAuthCommand({
+          subject: 'google-subject-1',
+          email,
+          emailVerified: true,
+        }),
+      );
+
+      expect(userRepository.createGoogleUser.mock.calls[0][0].username).toMatch(
+        expected,
+      );
+    });
+
     it('returns conflict for an existing email without linking the user', async () => {
       const {
         service,
