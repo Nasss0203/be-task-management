@@ -12,13 +12,20 @@ import {
   hashIdentityPassword,
   verifyIdentityPassword,
 } from 'src/modules/identity/infrastructure/security/password/password-hasher';
+import type { RefreshTokenRepository } from 'src/modules/identity/domain/repositories/refresh-token.repository';
 import type {
   UserRecord,
   UserRepository,
 } from 'src/modules/identity/domain/repositories/user.repository';
 import { IDENTITY_TYPES } from 'src/modules/identity/identity.types';
+import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
+import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-work.interface';
 
 import type { AvatarStoragePort } from '../ports/avatar-storage.port';
+import {
+  type AuthClientInfo,
+  IssueAuthTokenServiceImpl,
+} from './issue-auth-token.service';
 
 export interface AccountResponse {
   id: string;
@@ -38,6 +45,14 @@ export class AccountService {
 
     @Inject(IDENTITY_TYPES.ports.AvatarStorage)
     private readonly avatarStorage: AvatarStoragePort,
+
+    @Inject(IDENTITY_TYPES.repositories.RefreshTokenRepository)
+    private readonly refreshTokenRepository: RefreshTokenRepository,
+
+    @Inject(PERSISTENCE_TYPES.UnitOfWork)
+    private readonly uow: UnitOfWork,
+
+    private readonly issueAuthTokenService: IssueAuthTokenServiceImpl,
   ) {}
 
   async getAccount(userId: string): Promise<AccountResponse> {
@@ -79,7 +94,8 @@ export class AccountService {
     userId: string,
     currentPassword: string | undefined,
     newPassword: string,
-  ): Promise<void> {
+    client?: AuthClientInfo,
+  ): Promise<{ refreshToken: string }> {
     const user = await this.findUser(userId);
 
     if (user.passwordHash) {
@@ -100,7 +116,16 @@ export class AccountService {
     user.passwordHash = hashIdentityPassword(newPassword);
     user.resetPasswordToken = null;
     user.resetPasswordExpires = null;
-    await this.userRepository.save(user);
+    await this.uow.runInTransaction(async (context) => {
+      await this.userRepository.save(user, context);
+      await this.refreshTokenRepository.revokeAllByUserId(user.id, context);
+    });
+
+    const { refresh_token } = await this.issueAuthTokenService.issueTokens(
+      user,
+      client,
+    );
+    return { refreshToken: refresh_token };
   }
 
   async setAvatar(

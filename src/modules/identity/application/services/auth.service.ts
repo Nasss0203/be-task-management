@@ -3,12 +3,15 @@ import * as crypto from 'crypto';
 import { ErrorCode } from 'src/common/constants/error-code.constant';
 import { hashIdentityPassword } from 'src/modules/identity/infrastructure/security/password/password-hasher';
 import { MailService } from 'src/modules/mail/application/services/mail.service';
+import { type RefreshTokenRepository } from 'src/modules/identity/domain/repositories/refresh-token.repository';
 import { type UserRepository } from 'src/modules/identity/domain/repositories/user.repository';
 import {
   type AuthClientInfo,
   IssueAuthTokenServiceImpl,
 } from './issue-auth-token.service';
 import { IDENTITY_TYPES } from 'src/modules/identity/identity.types';
+import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
+import { type UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-work.interface';
 
 @Injectable()
 export class AuthService {
@@ -17,6 +20,10 @@ export class AuthService {
     private readonly userRepository: UserRepository,
     private readonly issueAuthTokenService: IssueAuthTokenServiceImpl,
     private readonly mailService: MailService,
+    @Inject(IDENTITY_TYPES.repositories.RefreshTokenRepository)
+    private readonly refreshTokenRepository: RefreshTokenRepository,
+    @Inject(PERSISTENCE_TYPES.UnitOfWork)
+    private readonly uow: UnitOfWork,
   ) {}
 
   async resendVerificationEmail(email: string) {
@@ -141,7 +148,10 @@ export class AuthService {
     user.passwordHash = hashIdentityPassword(newPassword);
     user.resetPasswordToken = null;
     user.resetPasswordExpires = null;
-    await this.userRepository.save(user);
+    await this.uow.runInTransaction(async (context) => {
+      await this.userRepository.save(user, context);
+      await this.refreshTokenRepository.revokeAllByUserId(user.id, context);
+    });
     return { success: true };
   }
 

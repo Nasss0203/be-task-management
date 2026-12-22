@@ -11,11 +11,16 @@ import {
   Post,
   Put,
   Query,
+  Req,
+  Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { FileInterceptor } from '@nestjs/platform-express';
+import type { Request, Response } from 'express';
 import { memoryStorage } from 'multer';
+import { setRefreshTokenCookie } from 'src/common/constants/refresh-token-cookie.constant';
 import { Auth } from 'src/common/decorator/auth.decorator';
 import {
   ReadRateLimit,
@@ -35,6 +40,7 @@ import {
 } from 'src/modules/identity/application/services/account.service';
 
 import { IDENTITY_TYPES } from 'src/modules/identity/identity.types';
+import { authClientOf } from 'src/modules/identity/presentation/http/auth-client';
 import { type IAuth } from 'src/types/auth';
 
 export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
@@ -45,6 +51,7 @@ export class UsersController {
     @Inject(IDENTITY_TYPES.applications.SearchUsersHandler)
     private readonly searchUsersHandler: SearchUsersHandler,
     private readonly accountService: AccountService,
+    private readonly configService: ConfigService,
   ) {}
 
   @Get('search')
@@ -78,12 +85,16 @@ export class UsersController {
   async changePassword(
     @Auth() auth: IAuth,
     @Body() dto: ChangePasswordDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<void> {
-    await this.accountService.changePassword(
+    const { refreshToken } = await this.accountService.changePassword(
       auth.id,
       dto.currentPassword,
       dto.newPassword,
+      authClientOf(req),
     );
+    setRefreshTokenCookie(res, refreshToken, this.configService);
   }
 
   @Put('me/avatar')

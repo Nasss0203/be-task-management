@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { AuthService } from './auth.service';
 import { IDENTITY_TYPES } from 'src/modules/identity/identity.types';
 import { MailService } from 'src/modules/mail/application/services/mail.service';
+import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
 import { HttpStatus } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { ErrorCode } from 'src/common/constants/error-code.constant';
@@ -27,6 +28,13 @@ describe('AuthService', () => {
     sendResetPasswordEmail: jest.fn(),
   };
 
+  const mockRefreshTokenRepository = { revokeAllByUserId: jest.fn() };
+  const transaction = {};
+  const mockUow = {
+    runInTransaction: (work: (context: unknown) => Promise<unknown>) =>
+      work(transaction),
+  };
+
   beforeEach(async () => {
     jest.clearAllMocks();
 
@@ -42,6 +50,11 @@ describe('AuthService', () => {
           useValue: mockIssueAuthTokenService,
         },
         { provide: MailService, useValue: mockMailService },
+        {
+          provide: IDENTITY_TYPES.repositories.RefreshTokenRepository,
+          useValue: mockRefreshTokenRepository,
+        },
+        { provide: PERSISTENCE_TYPES.UnitOfWork, useValue: mockUow },
       ],
     }).compile();
 
@@ -247,6 +260,14 @@ describe('AuthService', () => {
       );
       expect(user.resetPasswordToken).toBeNull();
       expect(user.resetPasswordExpires).toBeNull();
+      expect(mockUserRepository.save).toHaveBeenLastCalledWith(
+        user,
+        transaction,
+      );
+      expect(mockRefreshTokenRepository.revokeAllByUserId).toHaveBeenCalledWith(
+        user.id,
+        transaction,
+      );
 
       await expect(
         service.resetPassword(rawToken, 'second-password'),
@@ -257,6 +278,9 @@ describe('AuthService', () => {
       expect(verifyIdentityPassword('new-password', user.passwordHash!)).toBe(
         true,
       );
+      expect(
+        mockRefreshTokenRepository.revokeAllByUserId,
+      ).toHaveBeenCalledTimes(1);
     });
 
     it.each([

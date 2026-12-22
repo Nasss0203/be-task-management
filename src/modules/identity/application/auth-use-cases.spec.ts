@@ -124,6 +124,7 @@ const createRefreshTokenRepositoryMock =
     findByTokenHash: jest.fn(),
     findByTokenHashWithUser: jest.fn(),
     save: jest.fn(),
+    revokeAllByUserId: jest.fn(),
   });
 
 const createIssueTokenServiceMock = () =>

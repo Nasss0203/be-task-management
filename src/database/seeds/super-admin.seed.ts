@@ -22,7 +22,7 @@ export function readSuperAdminEnvironment(env: NodeJS.ProcessEnv) {
       );
     }
   }
-  const email = env.SUPER_ADMIN_EMAIL!.trim();
+  const email = env.SUPER_ADMIN_EMAIL!.trim().toLowerCase();
   const username = env.SUPER_ADMIN_USERNAME!.trim();
   const password = env.SUPER_ADMIN_PASSWORD!;
   if (!isEmail(email) || email.length > 255) {

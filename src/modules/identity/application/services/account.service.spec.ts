@@ -41,7 +41,25 @@ describe('AccountService', () => {
     upload: jest.fn(),
     remove: jest.fn(),
   };
-  const service = new AccountService(userRepository as never, avatarStorage);
+  const refreshTokenRepository = { revokeAllByUserId: jest.fn() };
+  const transaction = {};
+  const uow = {
+    runInTransaction: jest.fn((work: (context: unknown) => Promise<unknown>) =>
+      work(transaction),
+    ),
+  };
+  const issueAuthTokenService = {
+    issueTokens: jest.fn(() =>
+      Promise.resolve({ access_token: 'access', refresh_token: 'refresh' }),
+    ),
+  };
+  const service = new AccountService(
+    userRepository as never,
+    avatarStorage,
+    refreshTokenRepository as never,
+    uow as never,
+    issueAuthTokenService as never,
+  );
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -78,6 +96,7 @@ describe('AccountService', () => {
     await expect(
       service.changePassword('user-1', undefined, 'new-secret'),
     ).rejects.toBeInstanceOf(BadRequestException);
+    expect(refreshTokenRepository.revokeAllByUserId).not.toHaveBeenCalled();
 
     await service.changePassword('user-1', 'old-secret', 'new-secret');
 
@@ -88,10 +107,34 @@ describe('AccountService', () => {
     expect(saved.resetPasswordToken).toBeNull();
   });
 
+  it('revokes every session with the new password, then opens one for this device', async () => {
+    const client = { ipAddress: '127.0.0.1', userAgent: 'jest' };
+
+    await expect(
+      service.changePassword('user-1', 'old-secret', 'new-secret', client),
+    ).resolves.toEqual({ refreshToken: 'refresh' });
+
+    expect(userRepository.save).toHaveBeenCalledWith(current, transaction);
+    expect(refreshTokenRepository.revokeAllByUserId).toHaveBeenCalledWith(
+      'user-1',
+      transaction,
+    );
+    expect(issueAuthTokenService.issueTokens).toHaveBeenCalledWith(
+      current,
+      client,
+    );
+    expect(
+      refreshTokenRepository.revokeAllByUserId.mock.invocationCallOrder[0],
+    ).toBeLessThan(
+      issueAuthTokenService.issueTokens.mock.invocationCallOrder[0],
+    );
+  });
+
   it('rejects reusing the current password', async () => {
     await expect(
       service.changePassword('user-1', 'old-secret', 'old-secret'),
     ).rejects.toBeInstanceOf(BadRequestException);
+    expect(refreshTokenRepository.revokeAllByUserId).not.toHaveBeenCalled();
   });
 
   it('lets a Google-only account set its first password', async () => {

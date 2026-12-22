@@ -33,7 +33,9 @@ export class TypeOrmUserRepository implements UserRepository {
     email: string,
     context?: PersistenceContext,
   ): Promise<UserRecord | null> {
-    return this.getRepo(context).findOne({ where: { email } });
+    return this.getRepo(context).findOne({
+      where: { email: email.toLowerCase() },
+    });
   }
 
   findById(
@@ -52,7 +54,7 @@ export class TypeOrmUserRepository implements UserRepository {
     username: string,
   ): Promise<UserRecord | null> {
     return this.userRepo.findOne({
-      where: [{ email }, { username }],
+      where: [{ email: email.toLowerCase() }, { username }],
     });
   }
 
@@ -61,7 +63,7 @@ export class TypeOrmUserRepository implements UserRepository {
     username: string,
   ): Promise<UserRecord | null> {
     return this.userRepo.findOne({
-      where: { email, username },
+      where: { email: email.toLowerCase(), username },
     });
   }
 
@@ -98,7 +100,7 @@ export class TypeOrmUserRepository implements UserRepository {
       ? (context as EntityManager).getRepository(User)
       : this.userRepo;
     const user = repo.create({
-      email: input.email,
+      email: input.email.toLowerCase(),
       username: input.username,
       passwordHash: input.passwordHash,
       systemRole: SystemRole.USER,
@@ -120,7 +122,7 @@ export class TypeOrmUserRepository implements UserRepository {
     const repo = this.getRepo(context);
 
     const user = repo.create({
-      email: input.email,
+      email: input.email.toLowerCase(),
       username: input.username,
       googleId: input.googleId,
       avatarUrl: input.avatarUrl,
@@ -131,8 +133,9 @@ export class TypeOrmUserRepository implements UserRepository {
 
     return repo.save(user);
   }
-  save(user: UserRecord): Promise<UserRecord> {
-    return this.userRepo.save(user as User);
+
+  save(user: UserRecord, context?: PersistenceContext): Promise<UserRecord> {
+    return this.getRepo(context).save(user as User);
   }
 
   async findUserByUsername(username: string): Promise<UserModel | null> {
@@ -141,7 +144,9 @@ export class TypeOrmUserRepository implements UserRepository {
   }
 
   async findUserByEmail(email: string): Promise<UserModel | null> {
-    const user = await this.userRepo.findOne({ where: { email } });
+    const user = await this.userRepo.findOne({
+      where: { email: email.toLowerCase() },
+    });
     return user ? UserMapper.toModel(user) : null;
   }
 
