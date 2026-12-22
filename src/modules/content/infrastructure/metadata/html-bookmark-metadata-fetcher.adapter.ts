@@ -10,6 +10,11 @@ import type {
 
 const REQUEST_TIMEOUT = 5000;
 const MAX_REDIRECTS = 3;
+const MAX_HTML_BYTES = 1024 * 1024;
+
+const COMMENTS_SCRIPTS_AND_METADATA_TAGS =
+  /<!--[^-]*(?:-(?!->)[^-]*)*|<(script|title)\b[^<]*(?:<(?!\/\1)[^<]*)*(?:<\/\1[^>]*>)?|<(?:meta|link)[\s/](?:"[^"]*"|'[^']*'|[^"'<>])*>/gi;
+const METADATA_TAG = /^<(?:title|meta|link)/i;
 
 const NON_PUBLIC_ADDRESSES = new BlockList();
 for (const [network, prefix] of [
@@ -49,9 +54,9 @@ export class HtmlBookmarkMetadataFetcherAdapter implements BookmarkMetadataFetch
       throw new BadRequestException('URL does not point to an HTML document');
     }
 
-    const html = await response.text();
+    const html = await this.readHtml(response);
 
-    const $ = cheerio.load(html);
+    const $ = cheerio.load(this.pickMetadataTags(html));
 
     const finalUrl = response.url || normalizedUrl;
 
@@ -161,6 +166,33 @@ export class HtmlBookmarkMetadataFetcherAdapter implements BookmarkMetadataFetch
     }
 
     throw new BadRequestException('Too many redirects');
+  }
+
+  private async readHtml(response: Response): Promise<string> {
+    const decoder = new TextDecoder();
+    let html = '';
+    let remainingBytes = MAX_HTML_BYTES;
+
+    try {
+      for await (const chunk of response.body ?? []) {
+        html += decoder.decode(chunk.subarray(0, remainingBytes), {
+          stream: true,
+        });
+        remainingBytes -= chunk.length;
+
+        if (remainingBytes <= 0) break;
+      }
+    } catch {
+      throw new BadRequestException('Unable to fetch bookmark metadata');
+    }
+
+    return html;
+  }
+
+  private pickMetadataTags(html: string): string {
+    return (html.match(COMMENTS_SCRIPTS_AND_METADATA_TAGS) ?? [])
+      .filter((tag) => METADATA_TAG.test(tag))
+      .join('');
   }
 
   private async assertSafeUrl(value: string): Promise<void> {
