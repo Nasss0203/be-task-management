@@ -210,7 +210,10 @@ describe('GetPublicPageHandler database views', () => {
     ],
   });
 
-  const run = async (databasePageId: string) => {
+  const run = async (
+    databasePageId: string,
+    source: unknown = snapshot(databasePageId),
+  ) => {
     const handler = new GetPublicPageHandler(
       {
         findActiveBySubdomain: jest.fn().mockResolvedValue({
@@ -233,9 +236,7 @@ describe('GetPublicPageHandler database views', () => {
       } as unknown as PublicationAvailabilityService,
       { authorize: jest.fn() } as unknown as AuthorizationService,
       {
-        getDatabaseSnapshot: jest
-          .fn()
-          .mockResolvedValue(snapshot(databasePageId)),
+        getDatabaseSnapshot: jest.fn().mockResolvedValue(source),
       } as unknown as DatabaseSnapshotReaderPort,
       siteTheme,
     );
@@ -252,6 +253,83 @@ describe('GetPublicPageHandler database views', () => {
       view: { name: 'All tasks', properties: [{ propertyId: 'p-name' }] },
       rows: [{ id: 'row-1', values: [{ value: 'Ship it' }] }],
     });
+  });
+
+  it('sends only the columns the published view shows', async () => {
+    const source = snapshot('page-id');
+    const [name] = source.properties;
+    const [nameInView] = source.views[0].properties;
+    const column = (id: string) => ({
+      ...name,
+      id,
+      name: `${id} column`,
+      type: 'SELECT',
+      isHideable: true,
+      options: [
+        {
+          id: `${id}-option`,
+          propertyId: id,
+          name: `${id} option`,
+          color: null,
+          position: 'a',
+        },
+      ],
+    });
+    const cell = (propertyId: string) => ({
+      id: `cell-${propertyId}`,
+      rowId: 'row-1',
+      propertyId,
+      value: `${propertyId}-option`,
+    });
+
+    const result = await run('page-id', {
+      ...source,
+      properties: [
+        name,
+        column('shown'),
+        column('hidden'),
+        column('unconfigured'),
+      ],
+      rows: [
+        {
+          ...source.rows[0],
+          values: [
+            ...source.rows[0].values,
+            cell('shown'),
+            cell('hidden'),
+            cell('unconfigured'),
+          ],
+        },
+      ],
+      views: [
+        {
+          ...source.views[0],
+          properties: [
+            { ...nameInView, visible: false },
+            { ...nameInView, id: 'vs', propertyId: 'shown', visible: true },
+            { ...nameInView, id: 'vh', propertyId: 'hidden', visible: false },
+          ],
+        },
+      ],
+    });
+    const database = result.blocks[0].database!;
+
+    expect(database.properties.map(({ id }) => id)).toEqual([
+      'p-name',
+      'shown',
+    ]);
+    expect(database.properties[1].options).toEqual([
+      { id: 'shown-option', name: 'shown option', color: null },
+    ]);
+    expect(database.view.properties.map((item) => item.propertyId)).toEqual([
+      'p-name',
+      'shown',
+    ]);
+    expect(database.rows[0].values).toEqual([
+      { propertyId: 'p-name', value: 'Ship it' },
+      { propertyId: 'shown', value: 'shown-option' },
+    ]);
+    expect(JSON.stringify(result)).not.toMatch(/hidden|unconfigured/);
   });
 
   it('hides a linked view of a database from another page', async () => {
