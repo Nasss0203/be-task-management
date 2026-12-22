@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
+import { activeTransactionManager } from 'src/common/helper/unit-work.typeorm';
 import type {
   PageGeneralAccessContext,
   PageGeneralAccessReader,
@@ -17,7 +18,9 @@ export class TypeOrmPageGeneralAccessReader implements PageGeneralAccessReader {
   constructor(private readonly dataSource: DataSource) {}
 
   async findByPageId(pageId: string): Promise<PageGeneralAccessContext | null> {
-    const rows = await this.dataSource.query<PageGeneralAccessRow[]>(
+    const rows = await (activeTransactionManager() ?? this.dataSource).query<
+      PageGeneralAccessRow[]
+    >(
       `
         WITH RECURSIVE page_ancestors AS (
           SELECT

@@ -91,6 +91,8 @@ export class RepublishSiteHandler {
       await this.entitlements.assertWithinLimit(
         site.getWorkspaceId(),
         BillingFeatureCode.PUBLIC_PAGE,
+        1,
+        manager,
       );
 
       publication = await this.pagePublicationRepository.findBySiteAndPage(

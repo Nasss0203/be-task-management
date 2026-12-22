@@ -12,6 +12,11 @@ type TransactionScope = {
 
 const transactionAls = new AsyncLocalStorage<TransactionScope>();
 
+export function activeTransactionManager(): EntityManager | undefined {
+  const scope = transactionAls.getStore();
+  return scope?.state === 'open' ? scope.manager : undefined;
+}
+
 @Injectable()
 export class TypeOrmUnitOfWork implements UnitOfWork {
   private readonly logger = new Logger(TypeOrmUnitOfWork.name);

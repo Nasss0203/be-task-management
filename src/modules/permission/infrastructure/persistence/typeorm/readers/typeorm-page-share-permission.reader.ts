@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
+import { activeTransactionManager } from 'src/common/helper/unit-work.typeorm';
 import type {
   EffectivePageShare,
   PageSharePermissionReader,
@@ -20,7 +21,9 @@ export class TypeOrmPageSharePermissionReader implements PageSharePermissionRead
     pageId: string,
     userId: string,
   ): Promise<EffectivePageShare | null> {
-    const rows = await this.dataSource.query<PageShareAccessRow[]>(
+    const rows = await (activeTransactionManager() ?? this.dataSource).query<
+      PageShareAccessRow[]
+    >(
       `
         WITH RECURSIVE page_ancestors AS (
           SELECT

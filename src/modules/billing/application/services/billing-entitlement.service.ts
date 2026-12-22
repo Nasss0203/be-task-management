@@ -64,15 +64,17 @@ export class BillingEntitlementService implements WorkspaceEntitlementPort {
     now = new Date(),
     context?: PersistenceContext,
   ): Promise<WorkspaceEntitlementsResponseDto> {
-    const subscription =
-      await this.subscriptionRepository.findByWorkspaceId(workspaceId);
+    const subscription = await this.subscriptionRepository.findByWorkspaceId(
+      workspaceId,
+      context,
+    );
     const paidPeriod = this.resolvePaidPeriod(subscription, now);
-    const plan = await this.resolvePlan(subscription, paidPeriod);
+    const plan = await this.resolvePlan(subscription, paidPeriod, context);
     const usagePeriod = paidPeriod ?? this.calendarMonth(now);
 
     const [features, planFeatures, usage, grantedLimits] = await Promise.all([
-      this.featureRepository.findAll(),
-      this.planFeatureRepository.findByPlanId(plan.getId()),
+      this.featureRepository.findAll(context),
+      this.planFeatureRepository.findByPlanId(plan.getId(), context),
       this.usageReader.getUsage(workspaceId, usagePeriod, now, context),
       this.limitRequestRepository.findGrantedLimits(
         workspaceId,
@@ -127,7 +129,7 @@ export class BillingEntitlementService implements WorkspaceEntitlementPort {
     increment = 1,
     context?: PersistenceContext,
   ): Promise<void> {
-    if (context) {
+    if (context && feature !== BillingFeatureCode.PUBLIC_PAGE) {
       await this.usageReader.lockWorkspace(workspaceId, context);
     }
 
@@ -190,6 +192,7 @@ export class BillingEntitlementService implements WorkspaceEntitlementPort {
   private async resolvePlan(
     subscription: WorkspaceSubscription | null,
     paidPeriod: PaidPeriod | null,
+    context?: PersistenceContext,
   ): Promise<BillingPlan> {
     const isUnexpiredPlan =
       paidPeriod !== null ||
@@ -199,8 +202,8 @@ export class BillingEntitlementService implements WorkspaceEntitlementPort {
 
     const plan =
       isUnexpiredPlan && subscription
-        ? await this.planRepository.findById(subscription.getPlanId())
-        : await this.planRepository.findByCode(FREE_PLAN_CODE);
+        ? await this.planRepository.findById(subscription.getPlanId(), context)
+        : await this.planRepository.findByCode(FREE_PLAN_CODE, context);
 
     if (!plan) {
       throw new InternalServerErrorException(

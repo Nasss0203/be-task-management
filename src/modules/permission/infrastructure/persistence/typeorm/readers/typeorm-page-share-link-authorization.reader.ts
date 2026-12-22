@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
+import { activeTransactionManager } from 'src/common/helper/unit-work.typeorm';
 import { PageShareLinkTokenService } from 'src/shared/security/page-share-link-token.service';
 
 import { PageShareLinkOrmEntity } from 'src/modules/content/infrastructure/persistence/typeorm/entities/page-share-link.orm-entity';
@@ -45,7 +46,10 @@ export class TypeOrmPageShareLinkAuthorizationReader implements PageShareLinkAut
     /**
      * 2. Tìm PageShareLink.
      */
-    const shareLink = await this.pageShareLinkRepo.findOne({
+    const shareLink = await (
+      activeTransactionManager()?.getRepository(PageShareLinkOrmEntity) ??
+      this.pageShareLinkRepo
+    ).findOne({
       where: {
         id: verified.linkId,
       },

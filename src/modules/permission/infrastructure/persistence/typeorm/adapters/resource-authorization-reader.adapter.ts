@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
 
+import { activeTransactionManager } from 'src/common/helper/unit-work.typeorm';
 import {
   ResourceAuthorizationContext,
   ResourceAuthorizationReader,
@@ -23,7 +24,10 @@ export class TypeOrmResourceAuthorizationReader implements ResourceAuthorization
   async findPageContext(
     pageId: string,
   ): Promise<ResourceAuthorizationContext | null> {
-    const page = await this.pageRepository.findOne({
+    const page = await (
+      activeTransactionManager()?.getRepository(PageOrmEntity) ??
+      this.pageRepository
+    ).findOne({
       where: {
         id: pageId,
         deletedAt: IsNull(),
@@ -51,7 +55,10 @@ export class TypeOrmResourceAuthorizationReader implements ResourceAuthorization
   async findPageBlockContext(
     blockId: string,
   ): Promise<ResourceAuthorizationContext | null> {
-    const block = await this.pageBlockRepository.findOne({
+    const block = await (
+      activeTransactionManager()?.getRepository(PageBlockOrmEntity) ??
+      this.pageBlockRepository
+    ).findOne({
       where: {
         id: blockId,
         deleted_at: IsNull(),

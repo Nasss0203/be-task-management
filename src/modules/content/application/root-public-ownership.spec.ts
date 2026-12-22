@@ -316,7 +316,12 @@ describe('root-owned public sites', () => {
     );
 
     await expect(publishRoot(home)).rejects.toBeInstanceOf(ForbiddenException);
-    expect(assertWithinLimit).toHaveBeenCalledWith(workspace, 'PUBLIC_PAGE');
+    expect(assertWithinLimit).toHaveBeenCalledWith(
+      workspace,
+      'PUBLIC_PAGE',
+      1,
+      context,
+    );
     expect(sites.size).toBe(0);
     expect(publications.size).toBe(0);
   });

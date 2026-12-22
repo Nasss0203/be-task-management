@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
+import { activeTransactionManager } from 'src/common/helper/unit-work.typeorm';
 import {
   TeamspacePermissionReader,
   TeamspacePermissionResource,
@@ -25,7 +26,10 @@ export class TypeOrmTeamspacePermissionReader implements TeamspacePermissionRead
   async findTeamspace(
     teamspaceId: string,
   ): Promise<TeamspacePermissionResource | null> {
-    const teamspace = await this.teamspaceRepository
+    const teamspace = await (
+      activeTransactionManager()?.getRepository(TeamspaceOrmEntity) ??
+      this.teamspaceRepository
+    )
       .createQueryBuilder('teamspace')
       .innerJoin(
         'teamspace.workspace',
@@ -52,7 +56,10 @@ export class TypeOrmTeamspacePermissionReader implements TeamspacePermissionRead
     teamspaceId: string,
     userId: string,
   ): Promise<TeamspacePermissionSubject | null> {
-    const membership = await this.teamspaceMemberRepository
+    const membership = await (
+      activeTransactionManager()?.getRepository(TeamspaceMemberOrmEntity) ??
+      this.teamspaceMemberRepository
+    )
       .createQueryBuilder('teamspaceMember')
       .innerJoin('teamspaceMember.workspaceMember', 'workspaceMember')
       .select('teamspaceMember.teamspaceId', 'teamspaceId')

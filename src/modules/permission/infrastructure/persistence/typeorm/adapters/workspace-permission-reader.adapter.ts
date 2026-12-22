@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { activeTransactionManager } from 'src/common/helper/unit-work.typeorm';
 import {
   WorkspacePermissionReader,
   WorkspacePermissionSubject,
@@ -18,7 +19,10 @@ export class TypeOrmWorkspacePermissionReader implements WorkspacePermissionRead
     workspaceId: string,
     userId: string,
   ): Promise<WorkspacePermissionSubject | null> {
-    const membership = await this.workspaceMemberRepository.findOne({
+    const membership = await (
+      activeTransactionManager()?.getRepository(WorkspaceMemberOrmEntity) ??
+      this.workspaceMemberRepository
+    ).findOne({
       select: {
         workspaceId: true,
         userId: true,

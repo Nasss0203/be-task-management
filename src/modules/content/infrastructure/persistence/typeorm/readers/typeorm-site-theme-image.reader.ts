@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { activeTransactionManager } from 'src/common/helper/unit-work.typeorm';
 import type {
   SiteThemeImage,
   SiteThemeImageReader,
@@ -22,7 +23,9 @@ export class TypeOrmSiteThemeImageReader implements SiteThemeImageReader {
   ): Promise<SiteThemeImage[]> {
     if (attachmentIds.length === 0) return [];
 
-    const rows = await this.dataSource.query<SiteThemeImageRawRow[]>(
+    const rows = await (activeTransactionManager() ?? this.dataSource).query<
+      SiteThemeImageRawRow[]
+    >(
       `
         SELECT
           attachment.id AS "id",

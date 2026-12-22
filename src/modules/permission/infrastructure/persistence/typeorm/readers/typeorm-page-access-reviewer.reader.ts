@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
+import { activeTransactionManager } from 'src/common/helper/unit-work.typeorm';
 import { ResourceAccessLevel } from 'src/modules/content/domain/constants/resource-access-level.constant';
 import { PageAccessReviewerReader } from 'src/modules/permission/application/ports/page-access-reviewer-reader.port';
 import type { PageGeneralAccessReader } from 'src/modules/permission/application/ports/page-general-access-reader.port';
@@ -26,10 +27,12 @@ export class TypeOrmPageAccessReviewerReader implements PageAccessReviewerReader
   ) {}
 
   async findReviewerIds(pageId: string): Promise<string[]> {
+    const database = activeTransactionManager() ?? this.dataSource;
+
     /**
      * 1. Lấy context của Page.
      */
-    const pageRows = await this.dataSource.query<PageContextRow[]>(
+    const pageRows = await database.query<PageContextRow[]>(
       `
         SELECT
           id,
@@ -57,7 +60,7 @@ export class TypeOrmPageAccessReviewerReader implements PageAccessReviewerReader
      * Workspace OWNER có PAGE_SHARE_UPDATE.
      */
     if (!page.teamspace_id) {
-      const workspaceOwners = await this.dataSource.query<UserIdRow[]>(
+      const workspaceOwners = await database.query<UserIdRow[]>(
         `
           SELECT user_id
           FROM workspace_members
@@ -79,7 +82,7 @@ export class TypeOrmPageAccessReviewerReader implements PageAccessReviewerReader
      * Chỉ xét khi Page thuộc Teamspace còn tồn tại.
      */
     if (page.teamspace_id) {
-      const teamspaceOwners = await this.dataSource.query<UserIdRow[]>(
+      const teamspaceOwners = await database.query<UserIdRow[]>(
         `
             SELECT DISTINCT wm.user_id
             FROM teamspace_members tm
@@ -122,7 +125,7 @@ export class TypeOrmPageAccessReviewerReader implements PageAccessReviewerReader
      * Effective của B phải là EDITOR,
      * nên B không phải reviewer.
      */
-    const fullAccessShares = await this.dataSource.query<UserIdRow[]>(
+    const fullAccessShares = await database.query<UserIdRow[]>(
       `
           WITH RECURSIVE page_chain AS (
             SELECT
@@ -183,7 +186,7 @@ export class TypeOrmPageAccessReviewerReader implements PageAccessReviewerReader
       !page.teamspace_id &&
       generalAccess?.workspaceAccessLevel === ResourceAccessLevel.FULL_ACCESS
     ) {
-      const workspaceMembers = await this.dataSource.query<UserIdRow[]>(
+      const workspaceMembers = await database.query<UserIdRow[]>(
         `
             SELECT user_id
             FROM workspace_members
