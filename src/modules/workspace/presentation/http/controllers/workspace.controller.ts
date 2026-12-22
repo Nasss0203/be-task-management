@@ -218,7 +218,11 @@ export class WorkspacesController {
 
   @Patch(':workspaceId/restore')
   @StrictWriteRateLimit()
-  @WorkspaceContext({ source: 'param', key: 'workspaceId' })
+  @WorkspaceContext({
+    source: 'param',
+    key: 'workspaceId',
+    includeDeleted: true,
+  })
   @RequirePermissions(PERMISSIONS.WORKSPACE_DELETE)
   @ResponseMessage('Workspace restored')
   async restoreWorkspace(
@@ -232,7 +236,11 @@ export class WorkspacesController {
 
   @Delete(':workspaceId/permanent')
   @StrictWriteRateLimit()
-  @WorkspaceContext({ source: 'param', key: 'workspaceId' })
+  @WorkspaceContext({
+    source: 'param',
+    key: 'workspaceId',
+    includeDeleted: true,
+  })
   @RequirePermissions(PERMISSIONS.WORKSPACE_DELETE)
   @ResponseMessage('Workspace deleted permanently')
   async permanentlyDeleteWorkspace(

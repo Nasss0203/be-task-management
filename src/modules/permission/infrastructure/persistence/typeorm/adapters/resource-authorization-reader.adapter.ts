@@ -27,18 +27,18 @@ export class TypeOrmResourceAuthorizationReader implements ResourceAuthorization
     const page = await (
       activeTransactionManager()?.getRepository(PageOrmEntity) ??
       this.pageRepository
-    ).findOne({
-      where: {
-        id: pageId,
-        deletedAt: IsNull(),
-      },
-      select: {
-        id: true,
-        workspace_id: true,
-        teamspace_id: true,
-        lockedAt: true,
-      },
-    });
+    )
+      .createQueryBuilder('page')
+      .innerJoin('page.workspace', 'workspace', 'workspace.deleted_at IS NULL')
+      .select([
+        'page.id',
+        'page.workspace_id',
+        'page.teamspace_id',
+        'page.lockedAt',
+      ])
+      .where('page.id = :pageId', { pageId })
+      .andWhere('page.deleted_at IS NULL')
+      .getOne();
 
     if (!page) {
       return null;

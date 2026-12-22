@@ -321,6 +321,11 @@ export class TypeOrmPageRepository implements PageRepository {
         `,
         { userId, membershipType: WorkspaceMembershipType.MEMBER },
       )
+      .innerJoin(
+        'workspaces',
+        'workspace',
+        'workspace.id = page.workspace_id AND workspace.deleted_at IS NULL',
+      )
 
       /**
        * Nếu Page thuộc Teamspace,

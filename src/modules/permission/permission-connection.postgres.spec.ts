@@ -33,7 +33,6 @@ import { ResourceAccessLevel } from 'src/modules/content/domain/constants/resour
 import { ActivityPageActivityRecorder } from 'src/modules/content/infrastructure/activity/page-activity.recorder';
 import { PageBlockOrmEntity } from 'src/modules/content/infrastructure/persistence/typeorm/entities/page-block.orm-entity';
 import { PagePublicationOrmEntity } from 'src/modules/content/infrastructure/persistence/typeorm/entities/page-publication.orm-entity';
-import { PageShareLinkOrmEntity } from 'src/modules/content/infrastructure/persistence/typeorm/entities/page-share-link.orm-entity';
 import { PageOrmEntity } from 'src/modules/content/infrastructure/persistence/typeorm/entities/page.orm-entity';
 import { PublishedSiteOrmEntity } from 'src/modules/content/infrastructure/persistence/typeorm/entities/published-site.orm-entity';
 import { TypeOrmPageBlockRepository } from 'src/modules/content/infrastructure/persistence/typeorm/repositories/typeorm-page-block.repository';
@@ -47,8 +46,6 @@ import { TypeOrmTemplateAnalyticsEventRepository } from 'src/modules/marketplace
 import { TypeOrmTemplateEntitlementRepository } from 'src/modules/marketplace/infrastructure/persistence/typeorm/repositories/typeorm-template-entitlement.repository';
 import { TypeOrmTemplateListingRepository } from 'src/modules/marketplace/infrastructure/persistence/typeorm/repositories/typeorm-template-listing.repository';
 import { TypeOrmTemplateMarketplaceReleaseRepository } from 'src/modules/marketplace/infrastructure/persistence/typeorm/repositories/typeorm-template-marketplace-release.repository';
-import { TeamspaceMemberOrmEntity } from 'src/modules/teamspace/infrastructure/persistence/typeorm/entities/teamspace-member.orm-entity';
-import { TeamspaceOrmEntity } from 'src/modules/teamspace/infrastructure/persistence/typeorm/entities/teamspace.orm-entity';
 import { UseTemplateCommand } from 'src/modules/template/application/commands/page-template/use-template/use-template.command';
 import { UseTemplateHandler } from 'src/modules/template/application/commands/page-template/use-template/use-template.handler';
 import { TypeOrmPageTemplateBlockRepository } from 'src/modules/template/infrastructure/persistence/typeorm/repositories/typeorm-page-template-block.repository';
@@ -57,14 +54,9 @@ import { TypeOrmPageTemplateRepository } from 'src/modules/template/infrastructu
 import { TypeOrmTemplateVersionRepository } from 'src/modules/template/infrastructure/persistence/typeorm/repositories/typeorm-template-version.repository';
 import { WorkspaceMemberOrmEntity } from 'src/modules/workspace/infrastructure/persistence/typeorm/entities/workspace-member.orm-entity';
 import { TypeOrmWorkspaceMemberRepository } from 'src/modules/workspace/infrastructure/persistence/typeorm/repositories/typeorm-workspace-member.repository';
-import { AuthorizationService } from './application/services/authorization.service';
+import type { AuthorizationService } from './application/services/authorization.service';
+import { createAuthorizationService } from './authorization.fixture';
 import { PERMISSIONS } from './domain/permissions/permission-code';
-import { TypeOrmResourceAuthorizationReader } from './infrastructure/persistence/typeorm/adapters/resource-authorization-reader.adapter';
-import { TypeOrmTeamspacePermissionReader } from './infrastructure/persistence/typeorm/adapters/teamspace-permission-reader.adapter';
-import { TypeOrmWorkspacePermissionReader } from './infrastructure/persistence/typeorm/adapters/workspace-permission-reader.adapter';
-import { TypeOrmPageGeneralAccessReader } from './infrastructure/persistence/typeorm/readers/typeorm-page-general-access.reader';
-import { TypeOrmPageShareLinkAuthorizationReader } from './infrastructure/persistence/typeorm/readers/typeorm-page-share-link-authorization.reader';
-import { TypeOrmPageSharePermissionReader } from './infrastructure/persistence/typeorm/readers/typeorm-page-share-permission.reader';
 
 describe('Handlers on a pool with one connection', () => {
   const realtime = { publish: jest.fn() } as never;
@@ -86,27 +78,7 @@ describe('Handlers on a pool with one connection', () => {
     workspaceId = await createWorkspace(db, ownerId, 'pool');
 
     uow = new TypeOrmUnitOfWork(db);
-    const generalAccess = new TypeOrmPageGeneralAccessReader(db);
-    authorization = new AuthorizationService(
-      new TypeOrmWorkspacePermissionReader(
-        db.getRepository(WorkspaceMemberOrmEntity),
-      ),
-      new TypeOrmTeamspacePermissionReader(
-        db.getRepository(TeamspaceOrmEntity),
-        db.getRepository(TeamspaceMemberOrmEntity),
-      ),
-      new TypeOrmResourceAuthorizationReader(
-        db.getRepository(PageOrmEntity),
-        db.getRepository(PageBlockOrmEntity),
-      ),
-      new TypeOrmPageSharePermissionReader(db),
-      generalAccess,
-      new TypeOrmPageShareLinkAuthorizationReader(
-        db.getRepository(PageShareLinkOrmEntity),
-        generalAccess,
-        {} as never,
-      ),
-    );
+    authorization = createAuthorizationService(db);
     pages = new TypeOrmPageRepository(db.getRepository(PageOrmEntity), {
       notify: jest.fn(),
     });

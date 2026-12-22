@@ -2,6 +2,7 @@ export type AuthorizationTarget =
   | {
       type: 'workspace';
       id: string;
+      includeDeleted?: boolean;
     }
   | {
       type: 'teamspace';

@@ -12,5 +12,6 @@ export interface WorkspacePermissionReader {
   findMembership(
     workspaceId: string,
     userId: string,
+    includeDeletedWorkspace?: boolean,
   ): Promise<WorkspacePermissionSubject | null>;
 }

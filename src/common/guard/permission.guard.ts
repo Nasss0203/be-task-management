@@ -166,6 +166,7 @@ export class PermissionGuard implements CanActivate {
       return {
         type: 'workspace',
         id: workspaceId,
+        includeDeleted: workspaceContext?.includeDeleted,
       };
     }
 

@@ -78,7 +78,12 @@ export class AuthorizationService {
 
     switch (target.type) {
       case 'workspace':
-        return this.authorizeWorkspace(userId, target.id, permissions);
+        return this.authorizeWorkspace(
+          userId,
+          target.id,
+          permissions,
+          target.includeDeleted,
+        );
 
       case 'teamspace':
         return this.authorizeTeamspace(
@@ -431,10 +436,12 @@ export class AuthorizationService {
     userId: string,
     workspaceId: string,
     permissions: readonly PermissionCode[],
+    includeDeleted?: boolean,
   ): Promise<boolean> {
     const membership = await this.workspacePermissionReader.findMembership(
       workspaceId,
       userId,
+      includeDeleted,
     );
 
     if (

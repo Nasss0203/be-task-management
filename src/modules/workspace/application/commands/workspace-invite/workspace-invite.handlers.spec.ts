@@ -107,6 +107,7 @@ function setup(invite: WorkspaceInvite | null = null) {
     save: jest.fn((value: WorkspaceMember) => Promise.resolve(value)),
   };
   const workspaces = {
+    findById: jest.fn().mockResolvedValue({}),
     findByUserIdAndWorkspaceId: jest
       .fn()
       .mockResolvedValue({ getName: () => 'Team' }),
@@ -173,6 +174,7 @@ function setup(invite: WorkspaceInvite | null = null) {
       activities as never,
       entitlements as never,
       realtime as never,
+      workspaces as never,
     ),
     decline: new DeclineWorkspaceInviteHandler(
       invites as never,
