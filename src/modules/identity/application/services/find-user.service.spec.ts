@@ -9,7 +9,6 @@ describe('FindUserServiceImpl', () => {
     findUserByUsername: jest.fn(),
     findUserByEmail: jest.fn(),
     findUserById: jest.fn(),
-    searchUsers: jest.fn(),
     searchInviteUsers: jest.fn(),
   };
 
@@ -63,15 +62,6 @@ describe('FindUserServiceImpl', () => {
       const result = await service.findUserById('u-1');
       expect(mockFindUserRepository.findUserById).toHaveBeenCalledWith('u-1');
       expect(result).toEqual({ id: 'u-1' });
-    });
-  });
-
-  describe('searchUsers', () => {
-    it('should return users', async () => {
-      mockFindUserRepository.searchUsers.mockResolvedValue([{ id: 'u-1' }]);
-      const result = await service.searchUsers('test');
-      expect(mockFindUserRepository.searchUsers).toHaveBeenCalledWith('test');
-      expect(result).toEqual([{ id: 'u-1' }]);
     });
   });
 

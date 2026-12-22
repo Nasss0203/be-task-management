@@ -96,7 +96,6 @@ const createUserRepositoryMock = (): jest.Mocked<UserRepository> => ({
   findUserByUsername: jest.fn(),
   findUserByEmail: jest.fn(),
   findUserById: jest.fn(),
-  searchUsers: jest.fn(),
   searchInviteUsers: jest.fn(),
   createLocalUser: jest.fn(),
   createGoogleUser: jest.fn(),

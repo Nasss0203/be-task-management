@@ -1,8 +1,6 @@
 import { SystemRole } from 'src/modules/identity/identity.types';
-import { PersistenceContext } from 'src/shared/infrastructure/persistence/persistence-context';
 
 import { UserModel } from '../../domain/aggregates/user/user.model';
-import { SearchUsersOutput } from '../../domain/repositories/user.repository';
 
 export type InviteUserSuggestionStatus =
   | 'CAN_INVITE'
@@ -33,11 +31,6 @@ export interface FindUserService {
   findUserById(id: string): Promise<UserModel | null>;
 
   findSystemRoleById(id: string): Promise<SystemRole | null>;
-
-  searchUsers(
-    keyword: string,
-    context?: PersistenceContext,
-  ): Promise<SearchUsersOutput[]>;
 
   searchInviteUsers(
     input: SearchInviteUsersServiceInput,

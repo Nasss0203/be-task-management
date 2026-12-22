@@ -204,22 +204,4 @@ export class MailService {
       },
     });
   }
-
-  async templateInviteMember(): Promise<void> {
-    await this.sendEmailTemplates({
-      to: 'anhnamnguyen0203@gmail.com',
-      subject: 'Test',
-      template: 'invite-member',
-      context: {
-        recipientName: 'Anh Nam',
-        workspaceName: 'Task Management',
-        inviterName: 'Nass',
-        roleName: 'MEMBER',
-        acceptUrl: 'http://localhost:3000/invite/accept?token=test-token',
-        expiredAt: '7 ngày kể từ lúc nhận email',
-        year: new Date().getFullYear(),
-        appName: 'Task Management',
-      },
-    });
-  }
 }

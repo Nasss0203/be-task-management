@@ -5,12 +5,10 @@ import {
   Get,
   HttpCode,
   HttpStatus,
-  Inject,
   ParseFilePipeBuilder,
   Patch,
   Post,
   Put,
-  Query,
   Req,
   Res,
   UploadedFile,
@@ -31,15 +29,11 @@ import {
 import { ResponseMessage } from 'src/common/decorator/response-message.decorator';
 import { ChangePasswordDto } from 'src/modules/identity/application/dto/account/change-password.dto';
 import { UpdateAccountDto } from 'src/modules/identity/application/dto/account/update-account.dto';
-import { UserSearchDto } from 'src/modules/identity/application/dto/user/user-search.dto';
-import { SearchUsersHandler } from 'src/modules/identity/application/queries/user/search-users/search-users.handler';
-import { SearchUsersQuery } from 'src/modules/identity/application/queries/user/search-users/search-users.query';
 import {
   AccountService,
   type AccountResponse,
 } from 'src/modules/identity/application/services/account.service';
 
-import { IDENTITY_TYPES } from 'src/modules/identity/identity.types';
 import { authClientOf } from 'src/modules/identity/presentation/http/auth-client';
 import { type IAuth } from 'src/types/auth';
 
@@ -48,19 +42,9 @@ export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 @Controller('users')
 export class UsersController {
   constructor(
-    @Inject(IDENTITY_TYPES.applications.SearchUsersHandler)
-    private readonly searchUsersHandler: SearchUsersHandler,
     private readonly accountService: AccountService,
     private readonly configService: ConfigService,
   ) {}
-
-  @Get('search')
-  async searchUsers(
-    @Query('query')
-    keyword: string,
-  ): Promise<UserSearchDto[]> {
-    return this.searchUsersHandler.execute(new SearchUsersQuery(keyword ?? ''));
-  }
 
   @Get('me')
   @ReadRateLimit()
