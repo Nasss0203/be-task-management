@@ -201,7 +201,10 @@ export class TypeOrmWorkspaceMemberRepository implements WorkspaceMemberReposito
     context?: PersistenceContext,
   ): Promise<void> {
     await this.getRepo(context).query(
-      `SELECT id FROM workspace_members WHERE workspace_id = $1 AND user_id = ANY($2::uuid[]) ORDER BY id FOR UPDATE`,
+      `SELECT id FROM workspace_members
+       WHERE workspace_id = $1
+         AND (user_id = ANY($2::uuid[]) OR role_name = 'OWNER')
+       ORDER BY id FOR UPDATE`,
       [workspaceId, userIds],
     );
   }

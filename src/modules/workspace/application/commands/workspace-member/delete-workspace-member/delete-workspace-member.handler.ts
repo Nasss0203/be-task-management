@@ -91,13 +91,11 @@ export class DeleteWorkspaceMemberHandler {
       async (manager) => {
         const isSelfLeave = command.actorId === command.userId;
 
-        if (!isSelfLeave) {
-          await this.workspaceMemberRepository.lockMembersForUpdate(
-            command.workspaceId,
-            [command.userId, command.actorId],
-            manager,
-          );
-        }
+        await this.workspaceMemberRepository.lockMembersForUpdate(
+          command.workspaceId,
+          [command.userId, command.actorId],
+          manager,
+        );
 
         const targetMember =
           await this.workspaceMemberRepository.findByWorkspaceAndUser(
