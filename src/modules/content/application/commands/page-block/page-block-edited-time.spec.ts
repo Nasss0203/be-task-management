@@ -66,6 +66,8 @@ describe('page block commands mark the Page edited', () => {
     blocks = [block('a', 0), block('b', 1)];
     const active = () => blocks.filter((item) => !item.getDeletedAt());
     repo = {
+      lockPageOrder: jest.fn(),
+      lockPageOrderOfBlock: jest.fn(),
       findById: jest.fn((id: string) =>
         Promise.resolve(active().find((item) => item.getId() === id) ?? null),
       ),

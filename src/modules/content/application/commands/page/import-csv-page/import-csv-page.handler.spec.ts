@@ -45,7 +45,10 @@ describe('ImportCsvPageHandler', () => {
   };
 
   const pageRepo = { findById: jest.fn(), touch: jest.fn() };
-  const pageBlockRepo = { findLastSibling: jest.fn() };
+  const pageBlockRepo = {
+    lockPageOrder: jest.fn(),
+    findLastSibling: jest.fn(),
+  };
   const createPage = {
     execute: jest
       .fn<Promise<{ id: string }>, [CreatePageCommand, unknown]>()

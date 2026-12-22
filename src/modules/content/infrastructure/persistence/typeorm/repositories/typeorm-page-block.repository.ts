@@ -3,11 +3,14 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { PageBlock } from 'src/modules/content/domain/entities/page-block.entity';
 import type { PageBlockRepository } from 'src/modules/content/domain/repositories/page-block.repository';
 import { PageBlockType } from 'src/shared/domain/page-block-type.enum';
+import { lockPageBlockOrder } from 'src/shared/infrastructure/persistence/page-block-order-lock';
 import { PersistenceContext } from 'src/shared/infrastructure/persistence/persistence-context';
 import type { Repository, SelectQueryBuilder } from 'typeorm';
-import { EntityManager } from 'typeorm';
+import { EntityManager, IsNull, MoreThanOrEqual } from 'typeorm';
 import { PageBlockOrmEntity } from '../entities/page-block.orm-entity';
 import { PageBlockMapper } from '../mappers/page-block.mapper';
+
+const SHIFT_PARKING_OFFSET = 1_000_000_000;
 
 @Injectable()
 export class TypeOrmPageBlockRepository implements PageBlockRepository {
@@ -23,6 +26,27 @@ export class TypeOrmPageBlockRepository implements PageBlockRepository {
       return (context as EntityManager).getRepository(PageBlockOrmEntity);
     }
     return this.repo;
+  }
+
+  async lockPageOrder(
+    pageId: string,
+    context: PersistenceContext,
+  ): Promise<void> {
+    await lockPageBlockOrder(context as EntityManager, pageId);
+  }
+
+  async lockPageOrderOfBlock(
+    blockId: string,
+    context: PersistenceContext,
+  ): Promise<void> {
+    const block = await this.resolveRepo(context).findOne({
+      where: { id: blockId },
+      select: { id: true, page_id: true },
+      withDeleted: true,
+    });
+    if (block) {
+      await this.lockPageOrder(block.page_id, context);
+    }
   }
 
   async findById(
@@ -261,41 +285,19 @@ export class TypeOrmPageBlockRepository implements PageBlockRepository {
     context?: PersistenceContext,
   ): Promise<void> {
     const repo = this.resolveRepo(context);
-
-    const qb = this.whereSiblings(
-      repo.createQueryBuilder('block'),
-      pageId,
-      rowId,
-      parentBlockId,
-    ).andWhere('block.order_index >= :fromOrderIndex', {
-      fromOrderIndex,
+    const siblingsFrom = (orderIndex: number) => ({
+      page_id: pageId,
+      row_id: rowId ?? IsNull(),
+      parent_block_id: parentBlockId ?? IsNull(),
+      deleted_at: IsNull(),
+      order_index: MoreThanOrEqual(orderIndex),
     });
 
-    /**
-     * Quan trọng:
-     * lấy từ order_index lớn -> nhỏ.
-     *
-     * Ví dụ:
-     * 2, 3, 4
-     *
-     * Update:
-     * 4 -> 5
-     * 3 -> 4
-     * 2 -> 3
-     *
-     * Như vậy không đụng unique constraint.
-     */
-    const siblings = await qb.orderBy('block.order_index', 'DESC').getMany();
-
-    for (const sibling of siblings) {
-      await repo.update(
-        {
-          id: sibling.id,
-        },
-        {
-          order_index: sibling.order_index + 1,
-        },
-      );
-    }
+    await repo.update(siblingsFrom(fromOrderIndex), {
+      order_index: () => `order_index + ${SHIFT_PARKING_OFFSET}`,
+    });
+    await repo.update(siblingsFrom(fromOrderIndex + SHIFT_PARKING_OFFSET), {
+      order_index: () => `order_index - ${SHIFT_PARKING_OFFSET - 1}`,
+    });
   }
 }

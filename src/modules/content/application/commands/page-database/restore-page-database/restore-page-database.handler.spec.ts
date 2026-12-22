@@ -40,6 +40,7 @@ function setup(blocks: PageBlock[]) {
   const pageBlockRepo = {
     findDatabaseViewBlocksByPageIds: jest.fn().mockResolvedValue(blocks),
     // Parent toggle is still deleted.
+    lockPageOrder: jest.fn(),
     findById: jest.fn().mockResolvedValue(null),
     findLastSibling: jest.fn().mockResolvedValue({ getOrderIndex: () => 7 }),
     save: jest.fn(),

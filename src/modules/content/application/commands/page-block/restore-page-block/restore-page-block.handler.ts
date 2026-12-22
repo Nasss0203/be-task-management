@@ -36,6 +36,7 @@ export class RestorePageBlockHandler {
 
   async execute(command: RestorePageBlockCommand): Promise<void> {
     await this.uow.runInTransaction(async (context) => {
+      await this.pageBlockRepo.lockPageOrderOfBlock(command.blockId, context);
       const block = await this.pageBlockRepo.findDeletedById(
         command.blockId,
         context,

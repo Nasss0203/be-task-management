@@ -39,6 +39,7 @@ export class ApplyPagePresetHandler {
     const preset = getPagePreset(command.preset);
 
     await this.uow.runInTransaction(async (context) => {
+      await this.pageBlockRepo.lockPageOrder(command.pageId, context);
       const page = await this.pageRepo.findById(command.pageId, context);
 
       if (!page) {

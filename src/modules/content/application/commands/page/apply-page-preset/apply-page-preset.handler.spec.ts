@@ -7,6 +7,7 @@ describe('ApplyPagePresetHandler', () => {
   const context = {};
   const existingBlock = { markAsDeleted: jest.fn() };
   const pageBlockRepo = {
+    lockPageOrder: jest.fn(),
     findByPageId: jest.fn().mockResolvedValue([existingBlock]),
     saveMany: jest.fn().mockResolvedValue([]),
   };

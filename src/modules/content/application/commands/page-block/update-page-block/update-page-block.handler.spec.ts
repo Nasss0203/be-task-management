@@ -31,6 +31,7 @@ describe('UpdatePageBlockHandler for database views', () => {
       deletedBy: null,
     });
     const repo = {
+      lockPageOrderOfBlock: jest.fn(),
       findById: jest.fn().mockResolvedValue(block),
       save: jest.fn((saved: PageBlock) => Promise.resolve(saved)),
     };
@@ -91,6 +92,7 @@ describe('UpdatePageBlockHandler mentions', () => {
       createdBy: 'owner',
     });
     const repo = {
+      lockPageOrderOfBlock: jest.fn(),
       findById: jest.fn().mockResolvedValue(block),
       save: jest.fn((saved: PageBlock) => Promise.resolve(saved)),
     };
@@ -154,6 +156,7 @@ describe('UpdatePageBlockHandler embeds', () => {
       createdBy: 'owner',
     });
     const repo = {
+      lockPageOrderOfBlock: jest.fn(),
       findById: jest.fn().mockResolvedValue(block),
       save: jest.fn((saved: PageBlock) => Promise.resolve(saved)),
     };

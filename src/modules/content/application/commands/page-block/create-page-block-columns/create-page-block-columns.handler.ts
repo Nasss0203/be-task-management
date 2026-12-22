@@ -42,6 +42,7 @@ export class CreatePageBlockColumnsHandler {
     command: CreatePageBlockColumnsCommand,
   ): Promise<PageBlockResponseDto> {
     return this.uow.runInTransaction(async (context) => {
+      await this.pageBlockRepo.lockPageOrder(command.pageId, context);
       const blocks = await this.loadBlocks(command, context);
       const ids = new Set(blocks.map((block) => block.getId()));
       const [anchor] = blocks;

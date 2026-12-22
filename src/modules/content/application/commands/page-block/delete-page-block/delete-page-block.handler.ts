@@ -43,6 +43,7 @@ export class DeletePageBlockHandler {
 
   async execute(command: DeletePageBlockCommand): Promise<void> {
     const deletedIds = await this.uow.runInTransaction(async (context) => {
+      await this.pageBlockRepo.lockPageOrderOfBlock(command.blockId, context);
       const block = await this.pageBlockRepo.findById(command.blockId, context);
       if (!block) {
         throw new NotFoundException('Page block not found');

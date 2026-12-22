@@ -49,6 +49,7 @@ export class MovePageBlockHandler {
 
   async execute(command: MovePageBlockCommand): Promise<PageBlockResponseDto> {
     return this.uow.runInTransaction(async (context) => {
+      await this.pageBlockRepo.lockPageOrderOfBlock(command.blockId, context);
       this.assertValidTargetOrderIndex(command.dto.target_order_index);
 
       const source = await this.pageBlockRepo.findById(
