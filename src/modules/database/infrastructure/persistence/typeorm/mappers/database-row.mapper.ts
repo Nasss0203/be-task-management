@@ -36,7 +36,7 @@ export class DatabaseRowMapper {
     });
   }
 
-  private static valueToOrm(domain: RowValue): RowValueOrmEntity {
+  static valueToOrm(domain: RowValue): RowValueOrmEntity {
     const orm = new RowValueOrmEntity();
 
     orm.id = domain.getId();

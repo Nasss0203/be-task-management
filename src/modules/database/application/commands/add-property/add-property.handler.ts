@@ -87,16 +87,18 @@ export class AddPropertyHandler {
         context,
       );
       for (const row of rows) {
-        row.setValue(
-          property,
-          new RowValue(
-            randomUUID(),
-            row.getId(),
-            property.getId(),
-            defaultOption.getId(),
+        await this.databaseRowRepository.saveValue(
+          row.setValue(
+            property,
+            new RowValue(
+              randomUUID(),
+              row.getId(),
+              property.getId(),
+              defaultOption.getId(),
+            ),
           ),
+          context,
         );
-        await this.databaseRowRepository.save(row, context);
       }
     }
 

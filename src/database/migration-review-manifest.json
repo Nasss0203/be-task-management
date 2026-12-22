@@ -356,6 +356,14 @@
     {
       "file": "1795640000000-add-user-contact-email.ts",
       "sha256": "7140c26f4ad23d108b0afc98a55a5cbd797e83d7342ed9162b1a049a844fb951"
+    },
+    {
+      "file": "1795650000000-lowercase-user-emails.ts",
+      "sha256": "77e13182c3f7c5952d9e5d1c1077fd7817c772972b77fa0d1d653892694f02d3"
+    },
+    {
+      "file": "1795660000000-unique-database-row-values.ts",
+      "sha256": "c714e4d105ab549df0c312e6459e6deb6f5ddd6264deab39aae4d9a1e61e60bd"
     }
   ]
 }

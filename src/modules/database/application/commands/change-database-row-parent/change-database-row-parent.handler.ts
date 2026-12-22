@@ -68,7 +68,10 @@ export class ChangeDatabaseRowParentHandler {
 
     const previousParentRowId = row.getParentRowId();
     row.changeParent(command.parentRowId);
-    await this.databaseRowRepository.save(row);
+    await this.databaseRowRepository.updateParent(
+      row.getId(),
+      row.getParentRowId(),
+    );
     if (previousParentRowId !== row.getParentRowId()) {
       await this.activityRecorder.record({
         actorId: command.actorId,

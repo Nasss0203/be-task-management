@@ -2,6 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 
 import { Database } from '../../../domain/aggregates/database/database.aggregate';
 import { DatabaseRow } from '../../../domain/aggregates/row/database-row.aggregate';
+import { RowValue } from '../../../domain/aggregates/row/row-value.entity';
 import { SetRowValueCommand } from './set-row-value.command';
 import { SetRowValueHandler } from './set-row-value.handler';
 
@@ -21,7 +22,7 @@ describe('SetRowValueHandler activity', () => {
   };
   const rowRepository = {
     findById: jest.fn(() => Promise.resolve(row)),
-    save: jest.fn(() => Promise.resolve()),
+    saveValue: jest.fn((value: RowValue) => Promise.resolve(value)),
   };
   const recorder = { record: jest.fn(() => Promise.resolve()) };
   const publisher = { publish: jest.fn() };
@@ -43,7 +44,10 @@ describe('SetRowValueHandler activity', () => {
       context,
     );
 
-    expect(rowRepository.save).toHaveBeenCalledWith(row, context);
+    expect(rowRepository.saveValue).toHaveBeenCalledWith(
+      row!.getValues()[0],
+      context,
+    );
     expect(recorder.record).toHaveBeenCalledWith(
       {
         actorId: 'user-1',
@@ -80,7 +84,7 @@ describe('SetRowValueHandler activity', () => {
     ).rejects.toBeInstanceOf(NotFoundException);
 
     row = DatabaseRow.create({ id: 'row', databaseId: 'db' });
-    rowRepository.save.mockRejectedValueOnce(new Error('write failed'));
+    rowRepository.saveValue.mockRejectedValueOnce(new Error('write failed'));
     await expect(
       handler.execute(new SetRowValueCommand('row', 'title', 'x', 'user-1')),
     ).rejects.toThrow('write failed');

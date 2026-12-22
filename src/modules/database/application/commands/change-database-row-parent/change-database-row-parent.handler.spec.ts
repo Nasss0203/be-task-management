@@ -14,7 +14,7 @@ describe('ChangeDatabaseRowParentHandler', () => {
       Promise.resolve(rows.find((item) => item.getId() === id) ?? null),
     ),
     findByDatabaseId: jest.fn(() => Promise.resolve(rows)),
-    save: jest.fn(),
+    updateParent: jest.fn(),
   };
   const recorder = { record: jest.fn(() => Promise.resolve()) };
   const publisher = { publish: jest.fn() };
@@ -36,7 +36,7 @@ describe('ChangeDatabaseRowParentHandler', () => {
     await expect(
       handler.execute(new ChangeDatabaseRowParentCommand('b', 'x')),
     ).resolves.toEqual({ id: 'b', parentRowId: 'x' });
-    expect(repository.save).toHaveBeenCalledWith(rows[1]);
+    expect(repository.updateParent).toHaveBeenCalledWith('b', 'x');
   });
 
   it('records a parent change by the actor, and nothing when the parent stays', async () => {
@@ -68,7 +68,7 @@ describe('ChangeDatabaseRowParentHandler', () => {
     await expect(
       handler.execute(new ChangeDatabaseRowParentCommand('a', 'b')),
     ).rejects.toBeInstanceOf(BadRequestException);
-    expect(repository.save).not.toHaveBeenCalled();
+    expect(repository.updateParent).not.toHaveBeenCalled();
     expect(recorder.record).not.toHaveBeenCalled();
   });
 
