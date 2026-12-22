@@ -7,6 +7,7 @@ import { HttpStatus } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { ErrorCode } from 'src/common/constants/error-code.constant';
 import { IssueAuthTokenServiceImpl } from './issue-auth-token.service';
+import { SystemRole } from 'src/modules/identity/domain/enums/system-role.enum';
 import { verifyIdentityPassword } from 'src/modules/identity/infrastructure/security/password/password-hasher';
 
 describe('AuthService', () => {
@@ -174,6 +175,8 @@ describe('AuthService', () => {
       id: 'user-1',
       email: 'test@example.com',
       username: 'test',
+      googleId: null as string | null,
+      systemRole: SystemRole.USER,
       passwordHash: 'old-hash' as string | null,
       isActive: true,
       isEmailVerified: false,
@@ -334,6 +337,73 @@ describe('AuthService', () => {
       expect(user.passwordHash).toBe('old-hash');
       expect(mockUserRepository.save).not.toHaveBeenCalled();
     });
+  });
+
+  describe('pending admin invitation', () => {
+    const invitedAdmin = (overrides: Record<string, unknown> = {}) =>
+      account({
+        systemRole: SystemRole.SYSTEM_ADMIN,
+        passwordHash: null,
+        ...overrides,
+      });
+
+    it('keeps the activation link when a verification email is requested', async () => {
+      const user = invitedAdmin();
+      mockUserRepository.findByEmail.mockResolvedValue(user);
+
+      await expect(
+        service.resendVerificationEmail(user.email),
+      ).resolves.toBeUndefined();
+
+      expect(user.emailVerificationToken).toBe(sha256('raw-token'));
+      expect(mockUserRepository.save).not.toHaveBeenCalled();
+      expect(mockMailService.sendVerificationEmail).not.toHaveBeenCalled();
+    });
+
+    it('cannot sign in by verifying the email instead of setting a password', async () => {
+      const user = invitedAdmin();
+      mockUserRepository.findByEmailVerificationToken.mockResolvedValue(user);
+
+      await expect(service.verifyEmail('raw-token')).rejects.toMatchObject({
+        response: { code: ErrorCode.INVALID_VERIFICATION_TOKEN },
+        status: HttpStatus.BAD_REQUEST,
+      });
+
+      expect(user.isEmailVerified).toBe(false);
+      expect(mockUserRepository.save).not.toHaveBeenCalled();
+      expect(mockIssueAuthTokenService.issueTokens).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['an admin with a password', invitedAdmin({ passwordHash: 'old-hash' })],
+      ['an admin with Google', invitedAdmin({ googleId: 'google-1' })],
+      ['a user', account()],
+    ])(
+      'still sends and accepts a verification link for %s',
+      async (_, user) => {
+        mockUserRepository.findByEmail.mockResolvedValue(user);
+        mockUserRepository.findByEmailVerificationToken.mockImplementation(
+          (hash: string) =>
+            Promise.resolve(user.emailVerificationToken === hash ? user : null),
+        );
+        mockMailService.sendVerificationEmail.mockResolvedValue(undefined);
+        mockIssueAuthTokenService.issueTokens.mockResolvedValue({
+          access_token: 'access',
+          refresh_token: 'refresh',
+        });
+
+        await service.resendVerificationEmail(user.email);
+        const token = sentToken(
+          mockMailService.sendVerificationEmail,
+          'verifyUrl',
+        );
+
+        await expect(service.verifyEmail(token)).resolves.toMatchObject({
+          access_token: 'access',
+        });
+        expect(user.isEmailVerified).toBe(true);
+      },
+    );
   });
 
   describe('admin activation', () => {

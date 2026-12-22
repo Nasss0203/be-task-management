@@ -1,9 +1,12 @@
+import { createHash } from 'node:crypto';
+
 import { HttpStatus } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { DataSource } from 'typeorm';
 
 import { TypeOrmUnitOfWork } from 'src/common/helper/unit-work.typeorm';
 import { EphemeralPostgres } from 'src/database/ephemeral-postgres.fixture';
+import { TypeOrmAdminUserWriter } from 'src/modules/admin/infrastructure/persistence/typeorm/writers/typeorm-admin-user.writer';
 import { LoginAuthCommand } from './application/commands/login-auth/login-auth.command';
 import { LoginAuthHandler } from './application/commands/login-auth/login-auth.handler';
 import { RefreshAuthCommand } from './application/commands/refresh-auth/refresh-auth.command';
@@ -14,6 +17,7 @@ import { AccountService } from './application/services/account.service';
 import { AuthService } from './application/services/auth.service';
 import { IssueAuthTokenServiceImpl } from './application/services/issue-auth-token.service';
 import { ValidateUserAuthServiceImpl } from './application/services/validate-user-auth.service';
+import { SystemRole } from './domain/enums/system-role.enum';
 import { RefreshToken } from './infrastructure/persistence/typeorm/entities/refresh-token.orm-entity';
 import { User } from './infrastructure/persistence/typeorm/entities/user.orm-entity';
 import { TypeOrmRefreshTokenRepository } from './infrastructure/persistence/typeorm/repositories/typeorm-refresh-token.repository';
@@ -71,7 +75,10 @@ describe('Identity on PostgreSQL', () => {
   }, 60000);
 
   describe('accounts', () => {
-    const mail = { sendResetPasswordEmail: jest.fn(() => Promise.resolve()) };
+    const mail = {
+      sendResetPasswordEmail: jest.fn(() => Promise.resolve()),
+      sendVerificationEmail: jest.fn(() => Promise.resolve()),
+    };
     let users: TypeOrmUserRepository;
     let tokens: TypeOrmRefreshTokenRepository;
     let issuer: IssueAuthTokenServiceImpl;
@@ -159,6 +166,48 @@ describe('Identity on PostgreSQL', () => {
           status: HttpStatus.UNAUTHORIZED,
         });
       }
+    });
+
+    it('keeps an admin invitation usable and renewable after a verification request', async () => {
+      const writer = new TypeOrmAdminUserWriter(db, {
+        notify: jest.fn(),
+      } as never);
+      const actor = { userId, ipAddress: null, userAgent: null } as never;
+      const activationExpiresAt = new Date(Date.now() + 60_000);
+      const invited = await writer.inviteAdmin({
+        contactEmail: 'an@x.test',
+        accountName: 'an',
+        accountDomain: 'admin.x.test',
+        isAccountNameGenerated: false,
+        systemRole: SystemRole.SYSTEM_ADMIN,
+        activationTokenHash: createHash('sha256').update('first').digest('hex'),
+        activationExpiresAt,
+        actor,
+      });
+      const { id } = (invited as { user: { id: string } }).user;
+
+      await auth.resendVerificationEmail('an@admin.x.test');
+      expect(mail.sendVerificationEmail).not.toHaveBeenCalled();
+      await expect(auth.verifyEmail('first')).rejects.toMatchObject({
+        status: HttpStatus.BAD_REQUEST,
+      });
+      await expect(auth.verifyActivationToken('first')).resolves.toMatchObject({
+        email: 'an@admin.x.test',
+      });
+
+      await expect(
+        writer.renewAdminInvitation({
+          userId: id,
+          activationTokenHash: createHash('sha256')
+            .update('second')
+            .digest('hex'),
+          activationExpiresAt,
+          actor,
+        }),
+      ).resolves.toMatchObject({ status: 'RENEWED' });
+      await expect(
+        auth.activateAdmin('second', 'new-secret'),
+      ).resolves.toHaveProperty('access_token');
     });
 
     it('keeps the old password when the sessions cannot be revoked', async () => {
