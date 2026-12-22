@@ -83,7 +83,11 @@ describe('Billing checkout workspace permission', () => {
         await expect(guard.canActivate(execution)).rejects.toThrow(
           'You do not have required permissions',
         );
-      expect(findMembership).toHaveBeenCalledWith(workspaceId, 'actor');
+      expect(findMembership).toHaveBeenCalledWith(
+        workspaceId,
+        'actor',
+        undefined,
+      );
     },
   );
 });
@@ -189,7 +193,7 @@ describe('Subscription checkout and verified webhook settlement (synthetic persi
   const orderRepository = {
     lockWorkspace: jest.fn(async () => undefined),
     findById: jest.fn(async () => order),
-    findUnexpiredPendingByWorkspaceIdAndPlanPriceId: jest.fn(async () => order),
+    findUnexpiredPendingForUpdate: jest.fn(async () => (order ? [order] : [])),
     findByOrderCodeForUpdate: jest.fn(async (code) =>
       order?.getOrderCode() === code ? order : null,
     ),

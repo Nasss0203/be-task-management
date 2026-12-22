@@ -83,6 +83,73 @@ describe('Payment gateway adapters', () => {
     );
   });
 
+  describe('closing a checkout', () => {
+    const openSession = (
+      expire: () => Promise<unknown>,
+      status?: Stripe.Checkout.Session.Status,
+    ) => {
+      const service = new StripeCheckoutService(config);
+      const { sessions } = (service as unknown as { stripe: Stripe }).stripe
+        .checkout;
+      return {
+        service,
+        create: jest
+          .spyOn(sessions, 'create')
+          .mockResolvedValue({ id: 'cs_1' } as never),
+        expire: jest
+          .spyOn(sessions, 'expire')
+          .mockImplementation(expire as never),
+        retrieve: jest
+          .spyOn(sessions, 'retrieve')
+          .mockResolvedValue({ status } as never),
+      };
+    };
+    const refuse = () => Promise.reject(new Error('Stripe refused'));
+
+    it('finds the session with the original request and expires it', async () => {
+      const { service, create, expire, retrieve } = openSession(() =>
+        Promise.resolve({}),
+      );
+      await service.createCheckout(input).catch(() => undefined);
+
+      await expect(service.closeCheckout(input)).resolves.toBe('EXPIRED');
+
+      expect(create.mock.calls[1]).toEqual(create.mock.calls[0]);
+      expect(expire).toHaveBeenCalledWith('cs_1');
+      expect(retrieve).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['expired', 'EXPIRED'],
+      ['complete', 'COMPLETED'],
+    ] as const)(
+      'reports a session that is already %s',
+      async (status, outcome) => {
+        const { service } = openSession(refuse, status);
+
+        await expect(service.closeCheckout(input)).resolves.toBe(outcome);
+      },
+    );
+
+    it('fails when the session stays open', async () => {
+      const { service } = openSession(refuse, 'open');
+
+      await expect(service.closeCheckout(input)).rejects.toThrow(
+        'Stripe refused',
+      );
+    });
+
+    it('fails when the session cannot be found', async () => {
+      const { service, create, expire } = openSession(refuse);
+      create.mockRejectedValue(new Error('Stripe is down'));
+
+      await expect(service.closeCheckout(input)).rejects.toThrow(
+        'Stripe is down',
+      );
+      expect(expire).not.toHaveBeenCalled();
+    });
+  });
+
   describe('marketplace checkout', () => {
     const purchase = {
       purchaseId: 'purchase-1',

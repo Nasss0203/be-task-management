@@ -51,10 +51,9 @@ export interface PaymentOrderRepository {
     context: PersistenceContext,
   ): Promise<PaymentOrder | null>;
 
-  findUnexpiredPendingByWorkspaceIdAndPlanPriceId(
+  findUnexpiredPendingForUpdate(
     workspaceId: string,
-    planPriceId: string,
     now: Date,
-    context?: PersistenceContext,
-  ): Promise<PaymentOrder | null>;
+    context: PersistenceContext,
+  ): Promise<PaymentOrder[]>;
 }

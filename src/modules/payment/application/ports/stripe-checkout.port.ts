@@ -13,6 +13,8 @@ export interface StripeCheckoutResult {
   checkoutFields: Record<string, never>;
 }
 
+export type ClosedStripeCheckout = 'EXPIRED' | 'COMPLETED';
+
 export interface CreateMarketplaceStripeCheckoutInput {
   purchaseId: string;
   templateId: string;
@@ -26,6 +28,10 @@ export interface StripeCheckoutPort {
   createCheckout(
     input: CreateStripeCheckoutInput,
   ): Promise<StripeCheckoutResult>;
+
+  closeCheckout(
+    input: CreateStripeCheckoutInput,
+  ): Promise<ClosedStripeCheckout>;
 
   createMarketplaceCheckout(
     input: CreateMarketplaceStripeCheckoutInput,

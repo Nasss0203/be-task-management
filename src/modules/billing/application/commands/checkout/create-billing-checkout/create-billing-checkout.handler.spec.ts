@@ -41,7 +41,7 @@ describe('CreateBillingCheckoutHandler', () => {
   };
   const paymentOrderRepository = {
     lockWorkspace: jest.fn(),
-    findUnexpiredPendingByWorkspaceIdAndPlanPriceId: jest.fn(),
+    findUnexpiredPendingForUpdate: jest.fn(),
     save: jest.fn((order: PaymentOrder) => Promise.resolve(order)),
   };
   const provisioningService = { getOrCreateInitialFree: jest.fn() };
@@ -51,6 +51,7 @@ describe('CreateBillingCheckoutHandler', () => {
       checkoutMethod: 'GET',
       checkoutFields: {},
     }),
+    closeCheckout: jest.fn(),
   };
   const unitOfWork = {
     runInTransaction: jest.fn((work: (context: unknown) => unknown) =>
@@ -91,11 +92,25 @@ describe('CreateBillingCheckoutHandler', () => {
     });
   }
 
+  function pendingOrder(planPriceId: string): PaymentOrder {
+    return PaymentOrder.create({
+      workspaceId: 'workspace-1',
+      subscriptionId: 'subscription-1',
+      planPriceId,
+      provider: BillingProvider.STRIPE,
+      orderCode: 'TMPENDING1',
+      amount: 160000,
+      creditAmount: 89000,
+      currency: 'VND',
+      expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+      createdBy: 'user-1',
+    });
+  }
+
   beforeEach(() => {
     jest.clearAllMocks();
-    paymentOrderRepository.findUnexpiredPendingByWorkspaceIdAndPlanPriceId.mockResolvedValue(
-      null,
-    );
+    stripeCheckoutService.closeCheckout.mockResolvedValue('EXPIRED');
+    paymentOrderRepository.findUnexpiredPendingForUpdate.mockResolvedValue([]);
   });
 
   it('charges a higher plan minus the credit for the remaining days', async () => {
@@ -140,22 +155,11 @@ describe('CreateBillingCheckoutHandler', () => {
 
   it('reuses a pending order with its original amount', async () => {
     const subscription = activeSubscription(plusPrice, 26);
-    const pending = PaymentOrder.create({
-      workspaceId: 'workspace-1',
-      subscriptionId: subscription.getId(),
-      planPriceId: 'price-business',
-      provider: BillingProvider.STRIPE,
-      orderCode: 'TMPENDING1',
-      amount: 160000,
-      creditAmount: 89000,
-      currency: 'VND',
-      expiresAt: new Date(Date.now() + 30 * 60 * 1000),
-      createdBy: 'user-1',
-    });
+    const pending = pendingOrder('price-business');
     provisioningService.getOrCreateInitialFree.mockResolvedValue(subscription);
-    paymentOrderRepository.findUnexpiredPendingByWorkspaceIdAndPlanPriceId.mockResolvedValue(
+    paymentOrderRepository.findUnexpiredPendingForUpdate.mockResolvedValue([
       pending,
-    );
+    ]);
 
     const result = await handler.execute(
       new CreateBillingCheckoutCommand(
@@ -168,5 +172,46 @@ describe('CreateBillingCheckoutHandler', () => {
     expect(result.amount).toBe(160000);
     expect(result.creditAmount).toBe(89000);
     expect(paymentOrderRepository.save).not.toHaveBeenCalled();
+    expect(stripeCheckoutService.closeCheckout).not.toHaveBeenCalled();
+  });
+
+  it('keeps the waiting checkout open when the newly chosen plan is not allowed', async () => {
+    provisioningService.getOrCreateInitialFree.mockResolvedValue(
+      activeSubscription(businessPrice, 20),
+    );
+    paymentOrderRepository.findUnexpiredPendingForUpdate.mockResolvedValue([
+      pendingOrder('price-business-yearly'),
+    ]);
+
+    await expect(
+      handler.execute(
+        new CreateBillingCheckoutCommand('workspace-1', 'price-plus', 'user-1'),
+      ),
+    ).rejects.toMatchObject({
+      response: { code: ErrorCode.PLAN_DOWNGRADE_NOT_ALLOWED },
+    });
+    expect(stripeCheckoutService.closeCheckout).not.toHaveBeenCalled();
+  });
+
+  it('gives up after three rounds when other checkouts keep appearing', async () => {
+    provisioningService.getOrCreateInitialFree.mockResolvedValue(
+      activeSubscription(plusPrice, 26),
+    );
+    paymentOrderRepository.findUnexpiredPendingForUpdate.mockImplementation(
+      () => Promise.resolve([pendingOrder('price-business-yearly')]),
+    );
+
+    await expect(
+      handler.execute(
+        new CreateBillingCheckoutCommand(
+          'workspace-1',
+          'price-business',
+          'user-1',
+        ),
+      ),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(stripeCheckoutService.closeCheckout).toHaveBeenCalledTimes(3);
+    expect(paymentOrderRepository.save).not.toHaveBeenCalled();
+    expect(stripeCheckoutService.createCheckout).not.toHaveBeenCalled();
   });
 });
