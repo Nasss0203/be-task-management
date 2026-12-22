@@ -45,15 +45,20 @@ describe('SetViewGroupHandler', () => {
     save: jest.fn(),
   };
   const databaseRepository = {
+    lockForUpdate: jest.fn(),
     findById: jest.fn(() =>
       Promise.resolve({ getProperties: () => properties }),
     ),
   };
   const publisher = { publish: jest.fn() };
+  const uow = {
+    runInTransaction: (work: (context: unknown) => unknown) => work('tx'),
+  };
   const handler = new SetViewGroupHandler(
     viewRepository as never,
     databaseRepository as never,
     publisher as never,
+    uow as never,
   );
   const run = (propertyId: string | null) =>
     handler.execute(new SetViewGroupCommand('db', 'view', propertyId));

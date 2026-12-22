@@ -8,15 +8,20 @@ import { UpdatePropertyOptionHandler } from './update-property-option.handler';
 describe('UpdatePropertyOptionHandler', () => {
   let database: Database;
   const databaseRepository = {
+    lockForUpdate: jest.fn(),
     findById: jest.fn(() => Promise.resolve(database)),
     save: jest.fn(() => Promise.resolve()),
   };
   const recorder = { record: jest.fn(() => Promise.resolve()) };
   const publisher = { publish: jest.fn() };
+  const uow = {
+    runInTransaction: (work: (context: unknown) => unknown) => work('tx'),
+  };
   const handler = new UpdatePropertyOptionHandler(
     databaseRepository as never,
     recorder as never,
     publisher as never,
+    uow as never,
   );
   const update = (name: string, color: string | null) =>
     handler.execute(
@@ -50,20 +55,22 @@ describe('UpdatePropertyOptionHandler', () => {
   it('announces the row change of its database when the option is renamed', async () => {
     await update('Cần làm', '#999999');
 
-    expect(publisher.publish).toHaveBeenCalledWith(database, {
-      scope: 'schema',
-      calendar: true,
-    });
+    expect(publisher.publish).toHaveBeenCalledWith(
+      database,
+      { scope: 'schema', calendar: true },
+      'tx',
+    );
   });
 
   it('announces a schema change without notifying Calendar when only the color changes', async () => {
     await update('Todo', '#ff0000');
 
     expect(recorder.record).toHaveBeenCalled();
-    expect(publisher.publish).toHaveBeenCalledWith(database, {
-      scope: 'schema',
-      calendar: false,
-    });
+    expect(publisher.publish).toHaveBeenCalledWith(
+      database,
+      { scope: 'schema', calendar: false },
+      'tx',
+    );
   });
 
   it('records and announces nothing when neither name nor color changes', async () => {

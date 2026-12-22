@@ -13,6 +13,8 @@ import { PropertyOptionDto } from '../../dto/database-property.dto';
 import { UpdatePropertyOptionCommand } from './update-property-option.command';
 import type { DatabaseActivityRecorder } from '../../ports/database-activity-recorder.port';
 import type { DatabaseRowChangePublisher } from '../../ports/database-row-change-publisher.port';
+import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
+import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-work.interface';
 
 @Injectable()
 export class UpdatePropertyOptionHandler {
@@ -23,69 +25,85 @@ export class UpdatePropertyOptionHandler {
     private readonly activityRecorder: DatabaseActivityRecorder,
     @Inject(DATABASE_TYPES.ports.DatabaseRowChangePublisher)
     private readonly rowChangePublisher: DatabaseRowChangePublisher,
+    @Inject(PERSISTENCE_TYPES.UnitOfWork)
+    private readonly uow: UnitOfWork,
   ) {}
 
   async execute(
     command: UpdatePropertyOptionCommand,
   ): Promise<PropertyOptionDto> {
-    const database = await this.databaseRepository.findById(command.databaseId);
+    return this.uow.runInTransaction(async (context) => {
+      await this.databaseRepository.lockForUpdate(command.databaseId, context);
 
-    if (!database) {
-      throw new NotFoundException('Database not found');
-    }
-
-    try {
-      const previous = database
-        .getProperties()
-        .find((item) => item.getId() === command.propertyId)
-        ?.getOptions()
-        .find((item) => item.getId() === command.optionId);
-      const previousName = previous?.getName();
-      const previousColor = previous?.getColor();
-      const option = database.updatePropertyOption(
-        command.propertyId,
-        command.optionId,
-        command.name,
-        command.color,
+      const database = await this.databaseRepository.findById(
+        command.databaseId,
+        context,
       );
 
-      await this.databaseRepository.save(database);
-      const renamed = previousName !== option.getName();
-      if (renamed || previousColor !== option.getColor()) {
-        await this.activityRecorder.record({
-          actorId: command.actorId,
-          databaseId: database.getId(),
-          action: 'DATABASE_PROPERTY_UPDATED',
-          propertyId: command.propertyId,
-          optionId: option.getId(),
-          kind: 'OPTION_UPDATED',
-        });
-        this.rowChangePublisher.publish(database, {
-          scope: 'schema',
-          calendar: renamed,
-        });
+      if (!database) {
+        throw new NotFoundException('Database not found');
       }
 
-      return {
-        id: option.getId(),
-        name: option.getName(),
-        color: option.getColor(),
-        position: option.getPosition(),
-      };
-    } catch (error) {
-      if (error instanceof DatabasePropertyNotFoundException) {
-        throw new NotFoundException(error.message);
-      }
+      try {
+        const previous = database
+          .getProperties()
+          .find((item) => item.getId() === command.propertyId)
+          ?.getOptions()
+          .find((item) => item.getId() === command.optionId);
+        const previousName = previous?.getName();
+        const previousColor = previous?.getColor();
+        const option = database.updatePropertyOption(
+          command.propertyId,
+          command.optionId,
+          command.name,
+          command.color,
+        );
 
-      if (error instanceof PropertyOptionNotFoundException) {
-        throw new NotFoundException(error.message);
-      }
+        await this.databaseRepository.save(database, context);
+        const renamed = previousName !== option.getName();
+        if (renamed || previousColor !== option.getColor()) {
+          await this.activityRecorder.record(
+            {
+              actorId: command.actorId,
+              databaseId: database.getId(),
+              action: 'DATABASE_PROPERTY_UPDATED',
+              propertyId: command.propertyId,
+              optionId: option.getId(),
+              kind: 'OPTION_UPDATED',
+            },
+            context,
+          );
+          this.rowChangePublisher.publish(
+            database,
+            {
+              scope: 'schema',
+              calendar: renamed,
+            },
+            context,
+          );
+        }
 
-      if (error instanceof DuplicatePropertyOptionNameException) {
-        throw new ConflictException(error.message);
-      }
+        return {
+          id: option.getId(),
+          name: option.getName(),
+          color: option.getColor(),
+          position: option.getPosition(),
+        };
+      } catch (error) {
+        if (error instanceof DatabasePropertyNotFoundException) {
+          throw new NotFoundException(error.message);
+        }
 
-      throw error;
-    }
+        if (error instanceof PropertyOptionNotFoundException) {
+          throw new NotFoundException(error.message);
+        }
+
+        if (error instanceof DuplicatePropertyOptionNameException) {
+          throw new ConflictException(error.message);
+        }
+
+        throw error;
+      }
+    });
   }
 }

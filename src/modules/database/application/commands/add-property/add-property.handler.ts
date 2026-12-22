@@ -29,9 +29,10 @@ import { DatabasePropertyDto } from '../../dto/database-property.dto';
 
 import { DEFAULT_STATUS_OPTIONS } from 'src/modules/database/domain/constants/default-property-options.constant';
 import { AddPropertyCommand } from './add-property.command';
-import { PersistenceContext } from 'src/shared/domain/persistence-context';
 import type { DatabaseActivityRecorder } from '../../ports/database-activity-recorder.port';
 import type { DatabaseRowChangePublisher } from '../../ports/database-row-change-publisher.port';
+import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
+import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-work.interface';
 
 @Injectable()
 export class AddPropertyHandler {
@@ -48,98 +49,101 @@ export class AddPropertyHandler {
     private readonly activityRecorder: DatabaseActivityRecorder,
     @Inject(DATABASE_TYPES.ports.DatabaseRowChangePublisher)
     private readonly rowChangePublisher: DatabaseRowChangePublisher,
+    @Inject(PERSISTENCE_TYPES.UnitOfWork)
+    private readonly uow: UnitOfWork,
   ) {}
 
-  async execute(
-    command: AddPropertyCommand,
-    context?: PersistenceContext,
-  ): Promise<DatabasePropertyDto> {
-    const database = await this.databaseRepository.findById(
-      command.databaseId,
-      context,
-    );
+  async execute(command: AddPropertyCommand): Promise<DatabasePropertyDto> {
+    return this.uow.runInTransaction(async (context) => {
+      await this.databaseRepository.lockForUpdate(command.databaseId, context);
 
-    if (!database) {
-      throw new NotFoundException('Database not found');
-    }
-
-    const property = this.addToDatabase(database, command);
-
-    await this.databaseRepository.save(database, context);
-    await this.activityRecorder.record(
-      {
-        actorId: command.actorId,
-        databaseId: database.getId(),
-        action: 'DATABASE_PROPERTY_ADDED',
-        propertyId: property.getId(),
-      },
-      context,
-    );
-
-    // Existing rows get the default status too, so none are left "without status".
-    const defaultOption =
-      command.type === PropertyType.STATUS
-        ? property.getDefaultOption()
-        : undefined;
-    if (defaultOption) {
-      const rows = await this.databaseRowRepository.findByDatabaseId(
+      const database = await this.databaseRepository.findById(
         command.databaseId,
         context,
       );
-      for (const row of rows) {
-        await this.databaseRowRepository.saveValue(
-          row.setValue(
-            property,
-            new RowValue(
-              randomUUID(),
-              row.getId(),
-              property.getId(),
-              defaultOption.getId(),
-            ),
-          ),
+
+      if (!database) {
+        throw new NotFoundException('Database not found');
+      }
+
+      const property = this.addToDatabase(database, command);
+
+      await this.databaseRepository.save(database, context);
+      await this.activityRecorder.record(
+        {
+          actorId: command.actorId,
+          databaseId: database.getId(),
+          action: 'DATABASE_PROPERTY_ADDED',
+          propertyId: property.getId(),
+        },
+        context,
+      );
+
+      // Existing rows get the default status too, so none are left "without status".
+      const defaultOption =
+        command.type === PropertyType.STATUS
+          ? property.getDefaultOption()
+          : undefined;
+      if (defaultOption) {
+        const rows = await this.databaseRowRepository.findByDatabaseId(
+          command.databaseId,
           context,
         );
+        for (const row of rows) {
+          await this.databaseRowRepository.saveValue(
+            row.setValue(
+              property,
+              new RowValue(
+                randomUUID(),
+                row.getId(),
+                property.getId(),
+                defaultOption.getId(),
+              ),
+            ),
+            context,
+          );
+        }
       }
-    }
 
-    const views = await this.databaseViewRepository.findByDatabaseId(
-      command.databaseId,
-      context,
-    );
+      const views = await this.databaseViewRepository.findByDatabaseId(
+        command.databaseId,
+        context,
+      );
 
-    for (const view of views) {
-      view.addProperty({
-        id: randomUUID(),
-        propertyId: property.getId(),
-        position: String(view.getProperties().length),
-        visible: true,
-        width: null,
-      });
+      for (const view of views) {
+        view.addProperty({
+          id: randomUUID(),
+          propertyId: property.getId(),
+          position: String(view.getProperties().length),
+          visible: true,
+          width: null,
+        });
 
-      await this.databaseViewRepository.save(view, context);
-    }
+        await this.databaseViewRepository.save(view, context);
+      }
 
-    this.rowChangePublisher.publish(
-      database,
-      { scope: 'schema', calendar: Boolean(defaultOption) },
-      context,
-    );
+      this.rowChangePublisher.publish(
+        database,
+        { scope: 'schema', calendar: Boolean(defaultOption) },
+        context,
+      );
 
-    return {
-      id: property.getId(),
-      databaseId: property.getDatabaseId(),
-      name: property.getName(),
-      type: property.getType(),
-      isDefault: property.getIsDefault(),
-      isHideable: property.getIsHideable(),
-      position: property.getPosition(),
-      options: property.getOptions().map((option) => ({
-        id: option.getId(),
-        name: option.getName(),
-        color: option.getColor(),
-        position: option.getPosition(),
-      })),
-    };
+      return {
+        id: property.getId(),
+        databaseId: property.getDatabaseId(),
+        name: property.getName(),
+        type: property.getType(),
+        isDefault: property.getIsDefault(),
+        isHideable: property.getIsHideable(),
+        position: property.getPosition(),
+        options: property.getOptions().map((option) => ({
+          id: option.getId(),
+          name: option.getName(),
+          color: option.getColor(),
+          position: option.getPosition(),
+        })),
+      };
+    });
   }
 
   private addToDatabase(

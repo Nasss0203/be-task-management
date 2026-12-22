@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 
+import { TypeOrmUnitOfWork } from 'src/common/helper/unit-work.typeorm';
 import {
   createPage,
   createUser,
@@ -244,6 +245,7 @@ describe('Database row values on PostgreSQL', () => {
       repository,
       recorder as never,
       publisher as never,
+      new TypeOrmUnitOfWork(db),
     ).execute(
       new AddPropertyCommand(databaseId, 'Status', PropertyType.STATUS),
     );

@@ -78,7 +78,6 @@ export class ContentPageProvisioningService implements ContentPageProvisioningPo
           'Table',
           DatabaseViewType.TABLE,
         ),
-        manager,
       );
 
       await this.createBlocksFromSnapshot(

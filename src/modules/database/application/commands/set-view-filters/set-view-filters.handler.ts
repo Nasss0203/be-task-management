@@ -64,6 +64,8 @@ function isValidFilterValue(
 }
 
 import type { DatabaseRowChangePublisher } from '../../ports/database-row-change-publisher.port';
+import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
+import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-work.interface';
 
 @Injectable()
 export class SetViewFiltersHandler {
@@ -75,69 +77,83 @@ export class SetViewFiltersHandler {
     private readonly databaseRepository: DatabaseRepository,
     @Inject(DATABASE_TYPES.ports.DatabaseRowChangePublisher)
     private readonly rowChangePublisher: DatabaseRowChangePublisher,
+    @Inject(PERSISTENCE_TYPES.UnitOfWork)
+    private readonly uow: UnitOfWork,
   ) {}
 
   async execute(
     command: SetViewFiltersCommand,
   ): Promise<DatabaseViewDetailDto> {
-    const view = await this.databaseViewRepository.findById(command.viewId);
+    return this.uow.runInTransaction(async (context) => {
+      await this.databaseRepository.lockForUpdate(command.databaseId, context);
 
-    if (!view) {
-      throw new NotFoundException('Database view not found');
-    }
-
-    if (view.getDatabaseId() !== command.databaseId) {
-      throw new BadRequestException(
-        'Database view does not belong to this database',
+      const view = await this.databaseViewRepository.findById(
+        command.viewId,
+        context,
       );
-    }
 
-    const database = await this.databaseRepository.findById(command.databaseId);
-
-    if (!database) {
-      throw new NotFoundException('Database not found');
-    }
-
-    const properties = new Map(
-      database.getProperties().map((property) => [property.getId(), property]),
-    );
-
-    for (const filter of command.filters) {
-      const property = properties.get(filter.propertyId);
-
-      if (!property) {
-        throw new NotFoundException('Property does not belong to database');
+      if (!view) {
+        throw new NotFoundException('Database view not found');
       }
 
-      const type = property.getType();
-
-      if (!FILTER_OPERATORS[type]?.includes(filter.operator)) {
+      if (view.getDatabaseId() !== command.databaseId) {
         throw new BadRequestException(
-          `Operator ${filter.operator} is not allowed for ${type} properties`,
+          'Database view does not belong to this database',
         );
       }
 
-      if (
-        !VALUELESS_OPERATORS.has(filter.operator) &&
-        !isValidFilterValue(property, filter.value)
-      ) {
-        throw new BadRequestException(`Invalid value for ${type} filter`);
-      }
-    }
+      const database = await this.databaseRepository.findById(
+        command.databaseId,
+        context,
+      );
 
-    try {
-      view.setFilters(command.filters);
-    } catch (error) {
-      if (error instanceof InvalidDatabaseViewFilterException) {
-        throw new BadRequestException(error.message);
+      if (!database) {
+        throw new NotFoundException('Database not found');
       }
 
-      throw error;
-    }
+      const properties = new Map(
+        database
+          .getProperties()
+          .map((property) => [property.getId(), property]),
+      );
 
-    await this.databaseViewRepository.save(view);
-    this.rowChangePublisher.publish(database, { scope: 'views' });
+      for (const filter of command.filters) {
+        const property = properties.get(filter.propertyId);
 
-    return DatabaseViewDetailDto.fromDomain(view);
+        if (!property) {
+          throw new NotFoundException('Property does not belong to database');
+        }
+
+        const type = property.getType();
+
+        if (!FILTER_OPERATORS[type]?.includes(filter.operator)) {
+          throw new BadRequestException(
+            `Operator ${filter.operator} is not allowed for ${type} properties`,
+          );
+        }
+
+        if (
+          !VALUELESS_OPERATORS.has(filter.operator) &&
+          !isValidFilterValue(property, filter.value)
+        ) {
+          throw new BadRequestException(`Invalid value for ${type} filter`);
+        }
+      }
+
+      try {
+        view.setFilters(command.filters);
+      } catch (error) {
+        if (error instanceof InvalidDatabaseViewFilterException) {
+          throw new BadRequestException(error.message);
+        }
+
+        throw error;
+      }
+
+      await this.databaseViewRepository.save(view, context);
+      this.rowChangePublisher.publish(database, { scope: 'views' }, context);
+
+      return DatabaseViewDetailDto.fromDomain(view);
+    });
   }
 }

@@ -430,13 +430,11 @@ describe('PageCompositionExecutor', () => {
 
     expect(fixture.renamePropertyExecute).toHaveBeenCalledTimes(1);
 
-    const [renameCommand, renameContext] =
-      fixture.renamePropertyExecute.mock.calls[0];
+    const [renameCommand] = fixture.renamePropertyExecute.mock.calls[0];
 
     expect(renameCommand.databaseId).toBe('database-1');
     expect(renameCommand.propertyId).toBe('property-title-1');
     expect(renameCommand.name).toBe('Task');
-    expect(renameContext).toBe(fixture.context);
 
     expect(fixture.addPropertyExecute).not.toHaveBeenCalled();
 
@@ -606,10 +604,6 @@ describe('PageCompositionExecutor', () => {
       },
     ]);
 
-    for (const [, context] of fixture.addPropertyExecute.mock.calls) {
-      expect(context).toBe(fixture.context);
-    }
-
     expect(result.databaseIds).toEqual({
       'tasks-db': 'database-1',
     });
@@ -721,23 +715,19 @@ describe('PageCompositionExecutor', () => {
 
     expect(fixture.addDatabaseViewToBlockExecute).not.toHaveBeenCalled();
 
-    const [lowCommand, lowContext] =
-      fixture.addPropertyOptionExecute.mock.calls[0];
+    const [lowCommand] = fixture.addPropertyOptionExecute.mock.calls[0];
 
     expect(lowCommand.databaseId).toBe('database-1');
     expect(lowCommand.propertyId).toBe('property-priority-1');
     expect(lowCommand.name).toBe('Low');
     expect(lowCommand.color).toBe('green');
-    expect(lowContext).toBe(fixture.context);
 
-    const [highCommand, highContext] =
-      fixture.addPropertyOptionExecute.mock.calls[1];
+    const [highCommand] = fixture.addPropertyOptionExecute.mock.calls[1];
 
     expect(highCommand.databaseId).toBe('database-1');
     expect(highCommand.propertyId).toBe('property-priority-1');
     expect(highCommand.name).toBe('High');
     expect(highCommand.color).toBe('red');
-    expect(highContext).toBe(fixture.context);
 
     expect(result.databaseIds).toEqual({
       'tasks-db': 'database-1',
@@ -824,13 +814,11 @@ describe('PageCompositionExecutor', () => {
 
     expect(fixture.createDatabaseViewExecute).toHaveBeenCalledTimes(1);
 
-    const [viewCommand, viewContext] =
-      fixture.createDatabaseViewExecute.mock.calls[0];
+    const [viewCommand] = fixture.createDatabaseViewExecute.mock.calls[0];
 
     expect(viewCommand.databaseId).toBe('database-1');
     expect(viewCommand.name).toBe('All Tasks');
     expect(viewCommand.type).toBe(DatabaseViewType.TABLE);
-    expect(viewContext).toBe(fixture.context);
 
     expect(fixture.createDatabaseRowExecute).not.toHaveBeenCalled();
 

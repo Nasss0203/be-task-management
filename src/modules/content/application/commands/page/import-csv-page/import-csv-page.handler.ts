@@ -147,7 +147,6 @@ export class ImportCsvPageHandler {
             titleName,
             command.userId,
           ),
-          context,
         );
       }
 
@@ -175,7 +174,6 @@ export class ImportCsvPageHandler {
           'Table',
           DatabaseViewType.TABLE,
         ),
-        context,
       );
       await this.appendDatabaseBlock(
         targetPageId,

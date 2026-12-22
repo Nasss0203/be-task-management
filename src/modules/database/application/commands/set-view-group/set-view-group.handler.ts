@@ -17,6 +17,8 @@ import { DatabaseViewDetailDto } from '../../dto/database-view-detail.dto';
 import { SetViewGroupCommand } from './set-view-group.command';
 
 import type { DatabaseRowChangePublisher } from '../../ports/database-row-change-publisher.port';
+import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
+import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-work.interface';
 
 export const GROUPABLE_PROPERTY_TYPES: ReadonlySet<PropertyType> = new Set([
   PropertyType.STATUS,
@@ -34,46 +36,58 @@ export class SetViewGroupHandler {
     private readonly databaseRepository: DatabaseRepository,
     @Inject(DATABASE_TYPES.ports.DatabaseRowChangePublisher)
     private readonly rowChangePublisher: DatabaseRowChangePublisher,
+    @Inject(PERSISTENCE_TYPES.UnitOfWork)
+    private readonly uow: UnitOfWork,
   ) {}
 
   async execute(command: SetViewGroupCommand): Promise<DatabaseViewDetailDto> {
-    const view = await this.databaseViewRepository.findById(command.viewId);
+    return this.uow.runInTransaction(async (context) => {
+      await this.databaseRepository.lockForUpdate(command.databaseId, context);
 
-    if (!view) {
-      throw new NotFoundException('Database view not found');
-    }
-
-    if (view.getDatabaseId() !== command.databaseId) {
-      throw new BadRequestException(
-        'Database view does not belong to this database',
+      const view = await this.databaseViewRepository.findById(
+        command.viewId,
+        context,
       );
-    }
 
-    const database = await this.databaseRepository.findById(command.databaseId);
-    if (!database) {
-      throw new NotFoundException('Database not found');
-    }
-
-    if (command.propertyId !== null) {
-      const property = database
-        .getProperties()
-        .find((item) => item.getId() === command.propertyId);
-
-      if (!property) {
-        throw new NotFoundException('Property does not belong to database');
+      if (!view) {
+        throw new NotFoundException('Database view not found');
       }
 
-      if (!GROUPABLE_PROPERTY_TYPES.has(property.getType())) {
+      if (view.getDatabaseId() !== command.databaseId) {
         throw new BadRequestException(
-          `${property.getType()} properties cannot be used to group rows`,
+          'Database view does not belong to this database',
         );
       }
-    }
 
-    view.setGroupBy(command.propertyId);
-    await this.databaseViewRepository.save(view);
-    this.rowChangePublisher.publish(database, { scope: 'views' });
+      const database = await this.databaseRepository.findById(
+        command.databaseId,
+        context,
+      );
+      if (!database) {
+        throw new NotFoundException('Database not found');
+      }
 
-    return DatabaseViewDetailDto.fromDomain(view);
+      if (command.propertyId !== null) {
+        const property = database
+          .getProperties()
+          .find((item) => item.getId() === command.propertyId);
+
+        if (!property) {
+          throw new NotFoundException('Property does not belong to database');
+        }
+
+        if (!GROUPABLE_PROPERTY_TYPES.has(property.getType())) {
+          throw new BadRequestException(
+            `${property.getType()} properties cannot be used to group rows`,
+          );
+        }
+      }
+
+      view.setGroupBy(command.propertyId);
+      await this.databaseViewRepository.save(view, context);
+      this.rowChangePublisher.publish(database, { scope: 'views' }, context);
+
+      return DatabaseViewDetailDto.fromDomain(view);
+    });
   }
 }

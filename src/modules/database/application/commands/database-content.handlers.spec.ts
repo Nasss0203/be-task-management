@@ -67,6 +67,7 @@ function setup() {
   });
 
   const databases = {
+    lockForUpdate: jest.fn(),
     findById: jest.fn((id: string) =>
       Promise.resolve(id === DATABASE ? database : null),
     ),
@@ -94,6 +95,9 @@ function setup() {
   };
   const activity = { record: jest.fn().mockResolvedValue(undefined) };
   const publisher = { publish: jest.fn() };
+  const uow = {
+    runInTransaction: (work: (received: unknown) => unknown) => work(context),
+  };
 
   return {
     database,
@@ -135,6 +139,7 @@ function setup() {
         rowRepository as never,
         activity as never,
         publisher as never,
+        uow as never,
       ).execute(
         new DeletePropertyOptionCommand(
           databaseId,
@@ -152,6 +157,7 @@ function setup() {
         views as never,
         databases as never,
         publisher as never,
+        uow as never,
       ).execute(new SetViewSortsCommand(databaseId, viewId, sorts)),
   };
 }
@@ -286,16 +292,23 @@ describe('DeletePropertyOptionHandler', () => {
     expect(s.rowRepository.isPropertyOptionInUse).toHaveBeenCalledWith(
       'choice',
       'one',
+      context,
     );
-    expect(s.databases.deletePropertyOption).toHaveBeenCalledWith('one');
-    expect(s.activity.record).toHaveBeenCalledWith({
-      actorId: ACTOR,
-      databaseId: DATABASE,
-      action: 'DATABASE_PROPERTY_UPDATED',
-      propertyId: 'choice',
-      optionId: 'one',
-      kind: 'OPTION_DELETED',
-    });
+    expect(s.databases.deletePropertyOption).toHaveBeenCalledWith(
+      'one',
+      context,
+    );
+    expect(s.activity.record).toHaveBeenCalledWith(
+      {
+        actorId: ACTOR,
+        databaseId: DATABASE,
+        action: 'DATABASE_PROPERTY_UPDATED',
+        propertyId: 'choice',
+        optionId: 'one',
+        kind: 'OPTION_DELETED',
+      },
+      context,
+    );
   });
 
   it('keeps an option used by a row', async () => {
@@ -348,7 +361,7 @@ describe('SetViewSortsHandler', () => {
 
     await s.sort(sorts);
     expect(s.view.getSorts()).toEqual(sorts);
-    expect(s.views.save).toHaveBeenCalledWith(s.view);
+    expect(s.views.save).toHaveBeenCalledWith(s.view, context);
 
     await s.sort([]);
     expect(s.view.getSorts()).toEqual([]);
