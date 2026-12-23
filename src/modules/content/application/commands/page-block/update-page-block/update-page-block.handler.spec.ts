@@ -81,12 +81,12 @@ describe('UpdatePageBlockHandler for database views', () => {
 });
 
 describe('UpdatePageBlockHandler mentions', () => {
-  const setup = () => {
+  const setup = (type = PageBlockType.TEXT) => {
     const block = PageBlock.create({
       pageId: 'page',
       rowId: null,
       parentBlockId: null,
-      type: PageBlockType.TEXT,
+      type,
       orderIndex: 0,
       content: { text: 'hi' },
       createdBy: 'owner',
@@ -108,8 +108,24 @@ describe('UpdatePageBlockHandler mentions', () => {
       { publish: jest.fn() } as never,
     );
 
-    return { handler, block, mentions };
+    return { handler, repo, block, mentions };
   };
+
+  it('refuses a table with an invalid cell color or column width', async () => {
+    const { handler, repo } = setup(PageBlockType.TABLE_SIMPLE);
+
+    for (const content of [
+      { rows: [{ cells: [{ background_color: 'red;' }] }] },
+      { rows: [], columnWidths: [5] },
+    ]) {
+      await expect(
+        handler.execute(
+          new UpdatePageBlockCommand('block', { content }, 'owner'),
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    }
+    expect(repo.save).not.toHaveBeenCalled();
+  });
 
   it('syncs mentions with the saved text after the transaction', async () => {
     const { handler, block, mentions } = setup();

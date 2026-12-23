@@ -22,6 +22,7 @@ import {
   assertCanContain,
   assertValidLayoutStyle,
 } from 'src/modules/content/domain/policies/page-block-container.policy';
+import { assertValidTableContent } from 'src/modules/content/domain/policies/page-block-table.policy';
 import { PageBlockMentionService } from 'src/modules/content/application/services/page-block-mention.service';
 import { UpdatePageBlockCommand } from './update-page-block.command';
 import type { PageActivityRecorder } from 'src/modules/content/application/ports/page-activity-recorder.port';
@@ -99,6 +100,7 @@ export class UpdatePageBlockHandler {
       }
 
       assertValidLayoutStyle(nextType, command.updates.styleConfig);
+      assertValidTableContent(nextType, command.updates.content);
 
       // "Turn into" must not slip a database into a task's content
       if (

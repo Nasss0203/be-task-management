@@ -46,7 +46,7 @@ function assertOneOf(
   }
 }
 
-function assertBlockColor(key: string, value: unknown): void {
+export function assertBlockColor(key: string, value: unknown): void {
   if (
     value !== undefined &&
     (typeof value !== 'string' || !BLOCK_COLOR.test(value))

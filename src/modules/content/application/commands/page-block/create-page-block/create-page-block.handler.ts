@@ -18,6 +18,7 @@ import {
   assertValidLayoutStyle,
   MAX_COLUMNS,
 } from 'src/modules/content/domain/policies/page-block-container.policy';
+import { assertValidTableContent } from 'src/modules/content/domain/policies/page-block-table.policy';
 import { PageBlockType } from 'src/shared/domain/page-block-type.enum';
 
 import { normalizeEmbedBlock } from 'src/modules/content/domain/policies/page-block-embed.policy';
@@ -96,6 +97,7 @@ export class CreatePageBlockHandler {
       const afterBlockId = command.input.afterBlockId ?? null;
 
       assertValidLayoutStyle(type, styleConfig);
+      assertValidTableContent(type, content);
 
       if (!parentBlockId) {
         assertCanContain(null, type);
