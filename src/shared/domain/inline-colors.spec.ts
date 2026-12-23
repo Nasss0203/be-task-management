@@ -7,6 +7,11 @@ describe('stripInlineColors', () => {
     ['[GET](color:green) /users', 'GET /users'],
     ['[[GET](color:green)](bg:red) /users', 'GET /users'],
     ['[DELETE /users/[id]](color:red)', 'DELETE /users/[id]'],
+    ['[[GET](color:#1a7f5a)](bg:#FFEE00) /users', 'GET /users'],
+    [
+      '[see [docs](https://x.dev/#1a7f5a)](color:#1a7f5a)',
+      'see [docs](https://x.dev/#1a7f5a)',
+    ],
     ['[PUT /users/{id}](bg:blue)', 'PUT /users/{id}'],
     ['[**GET** `/users`](color:green)', '**GET** `/users`'],
     ['[see [docs](https://x.dev)](color:blue)', 'see [docs](https://x.dev)'],
@@ -20,6 +25,10 @@ describe('stripInlineColors', () => {
 
   it.each([
     '[GET](color:violet)',
+    '[GET](color:#fff)',
+    '[GET](color:#gggggg)',
+    '[GET](color:#1a7f5a80)',
+    '[docs](https://x.dev/#1a7f5a)',
     '[GET](color:Green)',
     '[GET](style:green)',
     '[GET](color:green',

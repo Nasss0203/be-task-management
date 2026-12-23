@@ -65,9 +65,9 @@ describe('page block nesting', () => {
   });
 
   it.each([TEXT, PageBlockType.HEADER, SECTION, COLUMN, PageBlockType.EMBED])(
-    'only takes a palette color for the text and background of %s',
+    'only takes a palette or hex color for the text and background of %s',
     (type) => {
-      for (const color of BLOCK_COLORS) {
+      for (const color of [...BLOCK_COLORS, '#1a7f5a', '#1A7F5A']) {
         expect(() =>
           assertValidLayoutStyle(type, {
             text_color: color,
@@ -75,7 +75,21 @@ describe('page block nesting', () => {
           }),
         ).not.toThrow();
       }
-      for (const color of ['violet', '#ff0000', '', 3, null]) {
+      for (const color of [
+        'violet',
+        '#12',
+        '#fff',
+        '#gggggg',
+        '#1a7f5a80',
+        '#1a7f5a;',
+        '#1a7f5a\n',
+        'x#1a7f5a',
+        'red;',
+        '',
+        3,
+        null,
+        ['#1a7f5a'],
+      ]) {
         expect(() =>
           assertValidLayoutStyle(type, { text_color: color }),
         ).toThrow(BadRequestException);

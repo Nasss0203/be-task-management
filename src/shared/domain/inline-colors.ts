@@ -1,10 +1,10 @@
-import { BLOCK_COLORS } from './block-colors';
+import { BLOCK_COLOR_PATTERN } from './block-colors';
 
 const TOKEN = new RegExp(
   [
     '\\\\[\\\\*~`[\\]()_]',
     '`[^`]+`',
-    `\\]\\((?:color|bg):(?:${BLOCK_COLORS.join('|')})\\)`,
+    `\\]\\((?:color|bg):${BLOCK_COLOR_PATTERN}\\)`,
     '[[\\]]',
   ].join('|'),
   'g',

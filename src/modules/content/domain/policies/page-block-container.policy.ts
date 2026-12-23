@@ -1,5 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
-import { BLOCK_COLORS } from 'src/shared/domain/block-colors';
+import {
+  BLOCK_COLOR_PATTERN,
+  BLOCK_COLORS,
+} from 'src/shared/domain/block-colors';
 import type { PageBlockStyleConfig } from 'src/shared/domain/page-block.types';
 import { PageBlockType } from 'src/shared/domain/page-block-type.enum';
 
@@ -17,6 +20,8 @@ export const SECTION_TONES = [
   'warning',
   'danger',
 ] as const;
+
+const BLOCK_COLOR = new RegExp(`^${BLOCK_COLOR_PATTERN}$`);
 
 export const MIN_COLUMNS = 2;
 export const MAX_COLUMNS = 5;
@@ -37,6 +42,17 @@ function assertOneOf(
   if (value !== undefined && !allowed.includes(value as string | number)) {
     throw new BadRequestException(
       `${key} must be one of ${allowed.join(', ')}`,
+    );
+  }
+}
+
+function assertBlockColor(key: string, value: unknown): void {
+  if (
+    value !== undefined &&
+    (typeof value !== 'string' || !BLOCK_COLOR.test(value))
+  ) {
+    throw new BadRequestException(
+      `${key} must be one of ${BLOCK_COLORS.join(', ')} or a hex color like #1a2b3c`,
     );
   }
 }
@@ -116,8 +132,8 @@ export function assertValidLayoutStyle(
     return;
   }
 
-  assertOneOf('text_color', styleConfig.text_color, BLOCK_COLORS);
-  assertOneOf('background_color', styleConfig.background_color, BLOCK_COLORS);
+  assertBlockColor('text_color', styleConfig.text_color);
+  assertBlockColor('background_color', styleConfig.background_color);
 
   if (type === PageBlockType.SECTION) {
     const tone = styleConfig.tone;

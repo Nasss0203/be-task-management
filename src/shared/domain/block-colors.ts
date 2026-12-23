@@ -9,3 +9,5 @@ export const BLOCK_COLORS = [
   'pink',
   'red',
 ] as const;
+
+export const BLOCK_COLOR_PATTERN = `(?:${BLOCK_COLORS.join('|')}|#[0-9a-fA-F]{6})`;
