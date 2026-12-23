@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { PageBlockType } from 'src/shared/domain/page-block-type.enum';
 import {
   assertValidLayoutStyle,
+  BLOCK_COLORS,
   canContain,
 } from './page-block-container.policy';
 
@@ -62,6 +63,28 @@ describe('page block nesting', () => {
       );
     }
   });
+
+  it.each([TEXT, PageBlockType.HEADER, SECTION, COLUMN, PageBlockType.EMBED])(
+    'only takes a palette color for the text and background of %s',
+    (type) => {
+      for (const color of BLOCK_COLORS) {
+        expect(() =>
+          assertValidLayoutStyle(type, {
+            text_color: color,
+            background_color: color,
+          }),
+        ).not.toThrow();
+      }
+      for (const color of ['violet', '#ff0000', '', 3, null]) {
+        expect(() =>
+          assertValidLayoutStyle(type, { text_color: color }),
+        ).toThrow(BadRequestException);
+        expect(() =>
+          assertValidLayoutStyle(type, { background_color: color }),
+        ).toThrow(BadRequestException);
+      }
+    },
+  );
 
   it('checks the display settings of an embed', () => {
     expect(() =>

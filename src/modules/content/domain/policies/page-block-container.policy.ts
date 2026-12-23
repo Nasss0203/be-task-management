@@ -17,6 +17,18 @@ export const SECTION_TONES = [
   'danger',
 ] as const;
 
+export const BLOCK_COLORS = [
+  'gray',
+  'brown',
+  'orange',
+  'yellow',
+  'green',
+  'blue',
+  'purple',
+  'pink',
+  'red',
+] as const;
+
 export const MIN_COLUMNS = 2;
 export const MAX_COLUMNS = 5;
 const MIN_COLUMN_WIDTH_RATIO = 0.1;
@@ -114,6 +126,9 @@ export function assertValidLayoutStyle(
   if (!styleConfig) {
     return;
   }
+
+  assertOneOf('text_color', styleConfig.text_color, BLOCK_COLORS);
+  assertOneOf('background_color', styleConfig.background_color, BLOCK_COLORS);
 
   if (type === PageBlockType.SECTION) {
     const tone = styleConfig.tone;
