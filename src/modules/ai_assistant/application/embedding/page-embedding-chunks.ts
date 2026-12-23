@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 
+import { stripInlineColors } from 'src/shared/domain/inline-colors';
+
 import type {
   EmbeddingResourceType,
   PageEmbeddingSource,
@@ -56,7 +58,9 @@ export function blockText(block: PageEmbeddingSourceBlock): string {
     block.content && typeof block.content === 'object'
       ? (block.content as Record<string, unknown>)
       : {};
-  return joinParts([block.title, content.text, content.caption]);
+  return stripInlineColors(
+    joinParts([block.title, content.text, content.caption]),
+  );
 }
 
 function joinParts(parts: unknown[]): string {

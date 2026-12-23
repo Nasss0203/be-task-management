@@ -2,6 +2,7 @@ import { PageBlockType } from '../../shared/domain/page-block-type.enum';
 import { buildPresetDatabaseSnapshot } from '../../modules/content/application/services/page-presets';
 import { MARKETPLACE_TEMPLATES } from './marketplace-templates.definitions';
 import {
+  colorListedTemplates,
   readMarketplaceTemplateEnvironment,
   seedMarketplaceTemplates,
   type MarketplaceTemplateSeedStore,
@@ -59,6 +60,8 @@ function createStore() {
       find(templateId).isListed = true;
       return Promise.resolve();
     }),
+    findLatestVersion: jest.fn(),
+    createVersion: jest.fn(),
   } satisfies MarketplaceTemplateSeedStore;
   return store;
 }
@@ -193,5 +196,171 @@ describe('marketplace template seed', () => {
         SEED_TEMPLATE_WORKSPACE_ID: 'nope',
       }),
     ).toThrow('SEED_TEMPLATE_WORKSPACE_ID');
+  });
+});
+
+describe('coloring templates that are already listed', () => {
+  const [definition, other] = MARKETPLACE_TEMPLATES;
+  type Version = {
+    versionId: string;
+    versionNumber: number;
+    isPublished: boolean;
+    isColored: boolean;
+    isReleased: boolean;
+  };
+
+  function createListedStore(versions: Version[], isListed = true) {
+    const pages = new Map<string, string>();
+    const find = (versionId: string) =>
+      versions.find((version) => version.versionId === versionId)!;
+    return {
+      ...createStore(),
+      findTemplate: jest.fn((_: string, __: string, name: string) =>
+        Promise.resolve(
+          name === definition.name
+            ? {
+                templateId: 'template',
+                versionId: 'version-1',
+                isVersionPublished: true,
+                isListed,
+              }
+            : null,
+        ),
+      ),
+      findPageId: jest.fn((_: string, slug: string) =>
+        Promise.resolve(pages.get(slug) ?? null),
+      ),
+      createPage: jest.fn((_: unknown, slug: string) => {
+        pages.set(slug, 'colored-page');
+        return Promise.resolve('colored-page');
+      }),
+      findLatestVersion: jest.fn(() =>
+        Promise.resolve({ ...versions.at(-1)! }),
+      ),
+      createVersion: jest.fn((_: string, pageId: string) => {
+        const versionNumber = versions.length + 1;
+        versions.push({
+          versionId: `version-${versionNumber}`,
+          versionNumber,
+          isPublished: false,
+          isColored: pageId === 'colored-page',
+          isReleased: false,
+        });
+        return Promise.resolve(`version-${versionNumber}`);
+      }),
+      publishVersion: jest.fn((_: string, versionId: string) => {
+        if (find(versionId).isPublished) throw new Error('already published');
+        find(versionId).isPublished = true;
+        return Promise.resolve();
+      }),
+      publishListing: jest.fn((_: string, versionId: string) => {
+        versions.forEach((version) => {
+          version.isReleased = version.versionId === versionId;
+        });
+        return Promise.resolve();
+      }),
+    } satisfies MarketplaceTemplateSeedStore;
+  }
+
+  const plain: Version = {
+    versionId: 'version-1',
+    versionNumber: 1,
+    isPublished: true,
+    isColored: false,
+    isReleased: true,
+  };
+  const run = (store: MarketplaceTemplateSeedStore) =>
+    colorListedTemplates(store, owner, [definition, other]);
+
+  it('releases a colored version once and keeps the listing categories', async () => {
+    const versions = [{ ...plain }];
+    const store = createListedStore(versions);
+
+    await expect(run(store)).resolves.toEqual({
+      updated: [definition.name],
+      skipped: [],
+    });
+    await expect(run(store)).resolves.toEqual({ updated: [], skipped: [] });
+
+    expect(versions).toEqual([
+      { ...plain, isReleased: false },
+      {
+        versionId: 'version-2',
+        versionNumber: 2,
+        isPublished: true,
+        isColored: true,
+        isReleased: true,
+      },
+    ]);
+    expect(store.createPage).toHaveBeenCalledTimes(1);
+    expect(store.publishListing).toHaveBeenCalledWith(
+      'template',
+      'version-2',
+      'user',
+    );
+  });
+
+  it.each(['createVersion', 'publishVersion', 'publishListing'] as const)(
+    'finishes without duplicates after %s fails',
+    async (step) => {
+      const versions = [{ ...plain }];
+      const store = createListedStore(versions);
+      store[step].mockRejectedValueOnce(new Error('boom'));
+
+      await expect(run(store)).rejects.toThrow('boom');
+      await expect(run(store)).resolves.toEqual({
+        updated: [definition.name],
+        skipped: [],
+      });
+
+      expect(store.createPage).toHaveBeenCalledTimes(1);
+      expect(versions).toHaveLength(2);
+      expect(versions[1].isReleased).toBe(true);
+    },
+  );
+
+  it.each([
+    ['a newer version', { isPublished: true, isReleased: true }],
+    ['a colored draft', { isColored: true }],
+  ])('leaves a template alone when its owner made %s', async (_name, own) => {
+    const versions = [
+      { ...plain },
+      {
+        versionId: 'version-2',
+        versionNumber: 2,
+        isPublished: false,
+        isColored: false,
+        isReleased: false,
+        ...own,
+      },
+    ];
+    const store = createListedStore(versions);
+
+    await expect(run(store)).resolves.toEqual({
+      updated: [],
+      skipped: [definition.name],
+    });
+    expect(store.createPage).not.toHaveBeenCalled();
+    expect(store.publishVersion).not.toHaveBeenCalled();
+    expect(store.publishListing).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['seeded with colors', { ...plain, isColored: true }, true],
+    ['taken off the marketplace', plain, false],
+  ])('ignores a template that was %s', async (_name, version, isListed) => {
+    const store = createListedStore([{ ...version }], isListed);
+
+    await expect(run(store)).resolves.toEqual({ updated: [], skipped: [] });
+    expect(store.createPage).not.toHaveBeenCalled();
+    expect(store.publishListing).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing when the owner cannot publish', async () => {
+    const store = createListedStore([{ ...plain }]);
+    store.canPublishInWorkspace.mockResolvedValueOnce(false);
+
+    await expect(run(store)).rejects.toThrow('cannot publish');
+    expect(store.createPage).not.toHaveBeenCalled();
   });
 });

@@ -1,3 +1,4 @@
+import { stripInlineColors } from 'src/shared/domain/inline-colors';
 import { PageBlockType } from 'src/shared/domain/page-block-type.enum';
 
 export type ExportBlock = {
@@ -102,7 +103,7 @@ function markdownLink({ label, path }: ExportLink): string {
 }
 
 function convertInline(text: string, options: PageMarkdownOptions): string {
-  return text
+  return stripInlineColors(text)
     .replace(USER_MENTION, (_, name: string) => `@${name}`)
     .replace(PAGE_MENTION, (_, label: string, pageId: string) => {
       const link = options.pageLink(pageId.toLowerCase());

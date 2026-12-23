@@ -1,6 +1,7 @@
 import 'dotenv/config';
 
 import {
+  colorListedTemplates,
   readMarketplaceTemplateEnvironment,
   seedMarketplaceTemplates,
 } from './marketplace-templates.runner';
@@ -10,6 +11,17 @@ async function main(): Promise<void> {
   const environment = readMarketplaceTemplateEnvironment(process.env);
   const { store, close } = await createMarketplaceTemplateSeedContext();
   try {
+    if (process.argv.includes('--color-existing')) {
+      const { updated, skipped } = await colorListedTemplates(
+        store,
+        environment,
+      );
+      console.log(`Updated templates: ${updated.join(', ') || 'none'}`);
+      console.log(
+        `Skipped, already edited by the owner: ${skipped.join(', ') || 'none'}`,
+      );
+      return;
+    }
     const published = await seedMarketplaceTemplates(store, environment);
     console.log(
       published.length

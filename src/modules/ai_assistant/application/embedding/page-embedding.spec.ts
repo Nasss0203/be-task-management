@@ -79,6 +79,21 @@ describe('buildPageEmbeddingChunks (F4)', () => {
     expect(composed[1].contentHash).toMatch(/^[0-9a-f]{64}$/);
   });
 
+  it('indexes colored text without its color syntax', () => {
+    const chunks = buildPageEmbeddingChunks(
+      source([
+        block('h1', 'HEADER', '[Users](color:blue) API'),
+        block('t1', 'TEXT', '[GET](color:green) /users/[id]'),
+      ]),
+    );
+
+    expect(chunks.map((item) => item.text)).toEqual([
+      'Release 2.0\nUsers API',
+      'Users API',
+      'GET /users/[id]',
+    ]);
+  });
+
   it('adds the caption of an image or file', () => {
     const chunks = buildPageEmbeddingChunks(
       source([
