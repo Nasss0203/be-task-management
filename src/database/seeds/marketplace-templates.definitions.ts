@@ -1,4 +1,5 @@
 import type { MarketplaceTemplateDefinition } from './marketplace-templates-content/blocks';
+import { applyCategoryColors } from './marketplace-templates-content/category-colors';
 import { EDUCATION_TEMPLATES } from './marketplace-templates-content/education';
 import { FINANCE_TEMPLATES } from './marketplace-templates-content/finance';
 import { PERSONAL_TEMPLATES } from './marketplace-templates-content/personal';
@@ -43,4 +44,4 @@ export const MARKETPLACE_TEMPLATES: MarketplaceTemplateDefinition[] = [
   ...EVENTS_TEMPLATES,
   ...HUMAN_RESOURCES_TEMPLATES,
   ...CONTENT_CREATION_TEMPLATES,
-];
+].map(applyCategoryColors);
