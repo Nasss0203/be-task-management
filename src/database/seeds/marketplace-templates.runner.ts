@@ -42,8 +42,20 @@ export interface MarketplaceTemplateSeedStore {
     templateId: string,
     versionId: string,
     userId: string,
-    categoryId: string,
+    categoryId?: string,
   ): Promise<void>;
+  findLatestVersion(templateId: string): Promise<{
+    versionId: string;
+    versionNumber: number;
+    isPublished: boolean;
+    isColored: boolean;
+    isReleased: boolean;
+  }>;
+  createVersion(
+    templateId: string,
+    pageId: string,
+    userId: string,
+  ): Promise<string>;
 }
 
 export function readMarketplaceTemplateEnvironment(env: NodeJS.ProcessEnv) {
@@ -62,11 +74,10 @@ export function readMarketplaceTemplateEnvironment(env: NodeJS.ProcessEnv) {
   return { email, workspaceId };
 }
 
-export async function seedMarketplaceTemplates(
+async function findPublisherId(
   store: MarketplaceTemplateSeedStore,
   { email, workspaceId }: { email: string; workspaceId: string },
-  definitions: MarketplaceTemplateDefinition[] = MARKETPLACE_TEMPLATES,
-): Promise<string[]> {
+): Promise<string> {
   const userId = await store.findUserId(email);
   if (!userId) {
     throw new MarketplaceTemplateSeedError('Template owner not found');
@@ -76,6 +87,16 @@ export async function seedMarketplaceTemplates(
       'Template owner cannot publish from this workspace',
     );
   }
+  return userId;
+}
+
+export async function seedMarketplaceTemplates(
+  store: MarketplaceTemplateSeedStore,
+  owner: { email: string; workspaceId: string },
+  definitions: MarketplaceTemplateDefinition[] = MARKETPLACE_TEMPLATES,
+): Promise<string[]> {
+  const { workspaceId } = owner;
+  const userId = await findPublisherId(store, owner);
 
   const categoryIds = new Map<string, string>();
   for (const { categorySlug } of definitions) {
@@ -117,9 +138,53 @@ export async function seedMarketplaceTemplates(
       templateId,
       versionId,
       userId,
-      categoryIds.get(definition.categorySlug)!,
+      categoryIds.get(definition.categorySlug),
     );
     published.push(definition.name);
   }
   return published;
+}
+
+export async function colorListedTemplates(
+  store: MarketplaceTemplateSeedStore,
+  owner: { email: string; workspaceId: string },
+  definitions: MarketplaceTemplateDefinition[] = MARKETPLACE_TEMPLATES,
+): Promise<{ updated: string[]; skipped: string[] }> {
+  const { workspaceId } = owner;
+  const userId = await findPublisherId(store, owner);
+  const updated: string[] = [];
+  const skipped: string[] = [];
+
+  for (const definition of definitions) {
+    const template = await store.findTemplate(
+      workspaceId,
+      userId,
+      definition.name,
+    );
+    if (!template?.isListed) continue;
+
+    const { templateId } = template;
+    const latest = await store.findLatestVersion(templateId);
+    if (latest.isColored && latest.isReleased) continue;
+
+    const slug = `seed-template-${definition.key}-colored`;
+    let pageId = await store.findPageId(workspaceId, slug);
+    const isUnfinishedUpdate = latest.isColored && pageId !== null;
+    if (latest.versionNumber > 1 && !isUnfinishedUpdate) {
+      skipped.push(definition.name);
+      continue;
+    }
+
+    let { versionId } = latest;
+    if (!isUnfinishedUpdate) {
+      pageId ??= await store.createPage(definition, slug, workspaceId, userId);
+      versionId = await store.createVersion(templateId, pageId, userId);
+    }
+    if (!isUnfinishedUpdate || !latest.isPublished) {
+      await store.publishVersion(templateId, versionId, userId);
+    }
+    await store.publishListing(templateId, versionId, userId);
+    updated.push(definition.name);
+  }
+  return { updated, skipped };
 }

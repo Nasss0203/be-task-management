@@ -18,10 +18,13 @@ import { CreatePageTemplateCommand } from '../../modules/template/application/co
 import { MARKETPLACE_TYPES } from '../../modules/marketplace/marketplace.types';
 import { TEMPLATE_TYPES } from '../../modules/template/template.types';
 import type { CreatePageTemplateHandler } from '../../modules/template/application/commands/page-template/create-page-template/create-page-template.handler';
+import { CreateTemplateVersionCommand } from '../../modules/template/application/commands/template-version/create-template-version/create-template-version.command';
+import type { CreateTemplateVersionHandler } from '../../modules/template/application/commands/template-version/create-template-version/create-template-version.handler';
 import { PublishTemplateVersionCommand } from '../../modules/template/application/commands/template-version/publish-template-version/publish-template-version.command';
 import { TemplateThumbnailProcessor } from '../../modules/template/infrastructure/queue/template-thumbnail.processor';
 import type { PublishTemplateVersionHandler } from '../../modules/template/application/commands/template-version/publish-template-version/publish-template-version.handler';
 import { TemplateVersionStatus } from '../../modules/template/domain/enums/template-version-status.enum';
+import { PageTemplateBlockOrmEntity } from '../../modules/template/infrastructure/persistence/typeorm/entities/page-template-block.orm-entity';
 import { PageTemplateVersionOrmEntity } from '../../modules/template/infrastructure/persistence/typeorm/entities/page-template-version.orm-entity';
 import { PageTemplateOrmEntity } from '../../modules/template/infrastructure/persistence/typeorm/entities/page-template.orm-entity';
 import type { MarketplaceTemplateSeedStore } from './marketplace-templates.runner';
@@ -126,9 +129,40 @@ export async function createMarketplaceTemplateSeedContext() {
           versionId,
           userId,
           TemplateOfferType.FREE,
-          [categoryId],
+          categoryId ? [categoryId] : undefined,
         ),
       );
+    },
+    async findLatestVersion(templateId) {
+      const version = await dataSource
+        .getRepository(PageTemplateVersionOrmEntity)
+        .findOneOrFail({
+          where: { templateId },
+          order: { versionNumber: 'DESC' },
+        });
+      return {
+        versionId: version.id,
+        versionNumber: version.versionNumber,
+        isPublished: version.status === TemplateVersionStatus.PUBLISHED,
+        isColored: await dataSource
+          .getRepository(PageTemplateBlockOrmEntity)
+          .createQueryBuilder('block')
+          .where('block.versionId = :versionId', { versionId: version.id })
+          .andWhere("block.styleConfig ->> 'background_color' IS NOT NULL")
+          .getExists(),
+        isReleased: await dataSource
+          .getRepository(TemplateListingOrmEntity)
+          .existsBy({ templateId, publishedVersionId: version.id }),
+      };
+    },
+    async createVersion(templateId, pageId, userId) {
+      await dataSource
+        .getRepository(PageTemplateOrmEntity)
+        .update(templateId, { sourcePageId: pageId });
+      const version = await resolve<CreateTemplateVersionHandler>(
+        TEMPLATE_TYPES.applications.CreateTemplateVersionHandler,
+      ).execute(new CreateTemplateVersionCommand(templateId, userId));
+      return version.id;
     },
   };
 
