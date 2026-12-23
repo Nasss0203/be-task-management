@@ -127,11 +127,15 @@ function setup(share: PageShare | null = null) {
       Promise.resolve({ linkAccessLevel: state.linkAccessLevel }),
     ),
   };
+  const workspaces = {
+    findById: jest.fn(() => Promise.resolve<object | null>({})),
+  };
   const tokens = new PageShareLinkTokenService();
   tokens.onModuleInit();
 
   return {
     state,
+    workspaces,
     pages,
     shares,
     members,
@@ -455,6 +459,7 @@ describe('answering a share link invitation', () => {
         s.generalAccess as never,
         s.tokens,
         realtime as never,
+        s.workspaces as never,
       ).execute(new AcceptPageShareLinkCommand(GUEST, token)),
     reject: (s: Setup, token: string) =>
       new RejectPageShareLinkHandler(
@@ -467,6 +472,18 @@ describe('answering a share link invitation', () => {
       ).execute(new RejectPageShareLinkCommand(GUEST, token)),
   };
   const both = ['accept', 'reject'] as const;
+
+  it('refuses an invitation into a deleted workspace', async () => {
+    const share = shareWith(PageShareStatus.PENDING);
+    const s = setup(share);
+    s.workspaces.findById.mockResolvedValue(null);
+
+    await expect(answers.accept(s, addLink(s))).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(s.members.save).not.toHaveBeenCalled();
+    expect(s.shares.save).not.toHaveBeenCalled();
+  });
 
   it('accepts once and adds an outsider as a guest', async () => {
     const share = shareWith(PageShareStatus.PENDING);

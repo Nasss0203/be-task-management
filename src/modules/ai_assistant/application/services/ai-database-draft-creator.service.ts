@@ -86,7 +86,6 @@ export class AiDatabaseDraftCreator {
             defaultTitleProperty.getId(),
             titleDraft.name,
           ),
-          context,
         );
       }
     }
@@ -102,7 +101,6 @@ export class AiDatabaseDraftCreator {
           propertyDraft.name,
           propertyDraft.type,
         ),
-        context,
       );
 
       const propertyRef = this.normalizeRef(propertyDraft.ref);
@@ -120,7 +118,6 @@ export class AiDatabaseDraftCreator {
               optionDraft.name,
               optionDraft.color ?? null,
             ),
-            context,
           );
 
           propertyOptionIds.set(
@@ -142,7 +139,6 @@ export class AiDatabaseDraftCreator {
           viewDraft.name,
           viewDraft.type,
         ),
-        context,
       );
 
       viewIds.set(this.normalizeRef(viewDraft.ref), createdView.id);

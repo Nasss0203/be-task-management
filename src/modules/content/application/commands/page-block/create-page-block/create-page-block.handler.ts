@@ -74,6 +74,8 @@ export class CreatePageBlockHandler {
         isOpen,
       } = command.input;
 
+      await this.pageBlockRepo.lockPageOrder(pageId, context);
+
       const embed = normalizeEmbedBlock(requestedType, requestedContent);
 
       if (!embed) {

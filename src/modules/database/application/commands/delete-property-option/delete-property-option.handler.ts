@@ -18,6 +18,8 @@ import { DeletePropertyOptionCommand } from './delete-property-option.command';
 import type { DatabaseActivityRecorder } from '../../ports/database-activity-recorder.port';
 
 import type { DatabaseRowChangePublisher } from '../../ports/database-row-change-publisher.port';
+import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
+import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-work.interface';
 
 @Injectable()
 export class DeletePropertyOptionHandler {
@@ -31,68 +33,84 @@ export class DeletePropertyOptionHandler {
     private readonly activityRecorder: DatabaseActivityRecorder,
     @Inject(DATABASE_TYPES.ports.DatabaseRowChangePublisher)
     private readonly rowChangePublisher: DatabaseRowChangePublisher,
+    @Inject(PERSISTENCE_TYPES.UnitOfWork)
+    private readonly uow: UnitOfWork,
   ) {}
 
   async execute(command: DeletePropertyOptionCommand): Promise<void> {
-    const database = await this.databaseRepository.findById(command.databaseId);
+    return this.uow.runInTransaction(async (context) => {
+      await this.databaseRepository.lockForUpdate(command.databaseId, context);
 
-    if (!database) {
-      throw new NotFoundException('Database not found');
-    }
-
-    try {
-      // Chỉ đọc để xác minh Property/Option tồn tại.
-      const property = database
-        .getProperties()
-        .find((item) => item.getId() === command.propertyId);
-
-      if (!property) {
-        throw new DatabasePropertyNotFoundException();
-      }
-
-      const option = property
-        .getOptions()
-        .find((item) => item.getId() === command.optionId);
-
-      if (!option) {
-        throw new PropertyOptionNotFoundException();
-      }
-
-      const isInUse = await this.databaseRowRepository.isPropertyOptionInUse(
-        command.propertyId,
-        command.optionId,
+      const database = await this.databaseRepository.findById(
+        command.databaseId,
+        context,
       );
 
-      if (isInUse) {
-        throw new PropertyOptionInUseException();
+      if (!database) {
+        throw new NotFoundException('Database not found');
       }
 
-      database.removePropertyOption(command.propertyId, command.optionId);
+      try {
+        // Chỉ đọc để xác minh Property/Option tồn tại.
+        const property = database
+          .getProperties()
+          .find((item) => item.getId() === command.propertyId);
 
-      await this.databaseRepository.deletePropertyOption(command.optionId);
-      await this.activityRecorder.record({
-        actorId: command.actorId,
-        databaseId: database.getId(),
-        action: 'DATABASE_PROPERTY_UPDATED',
-        propertyId: command.propertyId,
-        optionId: command.optionId,
-        kind: 'OPTION_DELETED',
-      });
-      this.rowChangePublisher.publish(database, { scope: 'schema' });
-    } catch (error) {
-      if (error instanceof DatabasePropertyNotFoundException) {
-        throw new NotFoundException(error.message);
+        if (!property) {
+          throw new DatabasePropertyNotFoundException();
+        }
+
+        const option = property
+          .getOptions()
+          .find((item) => item.getId() === command.optionId);
+
+        if (!option) {
+          throw new PropertyOptionNotFoundException();
+        }
+
+        const isInUse = await this.databaseRowRepository.isPropertyOptionInUse(
+          command.propertyId,
+          command.optionId,
+          context,
+        );
+
+        if (isInUse) {
+          throw new PropertyOptionInUseException();
+        }
+
+        database.removePropertyOption(command.propertyId, command.optionId);
+
+        await this.databaseRepository.deletePropertyOption(
+          command.optionId,
+          context,
+        );
+        await this.activityRecorder.record(
+          {
+            actorId: command.actorId,
+            databaseId: database.getId(),
+            action: 'DATABASE_PROPERTY_UPDATED',
+            propertyId: command.propertyId,
+            optionId: command.optionId,
+            kind: 'OPTION_DELETED',
+          },
+          context,
+        );
+        this.rowChangePublisher.publish(database, { scope: 'schema' }, context);
+      } catch (error) {
+        if (error instanceof DatabasePropertyNotFoundException) {
+          throw new NotFoundException(error.message);
+        }
+
+        if (error instanceof PropertyOptionNotFoundException) {
+          throw new NotFoundException(error.message);
+        }
+
+        if (error instanceof PropertyOptionInUseException) {
+          throw new ConflictException(error.message);
+        }
+
+        throw error;
       }
-
-      if (error instanceof PropertyOptionNotFoundException) {
-        throw new NotFoundException(error.message);
-      }
-
-      if (error instanceof PropertyOptionInUseException) {
-        throw new ConflictException(error.message);
-      }
-
-      throw error;
-    }
+    });
   }
 }

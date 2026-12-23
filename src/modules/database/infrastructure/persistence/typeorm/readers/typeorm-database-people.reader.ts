@@ -1,3 +1,4 @@
+import { activeTransactionManager } from 'src/common/helper/unit-work.typeorm';
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
@@ -36,7 +37,9 @@ export class TypeOrmDatabasePeopleReader implements DatabasePeopleReader {
   }
 
   findWorkspaceMembers(pageId: string): Promise<DatabaseWorkspaceMember[]> {
-    return this.dataSource.query<DatabaseWorkspaceMember[]>(
+    return (activeTransactionManager() ?? this.dataSource).query<
+      DatabaseWorkspaceMember[]
+    >(
       `
         SELECT
           u.id AS user_id,

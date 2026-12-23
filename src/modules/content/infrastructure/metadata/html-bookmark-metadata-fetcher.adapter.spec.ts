@@ -231,5 +231,122 @@ describe('HtmlBookmarkMetadataFetcherAdapter', () => {
         imageUrl: null,
       });
     });
+
+    it('keeps angle brackets inside quoted values and the title', async () => {
+      request.mockResolvedValue(
+        html(`
+          <title>Is 1 < 2?</title>
+          <meta property="og:description" content="Plan > Build > Ship <fast>">
+          <meta property='og:site_name' content='Nam "Docs" > Home'>
+        `),
+      );
+
+      await expect(
+        fetcher.fetch('https://example.test'),
+      ).resolves.toMatchObject({
+        title: 'Is 1 < 2?',
+        description: 'Plan > Build > Ship <fast>',
+        siteName: 'Nam "Docs" > Home',
+      });
+    });
+
+    it('ignores tags inside comments and scripts', async () => {
+      request.mockResolvedValue(
+        html(`
+          <!--[if IE]><link rel="icon" href="/ie.ico"><![endif]-->
+          <!-- <meta property="og:title" content="Old - title"> -->
+          <script>const popup = '<title>Popup</title><meta property="og:title" content="Script title">';</script>
+          <TITLE>Real title</TITLE>
+          <link rel="icon" href="/real.ico">
+        `),
+      );
+
+      await expect(
+        fetcher.fetch('https://example.test'),
+      ).resolves.toMatchObject({
+        title: 'Real title',
+        faviconUrl: 'https://example.test/real.ico',
+      });
+    });
+  });
+
+  describe('large and hostile pages', () => {
+    const MEGABYTE = 1024 * 1024;
+
+    const streamedHtml = (source: UnderlyingDefaultSource<Uint8Array>) =>
+      new Response(new ReadableStream<Uint8Array>(source), {
+        headers: { 'content-type': 'text/html' },
+      });
+
+    it('stops after about one megabyte and cancels the rest', async () => {
+      const cancel = jest.fn();
+      const chunk = new Uint8Array(64 * 1024).fill(0x20);
+      let sentBytes = 0;
+      request.mockResolvedValue(
+        streamedHtml({
+          start: (controller) =>
+            controller.enqueue(new TextEncoder().encode('<title>Big</title>')),
+          pull: (controller) => {
+            sentBytes += chunk.length;
+            controller.enqueue(chunk);
+            if (sentBytes >= 30 * MEGABYTE) controller.close();
+          },
+          cancel,
+        }),
+      );
+
+      await expect(
+        fetcher.fetch('https://example.test'),
+      ).resolves.toMatchObject({ title: 'Big' });
+      expect(sentBytes).toBeLessThan(1.2 * MEGABYTE);
+      expect(cancel).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['800 KB', 'Late title', 800 * 1024],
+      ['1.1 MB', 'example.test', 1.1 * MEGABYTE],
+    ])(
+      'reads a title that starts at %s as "%s"',
+      async (_at, title, offset) => {
+        request.mockResolvedValue(
+          html(
+            `${' '.repeat(offset)}<meta property="og:title" content="Late title">`,
+          ),
+        );
+
+        await expect(
+          fetcher.fetch('https://example.test'),
+        ).resolves.toMatchObject({ title });
+      },
+    );
+
+    it.each(['<table><b>', '<meta ', '<meta "', '<title', '<!--', '<script>'])(
+      'handles one megabyte of %s in under a second',
+      async (fragment) => {
+        const body = fragment.repeat(MEGABYTE / fragment.length);
+        request.mockResolvedValue(html(body));
+        const startedAt = performance.now();
+
+        await fetcher.fetch('https://example.test');
+
+        expect(performance.now() - startedAt).toBeLessThan(1000);
+      },
+    );
+
+    it('rejects a page that stops sending before it ends', async () => {
+      request.mockResolvedValue(
+        streamedHtml({
+          pull: (controller) =>
+            controller.error(new DOMException('Timed out', 'TimeoutError')),
+        }),
+      );
+
+      const failure = fetcher.fetch('https://example.test');
+
+      await expect(failure).rejects.toBeInstanceOf(BadRequestException);
+      await expect(failure).rejects.toThrow(
+        'Unable to fetch bookmark metadata',
+      );
+    });
   });
 });

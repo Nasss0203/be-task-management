@@ -15,6 +15,8 @@ import { RenameDatabaseViewCommand } from './rename-database-view.command';
 
 import type { DatabaseRepository } from '../../../domain/repositories/database.repository';
 import type { DatabaseRowChangePublisher } from '../../ports/database-row-change-publisher.port';
+import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
+import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-work.interface';
 
 @Injectable()
 export class RenameDatabaseViewHandler {
@@ -25,31 +27,43 @@ export class RenameDatabaseViewHandler {
     private readonly rowChangePublisher: DatabaseRowChangePublisher,
     @Inject(DATABASE_TYPES.repositories.DatabaseRepository)
     private readonly databaseRepository: DatabaseRepository,
+    @Inject(PERSISTENCE_TYPES.UnitOfWork)
+    private readonly uow: UnitOfWork,
   ) {}
 
   async execute(command: RenameDatabaseViewCommand): Promise<DatabaseViewDto> {
-    const view = await this.databaseViewRepository.findById(command.viewId);
+    return this.uow.runInTransaction(async (context) => {
+      await this.databaseRepository.lockForUpdate(command.databaseId, context);
 
-    if (!view) {
-      throw new NotFoundException('Database view not found');
-    }
-
-    if (view.getDatabaseId() !== command.databaseId) {
-      throw new BadRequestException(
-        'Database view does not belong to this database',
+      const view = await this.databaseViewRepository.findById(
+        command.viewId,
+        context,
       );
-    }
 
-    view.rename(command.name);
+      if (!view) {
+        throw new NotFoundException('Database view not found');
+      }
 
-    const database = await this.databaseRepository.findById(command.databaseId);
-    if (!database) {
-      throw new NotFoundException('Database not found');
-    }
+      if (view.getDatabaseId() !== command.databaseId) {
+        throw new BadRequestException(
+          'Database view does not belong to this database',
+        );
+      }
 
-    await this.databaseViewRepository.save(view);
-    this.rowChangePublisher.publish(database, { scope: 'views' });
+      view.rename(command.name);
 
-    return DatabaseViewDto.fromDomain(view);
+      const database = await this.databaseRepository.findById(
+        command.databaseId,
+        context,
+      );
+      if (!database) {
+        throw new NotFoundException('Database not found');
+      }
+
+      await this.databaseViewRepository.save(view, context);
+      this.rowChangePublisher.publish(database, { scope: 'views' }, context);
+
+      return DatabaseViewDto.fromDomain(view);
+    });
   }
 }

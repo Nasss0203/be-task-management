@@ -203,31 +203,4 @@ describe('MailService', () => {
       });
     });
   });
-
-  describe('templateInviteMember', () => {
-    it('should call sendEmailTemplates with default test data', async () => {
-      const sendSpy = jest
-        .spyOn(service, 'sendEmailTemplates')
-        .mockResolvedValue();
-      const currentYear = new Date().getFullYear();
-
-      await service.templateInviteMember();
-
-      expect(sendSpy).toHaveBeenCalledWith({
-        to: 'anhnamnguyen0203@gmail.com',
-        subject: 'Test',
-        template: 'invite-member',
-        context: {
-          recipientName: 'Anh Nam',
-          workspaceName: 'Task Management',
-          inviterName: 'Nass',
-          roleName: 'MEMBER',
-          acceptUrl: 'http://localhost:3000/invite/accept?token=test-token',
-          expiredAt: '7 ngày kể từ lúc nhận email',
-          year: currentYear,
-          appName: 'Task Management',
-        },
-      });
-    });
-  });
 });

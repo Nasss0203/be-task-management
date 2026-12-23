@@ -13,10 +13,13 @@ import { type DatabaseViewRepository } from '../../../domain/repositories/databa
 import { type DatabaseRepository } from '../../../domain/repositories/database.repository';
 
 import { DatabaseViewDetailDto } from '../../dto/database-view-detail.dto';
+import { loadViewForUpdate } from '../../services/load-view-for-update';
 
 import { SetViewGroupCommand } from './set-view-group.command';
 
 import type { DatabaseRowChangePublisher } from '../../ports/database-row-change-publisher.port';
+import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
+import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-work.interface';
 
 export const GROUPABLE_PROPERTY_TYPES: ReadonlySet<PropertyType> = new Set([
   PropertyType.STATUS,
@@ -34,46 +37,40 @@ export class SetViewGroupHandler {
     private readonly databaseRepository: DatabaseRepository,
     @Inject(DATABASE_TYPES.ports.DatabaseRowChangePublisher)
     private readonly rowChangePublisher: DatabaseRowChangePublisher,
+    @Inject(PERSISTENCE_TYPES.UnitOfWork)
+    private readonly uow: UnitOfWork,
   ) {}
 
   async execute(command: SetViewGroupCommand): Promise<DatabaseViewDetailDto> {
-    const view = await this.databaseViewRepository.findById(command.viewId);
-
-    if (!view) {
-      throw new NotFoundException('Database view not found');
-    }
-
-    if (view.getDatabaseId() !== command.databaseId) {
-      throw new BadRequestException(
-        'Database view does not belong to this database',
+    return this.uow.runInTransaction(async (context) => {
+      const { view, database } = await loadViewForUpdate(
+        this.databaseRepository,
+        this.databaseViewRepository,
+        command,
+        context,
       );
-    }
 
-    const database = await this.databaseRepository.findById(command.databaseId);
-    if (!database) {
-      throw new NotFoundException('Database not found');
-    }
+      if (command.propertyId !== null) {
+        const property = database
+          .getProperties()
+          .find((item) => item.getId() === command.propertyId);
 
-    if (command.propertyId !== null) {
-      const property = database
-        .getProperties()
-        .find((item) => item.getId() === command.propertyId);
+        if (!property) {
+          throw new NotFoundException('Property does not belong to database');
+        }
 
-      if (!property) {
-        throw new NotFoundException('Property does not belong to database');
+        if (!GROUPABLE_PROPERTY_TYPES.has(property.getType())) {
+          throw new BadRequestException(
+            `${property.getType()} properties cannot be used to group rows`,
+          );
+        }
       }
 
-      if (!GROUPABLE_PROPERTY_TYPES.has(property.getType())) {
-        throw new BadRequestException(
-          `${property.getType()} properties cannot be used to group rows`,
-        );
-      }
-    }
+      view.setGroupBy(command.propertyId);
+      await this.databaseViewRepository.save(view, context);
+      this.rowChangePublisher.publish(database, { scope: 'views' }, context);
 
-    view.setGroupBy(command.propertyId);
-    await this.databaseViewRepository.save(view);
-    this.rowChangePublisher.publish(database, { scope: 'views' });
-
-    return DatabaseViewDetailDto.fromDomain(view);
+      return DatabaseViewDetailDto.fromDomain(view);
+    });
   }
 }

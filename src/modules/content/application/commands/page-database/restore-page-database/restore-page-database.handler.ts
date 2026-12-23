@@ -23,6 +23,7 @@ export class RestorePageDatabaseHandler {
 
   async execute(command: RestorePageDatabaseCommand): Promise<void> {
     await this.uow.runInTransaction(async (context) => {
+      await this.pageBlockRepo.lockPageOrder(command.pageId, context);
       const [block] = await findTrashedDatabaseBlocks(
         this.databaseRepo,
         this.pageBlockRepo,

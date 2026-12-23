@@ -53,6 +53,7 @@ export class UpdatePageBlockHandler {
     command: UpdatePageBlockCommand,
   ): Promise<PageBlockResponseDto> {
     const saved = await this.uow.runInTransaction(async (context) => {
+      await this.pageBlockRepo.lockPageOrderOfBlock(command.blockId, context);
       const block = await this.pageBlockRepo.findById(command.blockId, context);
 
       if (!block) {

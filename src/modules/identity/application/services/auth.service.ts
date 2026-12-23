@@ -3,12 +3,25 @@ import * as crypto from 'crypto';
 import { ErrorCode } from 'src/common/constants/error-code.constant';
 import { hashIdentityPassword } from 'src/modules/identity/infrastructure/security/password/password-hasher';
 import { MailService } from 'src/modules/mail/application/services/mail.service';
-import { type UserRepository } from 'src/modules/identity/domain/repositories/user.repository';
+import { type RefreshTokenRepository } from 'src/modules/identity/domain/repositories/refresh-token.repository';
+import {
+  type UserRecord,
+  type UserRepository,
+} from 'src/modules/identity/domain/repositories/user.repository';
+import { SystemRole } from 'src/modules/identity/domain/enums/system-role.enum';
 import {
   type AuthClientInfo,
   IssueAuthTokenServiceImpl,
 } from './issue-auth-token.service';
 import { IDENTITY_TYPES } from 'src/modules/identity/identity.types';
+import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
+import { type UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-work.interface';
+
+const isPendingAdminInvitation = (user: UserRecord): boolean =>
+  user.systemRole !== SystemRole.USER &&
+  user.passwordHash === null &&
+  user.googleId === null &&
+  !user.isEmailVerified;
 
 @Injectable()
 export class AuthService {
@@ -17,12 +30,16 @@ export class AuthService {
     private readonly userRepository: UserRepository,
     private readonly issueAuthTokenService: IssueAuthTokenServiceImpl,
     private readonly mailService: MailService,
+    @Inject(IDENTITY_TYPES.repositories.RefreshTokenRepository)
+    private readonly refreshTokenRepository: RefreshTokenRepository,
+    @Inject(PERSISTENCE_TYPES.UnitOfWork)
+    private readonly uow: UnitOfWork,
   ) {}
 
   async resendVerificationEmail(email: string) {
     const user = await this.userRepository.findByEmail(email);
     if (!user) return; // Silent fail
-    if (user.isEmailVerified) return;
+    if (user.isEmailVerified || isPendingAdminInvitation(user)) return;
 
     const rawToken = crypto.randomBytes(32).toString('hex');
     const hashedToken = crypto
@@ -48,7 +65,7 @@ export class AuthService {
     const user =
       await this.userRepository.findByEmailVerificationToken(hashedToken);
 
-    if (!user) {
+    if (!user || isPendingAdminInvitation(user)) {
       throw new HttpException(
         {
           code: ErrorCode.INVALID_VERIFICATION_TOKEN,
@@ -141,7 +158,10 @@ export class AuthService {
     user.passwordHash = hashIdentityPassword(newPassword);
     user.resetPasswordToken = null;
     user.resetPasswordExpires = null;
-    await this.userRepository.save(user);
+    await this.uow.runInTransaction(async (context) => {
+      await this.userRepository.save(user, context);
+      await this.refreshTokenRepository.revokeAllByUserId(user.id, context);
+    });
     return { success: true };
   }
 

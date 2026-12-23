@@ -75,6 +75,7 @@ describe('ImportDatabaseRowsHandler', () => {
   let database: Database | null;
   const savedRows: DatabaseRow[] = [];
   const databaseRepository = {
+    lockForUpdate: jest.fn(),
     findById: jest.fn(() => Promise.resolve(database)),
     save: jest.fn(() => Promise.resolve()),
   };
@@ -344,7 +345,6 @@ describe('ImportDatabaseRowsHandler', () => {
         type: PropertyType.NUMBER,
         actorId: 'user-1',
       }),
-      context,
     );
     expect(result).toMatchObject({ createdRows: 2 });
     expect(result.newProperties.map((property) => property.propertyId)).toEqual(

@@ -37,7 +37,9 @@ export async function createMarketplaceTemplateSeedContext() {
 
   const store: MarketplaceTemplateSeedStore = {
     async findUserId(email) {
-      const user = await dataSource.getRepository(User).findOneBy({ email });
+      const user = await dataSource
+        .getRepository(User)
+        .findOneBy({ email: email.toLowerCase() });
       return user?.id ?? null;
     },
     canPublishInWorkspace(userId, workspaceId) {

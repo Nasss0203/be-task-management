@@ -40,6 +40,7 @@ export class AddDatabaseViewToBlockHandler {
     command: AddDatabaseViewToBlockCommand,
   ): Promise<PageBlockResponseDto> {
     return this.uow.runInTransaction(async (context) => {
+      await this.pageBlockRepo.lockPageOrderOfBlock(command.blockId, context);
       const block = await this.pageBlockRepo.findById(command.blockId, context);
 
       if (!block) {

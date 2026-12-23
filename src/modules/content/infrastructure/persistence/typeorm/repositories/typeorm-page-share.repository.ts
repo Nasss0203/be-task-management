@@ -116,6 +116,11 @@ export class TypeOrmPageShareRepository implements PageShareRepository {
         'member',
         'member.workspace_id = page.workspace_id AND member.user_id = share.user_id',
       )
+      .innerJoin(
+        'workspaces',
+        'workspace',
+        'workspace.id = page.workspace_id AND workspace.deleted_at IS NULL',
+      )
       .where('share.user_id = :userId', { userId })
       .andWhere('share.status = :status', {
         status: PageShareStatus.ACCEPTED,

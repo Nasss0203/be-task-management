@@ -120,14 +120,16 @@ export class ImportDatabaseRowsHandler {
       );
     }
 
-    return this.uow.runInTransaction(async (context) =>
-      this.run(
+    return this.uow.runInTransaction(async (context) => {
+      await this.databaseRepository.lockForUpdate(command.databaseId, context);
+
+      return this.run(
         command,
         records,
         await this.findDatabase(command.databaseId, context),
         context,
-      ),
-    );
+      );
+    });
   }
 
   async importIntoDatabase(
@@ -439,7 +441,6 @@ export class ImportDatabaseRowsHandler {
     for (const { column, name, type } of planned) {
       const created = await this.addPropertyHandler.execute(
         new AddPropertyCommand(command.databaseId, name, type, command.actorId),
-        context,
       );
       createdIds.set(column, created.id);
     }

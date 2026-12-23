@@ -545,7 +545,7 @@ describe('DeleteWorkspaceMemberHandler', () => {
     ).not.toHaveBeenCalled();
   });
 
-  it('does not take member locks for a self leave', async () => {
+  it('locks the owners before counting them on a self leave', async () => {
     mockWorkspaceMemberRepository.findByWorkspaceAndUser.mockResolvedValueOnce(
       member('member-1', 'user-1', WorkspaceRole.MEMBER),
     );
@@ -555,8 +555,12 @@ describe('DeleteWorkspaceMemberHandler', () => {
     );
 
     expect(
-      mockWorkspaceMemberRepository.lockMembersForUpdate,
-    ).not.toHaveBeenCalled();
+      mockWorkspaceMemberRepository.lockMembersForUpdate.mock
+        .invocationCallOrder[0],
+    ).toBeLessThan(
+      mockWorkspaceMemberRepository.findByWorkspaceAndUser.mock
+        .invocationCallOrder[0],
+    );
   });
 
   it('propagates a guard database error and never deletes the member', async () => {

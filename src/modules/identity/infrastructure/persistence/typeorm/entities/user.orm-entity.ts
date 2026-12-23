@@ -2,6 +2,7 @@ import { UserProfile } from './user-profile.orm-entity';
 import { SystemRole } from 'src/modules/identity/domain/enums/system-role.enum';
 import { WorkspaceMemberOrmEntity } from 'src/modules/workspace/infrastructure/persistence/typeorm/entities/workspace-member.orm-entity';
 import {
+  Check,
   Column,
   CreateDateColumn,
   DeleteDateColumn,
@@ -16,6 +17,7 @@ import {
 export { SystemRole } from 'src/modules/identity/domain/enums/system-role.enum';
 
 @Entity('users')
+@Check('CHK_users_email_lowercase', '"email" = lower("email")')
 export class User {
   @PrimaryGeneratedColumn('uuid')
   id: string;

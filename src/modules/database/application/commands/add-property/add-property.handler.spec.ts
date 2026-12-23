@@ -9,6 +9,7 @@ import { AddPropertyHandler } from './add-property.handler';
 describe('AddPropertyHandler', () => {
   let database: Database;
   const databaseRepository = {
+    lockForUpdate: jest.fn(),
     findById: jest.fn(() => Promise.resolve(database)),
     save: jest.fn(() => Promise.resolve()),
   };
@@ -20,16 +21,20 @@ describe('AddPropertyHandler', () => {
     findByDatabaseId: jest.fn(() =>
       Promise.resolve([DatabaseRow.create({ id: 'row', databaseId: 'db' })]),
     ),
-    save: jest.fn(() => Promise.resolve()),
+    saveValue: jest.fn(() => Promise.resolve()),
   };
   const recorder = { record: jest.fn(() => Promise.resolve()) };
   const publisher = { publish: jest.fn() };
+  const uow = {
+    runInTransaction: (work: (context: unknown) => unknown) => work('tx'),
+  };
   const handler = new AddPropertyHandler(
     databaseRepository as never,
     viewRepository as never,
     rowRepository as never,
     recorder as never,
     publisher as never,
+    uow as never,
   );
 
   beforeEach(() => {
@@ -50,11 +55,11 @@ describe('AddPropertyHandler', () => {
       new AddPropertyCommand('db', 'Status', PropertyType.STATUS),
     );
 
-    expect(rowRepository.save).toHaveBeenCalledTimes(1);
+    expect(rowRepository.saveValue).toHaveBeenCalledTimes(1);
     expect(publisher.publish).toHaveBeenCalledWith(
       database,
       { scope: 'schema', calendar: true },
-      undefined,
+      'tx',
     );
   });
 
@@ -63,11 +68,11 @@ describe('AddPropertyHandler', () => {
       new AddPropertyCommand('db', 'Notes', PropertyType.TEXT),
     );
 
-    expect(rowRepository.save).not.toHaveBeenCalled();
+    expect(rowRepository.saveValue).not.toHaveBeenCalled();
     expect(publisher.publish).toHaveBeenCalledWith(
       database,
       { scope: 'schema', calendar: false },
-      undefined,
+      'tx',
     );
   });
 

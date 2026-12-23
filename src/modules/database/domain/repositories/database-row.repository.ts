@@ -1,5 +1,6 @@
 import { PersistenceContext } from 'src/shared/domain/persistence-context';
 import { DatabaseRow } from '../aggregates/row/database-row.aggregate';
+import { RowValue } from '../aggregates/row/row-value.entity';
 
 export interface DatabaseRowRepository {
   findById(
@@ -31,6 +32,14 @@ export interface DatabaseRowRepository {
   ): Promise<void>;
 
   save(row: DatabaseRow, context?: PersistenceContext): Promise<void>;
+
+  saveValue(value: RowValue, context?: PersistenceContext): Promise<RowValue>;
+
+  updateParent(
+    id: string,
+    parentRowId: string | null,
+    context?: PersistenceContext,
+  ): Promise<void>;
 
   delete(id: string, context?: PersistenceContext): Promise<void>;
 

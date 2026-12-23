@@ -9,6 +9,8 @@ import { DuplicateDatabaseViewCommand } from './duplicate-database-view.command'
 
 import type { DatabaseRepository } from '../../../domain/repositories/database.repository';
 import type { DatabaseRowChangePublisher } from '../../ports/database-row-change-publisher.port';
+import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
+import type { UnitOfWork } from 'src/shared/infrastructure/persistence/unit-of-work.interface';
 
 const MAX_VIEW_NAME_LENGTH = 255;
 const COPY_SUFFIX = ' (copy)';
@@ -22,51 +24,64 @@ export class DuplicateDatabaseViewHandler {
     private readonly rowChangePublisher: DatabaseRowChangePublisher,
     @Inject(DATABASE_TYPES.repositories.DatabaseRepository)
     private readonly databaseRepository: DatabaseRepository,
+    @Inject(PERSISTENCE_TYPES.UnitOfWork)
+    private readonly uow: UnitOfWork,
   ) {}
 
   async execute(
     command: DuplicateDatabaseViewCommand,
   ): Promise<DatabaseViewDto> {
-    const source = await this.databaseViewRepository.findById(command.viewId);
+    return this.uow.runInTransaction(async (context) => {
+      await this.databaseRepository.lockForUpdate(command.databaseId, context);
 
-    if (!source || source.getDatabaseId() !== command.databaseId) {
-      throw new NotFoundException('Database view not found');
-    }
+      const source = await this.databaseViewRepository.findById(
+        command.viewId,
+        context,
+      );
 
-    const views = await this.databaseViewRepository.findByDatabaseId(
-      command.databaseId,
-    );
+      if (!source || source.getDatabaseId() !== command.databaseId) {
+        throw new NotFoundException('Database view not found');
+      }
 
-    const copy = DatabaseView.create({
-      id: randomUUID(),
-      databaseId: command.databaseId,
-      name: copyName(source.getName()),
-      type: source.getType(),
-      position: String(views.length),
-    });
+      const views = await this.databaseViewRepository.findByDatabaseId(
+        command.databaseId,
+        context,
+      );
 
-    source.getProperties().forEach((property) => {
-      copy.addProperty({
+      const copy = DatabaseView.create({
         id: randomUUID(),
-        propertyId: property.getPropertyId(),
-        position: property.getPosition(),
-        visible: property.isVisible(),
-        width: property.getWidth(),
+        databaseId: command.databaseId,
+        name: copyName(source.getName()),
+        type: source.getType(),
+        position: String(views.length),
       });
+
+      source.getProperties().forEach((property) => {
+        copy.addProperty({
+          id: randomUUID(),
+          propertyId: property.getPropertyId(),
+          position: property.getPosition(),
+          visible: property.isVisible(),
+          width: property.getWidth(),
+        });
+      });
+      copy.setSorts(source.getSorts());
+      copy.setFilters(source.getFilters());
+      copy.setGroupBy(source.getGroupBy());
+
+      const database = await this.databaseRepository.findById(
+        command.databaseId,
+        context,
+      );
+      if (!database) {
+        throw new NotFoundException('Database not found');
+      }
+
+      await this.databaseViewRepository.save(copy, context);
+      this.rowChangePublisher.publish(database, { scope: 'views' }, context);
+
+      return DatabaseViewDto.fromDomain(copy);
     });
-    copy.setSorts(source.getSorts());
-    copy.setFilters(source.getFilters());
-    copy.setGroupBy(source.getGroupBy());
-
-    const database = await this.databaseRepository.findById(command.databaseId);
-    if (!database) {
-      throw new NotFoundException('Database not found');
-    }
-
-    await this.databaseViewRepository.save(copy);
-    this.rowChangePublisher.publish(database, { scope: 'views' });
-
-    return DatabaseViewDto.fromDomain(copy);
   }
 }
 

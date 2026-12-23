@@ -96,25 +96,26 @@ export class TypeOrmPaymentOrderRepository implements PaymentOrderRepository {
     return entity ? PaymentOrderMapper.toDomain(entity) : null;
   }
 
-  async findUnexpiredPendingByWorkspaceIdAndPlanPriceId(
+  async findUnexpiredPendingForUpdate(
     workspaceId: string,
-    planPriceId: string,
     now: Date,
-    context?: PersistenceContext,
-  ): Promise<PaymentOrder | null> {
-    const entity = await this.getRepository(context).findOne({
+    context: PersistenceContext,
+  ): Promise<PaymentOrder[]> {
+    const entities = await this.getRepository(context).find({
       where: {
         workspace_id: workspaceId,
-        plan_price_id: planPriceId,
         status: PaymentOrderStatus.PENDING,
         expires_at: MoreThan(now),
       },
       order: {
         created_at: 'DESC',
       },
+      lock: {
+        mode: 'pessimistic_write',
+      },
     });
 
-    return entity ? PaymentOrderMapper.toDomain(entity) : null;
+    return entities.map((entity) => PaymentOrderMapper.toDomain(entity));
   }
 
   async findHistoryByWorkspaceId(

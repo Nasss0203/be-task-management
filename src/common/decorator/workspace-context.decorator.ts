@@ -12,7 +12,11 @@ export type WorkspaceResourceType =
   | 'comment';
 
 export type WorkspaceContextMeta =
-  | { source: 'param' | 'body' | 'query'; key: string }
+  | {
+      source: 'param' | 'body' | 'query';
+      key: string;
+      includeDeleted?: boolean;
+    }
   | { source: 'resource'; type: WorkspaceResourceType; key: string };
 
 export const WorkspaceContext = (meta: WorkspaceContextMeta) =>

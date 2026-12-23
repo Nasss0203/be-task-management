@@ -57,6 +57,13 @@ export class TypeOrmDatabaseRepository implements DatabaseRepository {
     return DatabaseMapper.toDomain(entity);
   }
 
+  async lockForUpdate(id: string, context: PersistenceContext): Promise<void> {
+    await (context as EntityManager).query(
+      'SELECT id FROM databases WHERE id = $1 FOR NO KEY UPDATE',
+      [id],
+    );
+  }
+
   async findPageId(
     id: string,
     context?: PersistenceContext,

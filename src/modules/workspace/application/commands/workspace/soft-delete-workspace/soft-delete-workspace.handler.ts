@@ -10,6 +10,12 @@ import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { WorkspaceResponseDto } from 'src/modules/workspace/application/dto/workspace/response/workspaces.response.dto';
 import type { WorkspaceRepository } from 'src/modules/workspace/domain/repositories/workspace.repository';
 import { WORKSPACE_TYPES } from 'src/modules/workspace/workspace.types';
+import {
+  REALTIME_PUBLISHER,
+  type RealtimePublisher,
+  workspaceRoom,
+} from 'src/shared/application/ports/realtime-publisher.port';
+import { workspaceChanged } from 'src/modules/workspace/application/realtime/workspace-realtime.events';
 import { SoftDeleteWorkspaceCommand } from './soft-delete-workspace.command';
 
 @Injectable()
@@ -22,6 +28,9 @@ export class SoftDeleteWorkspaceHandler {
 
     @Inject(BILLING_TYPES.services.SubscriptionLifecyclePort)
     private readonly subscriptionLifecycle: SubscriptionLifecyclePort,
+
+    @Inject(REALTIME_PUBLISHER)
+    private readonly realtime: RealtimePublisher,
   ) {}
 
   async execute(
@@ -49,6 +58,11 @@ export class SoftDeleteWorkspaceHandler {
       actorId: command.userId,
       action: ActivityAction.WORKSPACE_DELETED,
     });
+
+    this.realtime.publish(
+      workspaceRoom(command.workspaceId),
+      workspaceChanged(command.workspaceId),
+    );
 
     return WorkspaceResponseDto.fromDomain(deletedWorkspace);
   }

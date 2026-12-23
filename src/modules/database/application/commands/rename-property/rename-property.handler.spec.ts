@@ -7,15 +7,20 @@ import { RenamePropertyHandler } from './rename-property.handler';
 describe('RenamePropertyHandler', () => {
   let database: Database;
   const databaseRepository = {
+    lockForUpdate: jest.fn(),
     findById: jest.fn(() => Promise.resolve(database)),
     save: jest.fn(() => Promise.resolve()),
   };
   const recorder = { record: jest.fn(() => Promise.resolve()) };
   const publisher = { publish: jest.fn() };
+  const uow = {
+    runInTransaction: (work: (context: unknown) => unknown) => work('tx'),
+  };
   const handler = new RenamePropertyHandler(
     databaseRepository as never,
     recorder as never,
     publisher as never,
+    uow as never,
   );
   const dueName = () =>
     database
@@ -42,7 +47,7 @@ describe('RenamePropertyHandler', () => {
     expect(publisher.publish).toHaveBeenCalledWith(
       database,
       { scope: 'schema', calendar: true },
-      undefined,
+      'tx',
     );
   });
 

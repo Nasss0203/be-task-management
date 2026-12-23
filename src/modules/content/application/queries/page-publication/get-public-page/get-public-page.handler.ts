@@ -152,6 +152,18 @@ export class GetPublicPageHandler {
 
     if (!view) return null;
 
+    const visibleInView = new Set(
+      view.properties
+        .filter((property) => property.visible)
+        .map((property) => property.propertyId),
+    );
+    const publicProperties = snapshot.properties.filter(
+      (property) => !property.isHideable || visibleInView.has(property.id),
+    );
+    const publicPropertyIds = new Set(
+      publicProperties.map((property) => property.id),
+    );
+
     return {
       id: snapshot.database.id,
       name: snapshot.database.name,
@@ -159,13 +171,15 @@ export class GetPublicPageHandler {
         id: view.id,
         name: view.name,
         type: view.type,
-        properties: view.properties.map((property) => ({
-          propertyId: property.propertyId,
-          position: property.position,
-          visible: property.visible,
-        })),
+        properties: view.properties
+          .filter((property) => publicPropertyIds.has(property.propertyId))
+          .map((property) => ({
+            propertyId: property.propertyId,
+            position: property.position,
+            visible: property.visible,
+          })),
       },
-      properties: snapshot.properties.map((property) => ({
+      properties: publicProperties.map((property) => ({
         id: property.id,
         name: property.name,
         type: property.type,
@@ -179,10 +193,12 @@ export class GetPublicPageHandler {
       })),
       rows: snapshot.rows.map((row) => ({
         id: row.id,
-        values: row.values.map((value) => ({
-          propertyId: value.propertyId,
-          value: value.value,
-        })),
+        values: row.values
+          .filter((value) => publicPropertyIds.has(value.propertyId))
+          .map((value) => ({
+            propertyId: value.propertyId,
+            value: value.value,
+          })),
       })),
     };
   }

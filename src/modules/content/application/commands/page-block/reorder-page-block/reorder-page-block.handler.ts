@@ -46,6 +46,7 @@ export class ReorderPageBlockHandler {
     command: ReorderPageBlockCommand,
   ): Promise<PageBlockResponseDto[]> {
     return this.uow.runInTransaction(async (context) => {
+      await this.pageBlockRepo.lockPageOrder(command.dto.page_id, context);
       const parentBlockId = command.dto.parent_block_id ?? null;
       const rowId = command.dto.row_id ?? null;
 

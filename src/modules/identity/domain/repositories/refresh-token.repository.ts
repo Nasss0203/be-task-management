@@ -1,3 +1,4 @@
+import type { PersistenceContext } from 'src/shared/infrastructure/persistence/persistence-context';
 import { UserRecord } from './user.repository';
 
 export interface CreateRefreshTokenInput {
@@ -25,4 +26,8 @@ export interface RefreshTokenRepository {
     tokenHash: string,
   ): Promise<RefreshTokenRecord | null>;
   save(refreshToken: RefreshTokenRecord): Promise<RefreshTokenRecord>;
+  revokeAllByUserId(
+    userId: string,
+    context?: PersistenceContext,
+  ): Promise<void>;
 }

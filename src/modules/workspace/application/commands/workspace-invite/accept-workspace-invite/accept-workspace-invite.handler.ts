@@ -26,6 +26,7 @@ import { WorkspaceInviteStatus } from 'src/modules/workspace/domain/enums/worksp
 import { WorkspaceInviteType } from 'src/modules/workspace/domain/enums/workspace-invite-type.enum';
 import type { WorkspaceInviteRepository } from 'src/modules/workspace/domain/repositories/workspace-invite.repository';
 import type { WorkspaceMemberRepository } from 'src/modules/workspace/domain/repositories/workspace-member.repository';
+import type { WorkspaceRepository } from 'src/modules/workspace/domain/repositories/workspace.repository';
 import { WORKSPACE_TYPES } from 'src/modules/workspace/workspace.types';
 import { PERSISTENCE_TYPES } from 'src/shared/infrastructure/persistence/persistence.types';
 import { AcceptWorkspaceInviteCommand } from './accept-workspace-invite.command';
@@ -60,6 +61,8 @@ export class AcceptWorkspaceInviteHandler {
     private readonly entitlements: WorkspaceEntitlementPort,
     @Inject(REALTIME_PUBLISHER)
     private readonly realtime: RealtimePublisher,
+    @Inject(WORKSPACE_TYPES.repositories.WorkspaceRepository)
+    private readonly workspaceRepository: WorkspaceRepository,
   ) {}
 
   async execute(
@@ -111,6 +114,15 @@ export class AcceptWorkspaceInviteHandler {
       }
 
       this.ensureInviteCanBeAccepted(transactionalInvite, command, user.id);
+
+      if (
+        !(await this.workspaceRepository.findById(
+          transactionalInvite.getWorkspaceId(),
+          manager,
+        ))
+      ) {
+        throw new NotFoundException('Workspace not found');
+      }
 
       const transactionalMembership =
         await this.workspaceMemberRepository.findByWorkspaceAndUser(

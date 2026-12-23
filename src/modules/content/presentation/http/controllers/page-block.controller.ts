@@ -322,7 +322,7 @@ export class PageBlockController {
   }
 
   @Post('bookmark/metadata')
-  @ReadRateLimit()
+  @WriteRateLimit()
   @ResponseMessage('Resolve bookmark metadata')
   resolveBookmarkMetadata(@Body() body: ResolveBookmarkMetadataRequest) {
     return this.resolveBookmarkMetadataHandler.execute(

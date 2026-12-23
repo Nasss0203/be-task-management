@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { RefreshToken } from 'src/modules/identity/infrastructure/persistence/typeorm/entities/refresh-token.orm-entity';
-import { Repository } from 'typeorm';
+import type { PersistenceContext } from 'src/shared/infrastructure/persistence/persistence-context';
+import { EntityManager, IsNull, Repository } from 'typeorm';
 import {
   CreateRefreshTokenInput,
   RefreshTokenRecord,
@@ -44,5 +45,19 @@ export class TypeOrmRefreshTokenRepository implements RefreshTokenRepository {
   async save(refreshToken: RefreshTokenRecord): Promise<RefreshTokenRecord> {
     const saved = await this.refreshRepo.save(refreshToken as RefreshToken);
     return saved as RefreshTokenRecord;
+  }
+
+  async revokeAllByUserId(
+    userId: string,
+    context?: PersistenceContext,
+  ): Promise<void> {
+    const repo = context
+      ? (context as EntityManager).getRepository(RefreshToken)
+      : this.refreshRepo;
+
+    await repo.update(
+      { user_id: userId, revoked_at: IsNull() },
+      { revoked_at: new Date() },
+    );
   }
 }

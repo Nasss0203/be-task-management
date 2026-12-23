@@ -7,15 +7,20 @@ import { RenameDatabaseHandler } from './rename-database.handler';
 describe('RenameDatabaseHandler', () => {
   let database: Database | null;
   const repository = {
+    lockForUpdate: jest.fn(),
     findById: jest.fn(() => Promise.resolve(database)),
     save: jest.fn(),
   };
   const recorder = { record: jest.fn(() => Promise.resolve()) };
   const publisher = { publish: jest.fn() };
+  const uow = {
+    runInTransaction: (work: (context: unknown) => unknown) => work('tx'),
+  };
   const handler = new RenameDatabaseHandler(
     repository as never,
     recorder as never,
     publisher as never,
+    uow as never,
   );
 
   beforeEach(() => {
@@ -34,20 +39,25 @@ describe('RenameDatabaseHandler', () => {
     await expect(
       handler.execute(new RenameDatabaseCommand('db', '  Sprint backlog ')),
     ).resolves.toEqual({ id: 'db', name: 'Sprint backlog' });
-    expect(repository.save).toHaveBeenCalledWith(database);
-    expect(publisher.publish).toHaveBeenCalledWith(database, {
-      scope: 'schema',
-    });
+    expect(repository.save).toHaveBeenCalledWith(database, 'tx');
+    expect(publisher.publish).toHaveBeenCalledWith(
+      database,
+      { scope: 'schema' },
+      'tx',
+    );
   });
 
   it('records the rename by the actor without the names', async () => {
     await handler.execute(new RenameDatabaseCommand('db', 'Backlog', 'user-1'));
-    expect(recorder.record).toHaveBeenCalledWith({
-      actorId: 'user-1',
-      databaseId: 'db',
-      action: 'DATABASE_RENAMED',
-      field: 'name',
-    });
+    expect(recorder.record).toHaveBeenCalledWith(
+      {
+        actorId: 'user-1',
+        databaseId: 'db',
+        action: 'DATABASE_RENAMED',
+        field: 'name',
+      },
+      'tx',
+    );
   });
 
   it('skips the write when the name is unchanged', async () => {

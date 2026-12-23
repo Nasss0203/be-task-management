@@ -2,6 +2,11 @@ import { PageBlock } from 'src/modules/content/domain/entities/page-block.entity
 import { PersistenceContext } from 'src/shared/infrastructure/persistence/persistence-context';
 
 export interface PageBlockRepository {
+  lockPageOrder(pageId: string, context: PersistenceContext): Promise<void>;
+  lockPageOrderOfBlock(
+    blockId: string,
+    context: PersistenceContext,
+  ): Promise<void>;
   findById(id: string, context?: PersistenceContext): Promise<PageBlock | null>;
   /** The page's own content: blocks inside tasks (`row_id`) are left out. */
   findByPageId(

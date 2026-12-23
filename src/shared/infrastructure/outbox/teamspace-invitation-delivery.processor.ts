@@ -91,7 +91,7 @@ export class TeamspaceInvitationDeliveryProcessor
   ) {}
 
   onModuleInit(): void {
-    if (process.env.OUTBOX_PROCESSING_ENABLED !== 'true') {
+    if (process.env.OUTBOX_PROCESSING_ENABLED === 'false') {
       this.logger.log('Teamspace invitation delivery processor is disabled');
       return;
     }
@@ -148,8 +148,8 @@ export class TeamspaceInvitationDeliveryProcessor
 
   private async claimOne(): Promise<ClaimedDelivery | null> {
     const owner = randomUUID();
-    const rows = await this.dataSource.transaction((manager) =>
-      manager.query<ClaimedDelivery[]>(
+    const [rows] = await this.dataSource.transaction((manager) =>
+      manager.query<[ClaimedDelivery[], number]>(
         `
       UPDATE outbox_deliveries AS delivery
       SET status = 'PROCESSING', attempt_count = attempt_count + 1,
@@ -253,7 +253,7 @@ export class TeamspaceInvitationDeliveryProcessor
   }
 
   private async renewLease(delivery: ClaimedDelivery): Promise<boolean> {
-    const rows = await this.dataSource.query<Array<{ id: string }>>(
+    const [, renewed] = await this.dataSource.query<[unknown[], number]>(
       `
       UPDATE outbox_deliveries
       SET locked_until = now() + ($3::integer * interval '1 millisecond'), updated_at = now()
@@ -262,7 +262,7 @@ export class TeamspaceInvitationDeliveryProcessor
     `,
       [delivery.id, delivery.locked_by, this.lockTimeoutMs],
     );
-    return rows.length === 1;
+    return renewed === 1;
   }
 
   private invitationUrl(): string {

@@ -29,8 +29,9 @@ describe('AiPageContextTransactionLockService', () => {
       query,
     } as unknown as EntityManager;
     await service.lock(pageId, context, 'user-1');
-    expect(query).toHaveBeenCalledTimes(19);
-    const calls = query.mock.calls;
+    expect(query).toHaveBeenCalledTimes(20);
+    const [[orderLock], ...calls] = query.mock.calls;
+    expect(orderLock).toContain('page-block-order:');
     expect(calls[1][0]).toContain('FOR SHARE');
     expect(calls[1][1]).toEqual(['root']);
     expect(calls[2][0]).toContain('FOR SHARE');
@@ -71,6 +72,7 @@ describe('AiPageContextTransactionLockService', () => {
     const dbError = new Error('deadlock detected');
     const query = jest
       .fn()
+      .mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ id: pageId, parent_page_id: null }])
       .mockRejectedValueOnce(dbError);
     const context = {
@@ -78,12 +80,13 @@ describe('AiPageContextTransactionLockService', () => {
       query,
     } as unknown as EntityManager;
     await expect(service.lock(pageId, context, 'user-1')).rejects.toBe(dbError);
-    expect(query).toHaveBeenCalledTimes(2);
+    expect(query).toHaveBeenCalledTimes(3);
   });
 
   it('fails closed when the ancestor chain changed while locks were being acquired', async () => {
     const query = jest
       .fn()
+      .mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ id: pageId, parent_page_id: null }])
       .mockResolvedValueOnce([{ id: pageId }])
       .mockResolvedValueOnce([{ id: pageId, parent_page_id: 'replacement' }]);
@@ -94,7 +97,7 @@ describe('AiPageContextTransactionLockService', () => {
     await expect(service.lock(pageId, context, 'user-1')).rejects.toMatchObject(
       { status: 409 },
     );
-    expect(query).toHaveBeenCalledTimes(3);
+    expect(query).toHaveBeenCalledTimes(4);
   });
 
   it('rejects incomplete or cyclic ancestry before any mutation', async () => {
@@ -108,6 +111,6 @@ describe('AiPageContextTransactionLockService', () => {
     await expect(service.lock(pageId, context, 'user-1')).rejects.toMatchObject(
       { status: 409 },
     );
-    expect(query).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledTimes(2);
   });
 });

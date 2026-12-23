@@ -5,17 +5,20 @@ import {
   Get,
   HttpCode,
   HttpStatus,
-  Inject,
   ParseFilePipeBuilder,
   Patch,
   Post,
   Put,
-  Query,
+  Req,
+  Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { FileInterceptor } from '@nestjs/platform-express';
+import type { Request, Response } from 'express';
 import { memoryStorage } from 'multer';
+import { setRefreshTokenCookie } from 'src/common/constants/refresh-token-cookie.constant';
 import { Auth } from 'src/common/decorator/auth.decorator';
 import {
   ReadRateLimit,
@@ -26,15 +29,12 @@ import {
 import { ResponseMessage } from 'src/common/decorator/response-message.decorator';
 import { ChangePasswordDto } from 'src/modules/identity/application/dto/account/change-password.dto';
 import { UpdateAccountDto } from 'src/modules/identity/application/dto/account/update-account.dto';
-import { UserSearchDto } from 'src/modules/identity/application/dto/user/user-search.dto';
-import { SearchUsersHandler } from 'src/modules/identity/application/queries/user/search-users/search-users.handler';
-import { SearchUsersQuery } from 'src/modules/identity/application/queries/user/search-users/search-users.query';
 import {
   AccountService,
   type AccountResponse,
 } from 'src/modules/identity/application/services/account.service';
 
-import { IDENTITY_TYPES } from 'src/modules/identity/identity.types';
+import { authClientOf } from 'src/modules/identity/presentation/http/auth-client';
 import { type IAuth } from 'src/types/auth';
 
 export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
@@ -42,18 +42,9 @@ export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 @Controller('users')
 export class UsersController {
   constructor(
-    @Inject(IDENTITY_TYPES.applications.SearchUsersHandler)
-    private readonly searchUsersHandler: SearchUsersHandler,
     private readonly accountService: AccountService,
+    private readonly configService: ConfigService,
   ) {}
-
-  @Get('search')
-  async searchUsers(
-    @Query('query')
-    keyword: string,
-  ): Promise<UserSearchDto[]> {
-    return this.searchUsersHandler.execute(new SearchUsersQuery(keyword ?? ''));
-  }
 
   @Get('me')
   @ReadRateLimit()
@@ -78,12 +69,16 @@ export class UsersController {
   async changePassword(
     @Auth() auth: IAuth,
     @Body() dto: ChangePasswordDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<void> {
-    await this.accountService.changePassword(
+    const { refreshToken } = await this.accountService.changePassword(
       auth.id,
       dto.currentPassword,
       dto.newPassword,
+      authClientOf(req),
     );
+    setRefreshTokenCookie(res, refreshToken, this.configService);
   }
 
   @Put('me/avatar')

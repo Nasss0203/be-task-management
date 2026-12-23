@@ -23,10 +23,12 @@ describe('workspace activity', () => {
     activities as never,
     { publish: jest.fn(), evict: jest.fn() } as never,
   );
+  const realtime = { publish: jest.fn() };
   const softDelete = new SoftDeleteWorkspaceHandler(
     repository as never,
     activities as never,
     subscriptionLifecycle as never,
+    realtime as never,
   );
 
   beforeEach(() => {
@@ -74,6 +76,10 @@ describe('workspace activity', () => {
     expect(subscriptionLifecycle.handleWorkspaceDeleted).toHaveBeenCalledWith(
       'ws',
     );
+    expect(realtime.publish).toHaveBeenCalledWith('workspace:ws', {
+      type: 'workspace.changed',
+      payload: { workspaceId: 'ws' },
+    });
   });
 
   it('records nothing for a workspace the user cannot reach', async () => {

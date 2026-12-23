@@ -5,6 +5,7 @@ import { EntityManager, Repository } from 'typeorm';
 import { PersistenceContext } from 'src/shared/domain/persistence-context';
 
 import { DatabaseRow } from '../../../../domain/aggregates/row/database-row.aggregate';
+import { RowValue } from '../../../../domain/aggregates/row/row-value.entity';
 
 import { DatabaseRowRepository } from 'src/modules/database/domain/repositories/database-row.repository';
 import { DatabaseRowOrmEntity } from '../entities/database-row.orm-entity';
@@ -103,6 +104,35 @@ export class TypeOrmDatabaseRowRepository implements DatabaseRowRepository {
     const entity = DatabaseRowMapper.toOrm(row);
 
     await repository.save(entity);
+  }
+
+  async saveValue(
+    value: RowValue,
+    context?: PersistenceContext,
+  ): Promise<RowValue> {
+    const result = await this.getRowValueRepository(context)
+      .createQueryBuilder()
+      .insert()
+      .values(DatabaseRowMapper.valueToOrm(value))
+      .orUpdate(['value'], ['row_id', 'property_id'])
+      .returning('id')
+      .execute();
+    const [{ id }] = result.raw as [{ id: string }];
+
+    return new RowValue(
+      id,
+      value.getRowId(),
+      value.getPropertyId(),
+      value.getValue(),
+    );
+  }
+
+  async updateParent(
+    id: string,
+    parentRowId: string | null,
+    context?: PersistenceContext,
+  ): Promise<void> {
+    await this.getRowRepository(context).update({ id }, { parentRowId });
   }
 
   async delete(id: string, context?: PersistenceContext): Promise<void> {

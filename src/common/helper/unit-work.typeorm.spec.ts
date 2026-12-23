@@ -1,6 +1,9 @@
 import type { DataSource, EntityManager } from 'typeorm';
 
-import { TypeOrmUnitOfWork } from './unit-work.typeorm';
+import {
+  activeTransactionManager,
+  TypeOrmUnitOfWork,
+} from './unit-work.typeorm';
 
 describe('TypeOrmUnitOfWork', () => {
   let manager: EntityManager;
@@ -50,6 +53,22 @@ describe('TypeOrmUnitOfWork', () => {
     });
 
     expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('exposes the manager only while the transaction is open', async () => {
+    let afterCommit: EntityManager | undefined = manager;
+
+    expect(activeTransactionManager()).toBeUndefined();
+    await unitOfWork.runInTransaction(() => {
+      expect(activeTransactionManager()).toBe(manager);
+      unitOfWork.afterCommit(() => {
+        afterCommit = activeTransactionManager();
+      });
+      return Promise.resolve();
+    });
+
+    expect(afterCommit).toBeUndefined();
+    expect(activeTransactionManager()).toBeUndefined();
   });
 
   it('propagates an error from the transaction callback', async () => {

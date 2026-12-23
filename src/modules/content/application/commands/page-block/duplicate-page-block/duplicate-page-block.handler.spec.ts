@@ -55,6 +55,7 @@ const c = block('c', PageBlockType.TEXT, 'b', 0);
 
 function setup(source: PageBlock | null) {
   const pageBlockRepo = {
+    lockPageOrderOfBlock: jest.fn(),
     findById: jest.fn().mockResolvedValue(source),
     findByPageId: jest.fn().mockResolvedValue([toggle, sibling, a, b, c]),
     shiftSiblingOrderIndexes: jest.fn(),

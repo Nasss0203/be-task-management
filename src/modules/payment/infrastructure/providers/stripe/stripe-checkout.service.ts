@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import Stripe from 'stripe';
 
 import type {
+  ClosedStripeCheckout,
   CreateMarketplaceStripeCheckoutInput,
   CreateStripeCheckoutInput,
   StripeCheckoutPort,
@@ -32,13 +33,47 @@ export class StripeCheckoutService implements StripeCheckoutPort {
   async createCheckout(
     input: CreateStripeCheckoutInput,
   ): Promise<StripeCheckoutResult> {
+    const session = await this.createOrReplaySession(input);
+
+    if (!session.url) {
+      throw new Error('Stripe Checkout Session URL is unavailable');
+    }
+
+    return {
+      checkoutUrl: session.url,
+      checkoutMethod: 'GET',
+      checkoutFields: {},
+    };
+  }
+
+  async closeCheckout(
+    input: CreateStripeCheckoutInput,
+  ): Promise<ClosedStripeCheckout> {
+    const { id } = await this.createOrReplaySession(input);
+
+    try {
+      await this.stripe.checkout.sessions.expire(id);
+      return 'EXPIRED';
+    } catch (error) {
+      const { status } = await this.stripe.checkout.sessions.retrieve(id);
+
+      if (status === 'expired') return 'EXPIRED';
+      if (status === 'complete') return 'COMPLETED';
+
+      throw error;
+    }
+  }
+
+  private createOrReplaySession(
+    input: CreateStripeCheckoutInput,
+  ): Promise<Stripe.Checkout.Session> {
     const metadata = {
       paymentOrderId: input.paymentOrderId,
       workspaceId: input.workspaceId,
       orderCode: input.orderCode,
     };
 
-    const session = await this.stripe.checkout.sessions.create(
+    return this.stripe.checkout.sessions.create(
       {
         mode: 'payment',
         payment_method_types: ['card'],
@@ -74,16 +109,6 @@ export class StripeCheckoutService implements StripeCheckoutPort {
         idempotencyKey: `billing-checkout-result-v2:${input.paymentOrderId}`,
       },
     );
-
-    if (!session.url) {
-      throw new Error('Stripe Checkout Session URL is unavailable');
-    }
-
-    return {
-      checkoutUrl: session.url,
-      checkoutMethod: 'GET',
-      checkoutFields: {},
-    };
   }
 
   async createMarketplaceCheckout(

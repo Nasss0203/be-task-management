@@ -20,6 +20,7 @@ describe('UpdateWorkspaceMemberRoleHandler billing contact', () => {
   let members: WorkspaceMember[];
 
   const repository = {
+    lockMembersForUpdate: jest.fn(() => Promise.resolve()),
     findByWorkspaceAndUser: jest.fn((_: string, userId: string) =>
       Promise.resolve(members.find((m) => m.getUserId() === userId) ?? null),
     ),

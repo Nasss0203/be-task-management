@@ -29,6 +29,7 @@ function memoryRepo(blocks: PageBlock[]) {
 
   return {
     tree,
+    lockPageOrder: () => Promise.resolve(),
     findById: (id: string) => Promise.resolve(byId.get(id) ?? null),
     findActiveChildren: (parentId: string) =>
       Promise.resolve(

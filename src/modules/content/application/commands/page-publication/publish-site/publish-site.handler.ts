@@ -63,6 +63,8 @@ export class PublishSiteHandler {
       await this.entitlements.assertWithinLimit(
         page.getWorkspaceId(),
         BillingFeatureCode.PUBLIC_PAGE,
+        1,
+        manager,
       );
 
       if (page.getParentPageId() !== null)

@@ -66,15 +66,20 @@ describe('SetViewFiltersHandler', () => {
     save: jest.fn(),
   };
   const databaseRepository = {
+    lockForUpdate: jest.fn(),
     findById: jest.fn(() =>
       Promise.resolve({ getProperties: () => properties }),
     ),
   };
   const publisher = { publish: jest.fn() };
+  const uow = {
+    runInTransaction: (work: (context: unknown) => unknown) => work('tx'),
+  };
   const handler = new SetViewFiltersHandler(
     viewRepository as never,
     databaseRepository as never,
     publisher as never,
+    uow as never,
   );
   const run = (filters: SetViewFiltersCommand['filters']) =>
     handler.execute(new SetViewFiltersCommand('db', 'view', filters));
@@ -99,10 +104,12 @@ describe('SetViewFiltersHandler', () => {
     ]);
 
     expect(result.filters).toHaveLength(4);
-    expect(viewRepository.save).toHaveBeenCalledWith(view);
-    expect(publisher.publish).toHaveBeenCalledWith(expect.any(Object), {
-      scope: 'views',
-    });
+    expect(viewRepository.save).toHaveBeenCalledWith(view, 'tx');
+    expect(publisher.publish).toHaveBeenCalledWith(
+      expect.any(Object),
+      { scope: 'views' },
+      'tx',
+    );
   });
 
   it.each([

@@ -49,6 +49,12 @@ export class UpdateWorkspaceMemberRoleHandler {
 
   async execute(command: UpdateWorkspaceMemberRoleCommand): Promise<void> {
     return this.uow.runInTransaction(async (manager) => {
+      await this.workspaceMemberRepository.lockMembersForUpdate(
+        command.workspaceId,
+        [command.userId, command.actorId],
+        manager,
+      );
+
       const actorMember =
         await this.workspaceMemberRepository.findByWorkspaceAndUser(
           command.workspaceId,

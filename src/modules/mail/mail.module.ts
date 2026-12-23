@@ -4,7 +4,6 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { join } from 'path';
 import { existsSync } from 'fs';
-import { MailController } from './presentation/http/controllers/mail.controller';
 import { MailService } from './application/services/mail.service';
 import { MAIL_TYPES } from './mail.types';
 import { SmtpMailSender } from './infrastructure/providers/smtp-mail.sender';
@@ -56,7 +55,6 @@ import { buildSmtpTransportOptions } from './infrastructure/smtp-transport-optio
       }),
     }),
   ],
-  controllers: [MailController],
   providers: [
     MailService,
     { provide: MAIL_TYPES.providers.MailSender, useClass: SmtpMailSender },

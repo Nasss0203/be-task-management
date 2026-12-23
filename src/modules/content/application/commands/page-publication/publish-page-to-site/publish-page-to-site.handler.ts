@@ -63,6 +63,8 @@ export class PublishPageToSiteHandler {
         await this.entitlements.assertWithinLimit(
           site.getWorkspaceId(),
           BillingFeatureCode.PUBLIC_PAGE,
+          1,
+          context,
         );
         const page = await this.pages.findById(command.pageId, context);
         if (!page || page.getDeletedAt() !== null)

@@ -10,15 +10,20 @@ import { AddPropertyOptionHandler } from './add-property-option.handler';
 describe('AddPropertyOptionHandler', () => {
   let database: Database | null;
   const databaseRepository = {
+    lockForUpdate: jest.fn(),
     findById: jest.fn(() => Promise.resolve(database)),
     save: jest.fn(() => Promise.resolve()),
   };
   const recorder = { record: jest.fn(() => Promise.resolve()) };
   const publisher = { publish: jest.fn() };
+  const uow = {
+    runInTransaction: (work: (context: unknown) => unknown) => work('tx'),
+  };
   const handler = new AddPropertyOptionHandler(
     databaseRepository as never,
     recorder as never,
     publisher as never,
+    uow as never,
   );
 
   const add = (name: string, propertyId = 'stage') =>

@@ -19,6 +19,7 @@ import type { PageRepository } from '../../../../domain/repositories/page.reposi
 
 import { WorkspaceMember } from 'src/modules/workspace/domain/aggregates/workspace-member/workspace-member.aggregate';
 import type { WorkspaceMemberRepository } from 'src/modules/workspace/domain/repositories/workspace-member.repository';
+import type { WorkspaceRepository } from 'src/modules/workspace/domain/repositories/workspace.repository';
 import { WORKSPACE_TYPES } from 'src/modules/workspace/workspace.types';
 
 import type { PageGeneralAccessReader } from 'src/modules/permission/application/ports/page-general-access-reader.port';
@@ -62,6 +63,8 @@ export class AcceptPageShareLinkHandler {
     private readonly pageShareLinkTokenService: PageShareLinkTokenService,
     @Inject(REALTIME_PUBLISHER)
     private readonly realtime: RealtimePublisher,
+    @Inject(WORKSPACE_TYPES.repositories.WorkspaceRepository)
+    private readonly workspaceRepository: WorkspaceRepository,
   ) {}
 
   async execute(
@@ -113,7 +116,13 @@ export class AcceptPageShareLinkHandler {
 
       const page = await this.pageRepository.findById(pageId, manager);
 
-      if (!page) {
+      if (
+        !page ||
+        !(await this.workspaceRepository.findById(
+          page.getWorkspaceId(),
+          manager,
+        ))
+      ) {
         throw new NotFoundException('Page not found');
       }
 

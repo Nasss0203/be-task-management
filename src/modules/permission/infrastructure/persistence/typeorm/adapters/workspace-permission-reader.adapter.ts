@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { activeTransactionManager } from 'src/common/helper/unit-work.typeorm';
 import {
   WorkspacePermissionReader,
   WorkspacePermissionSubject,
@@ -17,19 +18,25 @@ export class TypeOrmWorkspacePermissionReader implements WorkspacePermissionRead
   async findMembership(
     workspaceId: string,
     userId: string,
+    includeDeletedWorkspace = false,
   ): Promise<WorkspacePermissionSubject | null> {
-    const membership = await this.workspaceMemberRepository.findOne({
-      select: {
-        workspaceId: true,
-        userId: true,
-        membershipType: true,
-        roleName: true,
-      },
-      where: {
-        workspaceId,
-        userId,
-      },
-    });
+    const query = (
+      activeTransactionManager()?.getRepository(WorkspaceMemberOrmEntity) ??
+      this.workspaceMemberRepository
+    )
+      .createQueryBuilder('membership')
+      .where('membership.workspace_id = :workspaceId', { workspaceId })
+      .andWhere('membership.user_id = :userId', { userId });
+
+    if (!includeDeletedWorkspace) {
+      query.innerJoin(
+        'membership.workspace',
+        'workspace',
+        'workspace.deleted_at IS NULL',
+      );
+    }
+
+    const membership = await query.getOne();
     return membership
       ? {
           workspaceId: membership.workspaceId,

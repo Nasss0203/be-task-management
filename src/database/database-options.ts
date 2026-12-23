@@ -45,6 +45,8 @@ export function databaseOptions(
     password: get('DB_PASSWORD'),
     database: get('DB_NAME'),
     schema: 'public',
+    poolSize: Number(get('DB_POOL_MAX') || 10),
+    connectTimeoutMS: 5000,
     synchronize: false,
     migrationsRun: false,
     migrationsTransactionMode: 'each',

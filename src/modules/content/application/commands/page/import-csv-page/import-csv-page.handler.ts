@@ -115,6 +115,9 @@ export class ImportCsvPageHandler {
     }
 
     return this.uow.runInTransaction(async (context) => {
+      if (command.target !== 'child_page') {
+        await this.pageBlockRepo.lockPageOrder(page.getId(), context);
+      }
       const targetPageId =
         command.target === 'child_page'
           ? (
@@ -144,7 +147,6 @@ export class ImportCsvPageHandler {
             titleName,
             command.userId,
           ),
-          context,
         );
       }
 
@@ -172,7 +174,6 @@ export class ImportCsvPageHandler {
           'Table',
           DatabaseViewType.TABLE,
         ),
-        context,
       );
       await this.appendDatabaseBlock(
         targetPageId,

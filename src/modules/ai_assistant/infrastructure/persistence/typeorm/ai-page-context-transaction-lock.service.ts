@@ -1,6 +1,7 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 
+import { lockPageBlockOrder } from 'src/shared/infrastructure/persistence/page-block-order-lock';
 import type { PersistenceContext } from 'src/shared/infrastructure/persistence/persistence-context';
 import type { AiPageContextTransactionLocker } from '../../../application/services/ai-page-context-transaction-lock.port';
 
@@ -28,6 +29,7 @@ export class AiPageContextTransactionLockService implements AiPageContextTransac
       throw new Error('AI Page context locks require an active transaction');
     }
 
+    await lockPageBlockOrder(manager, pageId);
     await this.lockPageHierarchy(pageId, manager);
 
     const referencedDatabases = `

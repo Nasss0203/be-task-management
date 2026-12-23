@@ -69,9 +69,10 @@ export class SetRowValueHandler {
     );
 
     try {
-      const savedValue = row.setValue(property, rowValue);
-
-      await this.databaseRowRepository.save(row, context);
+      const savedValue = await this.databaseRowRepository.saveValue(
+        row.setValue(property, rowValue),
+        context,
+      );
       await this.activityRecorder.record(
         {
           actorId: command.actorId,

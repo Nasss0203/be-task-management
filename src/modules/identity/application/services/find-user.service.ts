@@ -1,8 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import {
-  SearchUsersOutput,
-  type UserRepository,
-} from 'src/modules/identity/domain/repositories/user.repository';
+import type { UserRepository } from 'src/modules/identity/domain/repositories/user.repository';
 import {
   IDENTITY_TYPES,
   SystemRole,
@@ -35,10 +32,6 @@ export class FindUserServiceImpl implements FindUserService {
 
   async findSystemRoleById(id: string): Promise<SystemRole | null> {
     return (await this.userRepository.findProfileById(id))?.systemRole ?? null;
-  }
-
-  async searchUsers(keyword: string): Promise<SearchUsersOutput[]> {
-    return this.userRepository.searchUsers(keyword);
   }
 
   async searchInviteUsers(

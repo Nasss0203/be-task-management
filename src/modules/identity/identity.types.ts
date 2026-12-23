@@ -9,9 +9,6 @@ export const IDENTITY_TYPES = {
     FindUserService: Symbol('IdentityFindUserService'),
     UserProfilePreferenceService: Symbol('UserProfilePreferenceService'),
   },
-  applications: {
-    SearchUsersHandler: Symbol('SearchUsersHandler'),
-  },
   ports: {
     AvatarStorage: Symbol('IdentityAvatarStorage'),
     LoginAttemptRecorder: Symbol('IdentityLoginAttemptRecorder'),

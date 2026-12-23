@@ -30,14 +30,6 @@ export interface CreateLocalUserInput {
   emailVerificationExpires: Date;
 }
 
-export interface SearchUsersOutput {
-  id: string;
-  username: string;
-  email: string;
-  displayName: string;
-  avatarUrl: string | null;
-}
-
 export interface CreateGoogleUserInput {
   email: string;
   username: string;
@@ -95,15 +87,11 @@ export interface UserRepository {
     input: CreateGoogleUserInput,
     context?: PersistenceContext,
   ): Promise<UserRecord>;
-  save(user: UserRecord): Promise<UserRecord>;
+  save(user: UserRecord, context?: PersistenceContext): Promise<UserRecord>;
 
   findUserByUsername(username: string): Promise<UserModel | null>;
   findUserByEmail(email: string): Promise<UserModel | null>;
   findUserById(id: string): Promise<UserModel | null>;
-  searchUsers(
-    keyword: string,
-    context?: PersistenceContext,
-  ): Promise<SearchUsersOutput[]>;
   searchInviteUsers(
     input: SearchInviteUsersInput,
     context?: PersistenceContext,

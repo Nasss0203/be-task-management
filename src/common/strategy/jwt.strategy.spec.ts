@@ -31,7 +31,6 @@ describe('JwtStrategy', () => {
       findUserByUsername: jest.fn(),
       findUserByEmail: jest.fn(),
       findUserById: jest.fn(),
-      searchUsers: jest.fn(),
       searchInviteUsers: jest.fn(),
     };
 
