@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { BLOCK_COLORS } from 'src/shared/domain/block-colors';
 import type { PageBlockStyleConfig } from 'src/shared/domain/page-block.types';
 import { PageBlockType } from 'src/shared/domain/page-block-type.enum';
 
@@ -15,18 +16,6 @@ export const SECTION_TONES = [
   'success',
   'warning',
   'danger',
-] as const;
-
-export const BLOCK_COLORS = [
-  'gray',
-  'brown',
-  'orange',
-  'yellow',
-  'green',
-  'blue',
-  'purple',
-  'pink',
-  'red',
 ] as const;
 
 export const MIN_COLUMNS = 2;

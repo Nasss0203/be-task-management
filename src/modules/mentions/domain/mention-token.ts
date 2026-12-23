@@ -1,3 +1,5 @@
+import { stripInlineColors } from 'src/shared/domain/inline-colors';
+
 /**
  * Mention trong nội dung lưu dạng `@[Tên hiển thị](user:<uuid>)`.
  * Tên chỉ để hiển thị; ai được nhắc tới lấy theo uuid.
@@ -17,7 +19,7 @@ const ANY_MENTION_TOKEN =
 
 /** Nội dung dạng chữ thường (`@Tên`) để đặt vào thông báo. */
 export function mentionTokensToText(body: string): string {
-  return body.replace(
+  return stripInlineColors(body).replace(
     ANY_MENTION_TOKEN,
     (_, label: string, kind: string) =>
       `@${kind.toLowerCase() === 'user' ? label : kind.toLowerCase()}`,

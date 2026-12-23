@@ -30,6 +30,13 @@ describe('mention tokens', () => {
     expect(mentionTokensToText(`@[Secret plan](page:${MINH})`)).toBe('@page');
   });
 
+  it('finds a user mentioned inside colored text and drops the color syntax', () => {
+    const body = `[@[Lan](user:${LAN}) check [GET](bg:blue) /users/[id]](color:green)`;
+
+    expect(parseMentionedUserIds(body)).toEqual([LAN]);
+    expect(mentionTokensToText(body)).toBe('@Lan check GET /users/[id]');
+  });
+
   it('still notifies only mentioned users', () => {
     expect(
       parseMentionedUserIds(

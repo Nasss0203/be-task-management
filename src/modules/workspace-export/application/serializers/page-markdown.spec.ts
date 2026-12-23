@@ -88,6 +88,32 @@ describe('buildPageMarkdown', () => {
     );
   });
 
+  it('drops the color syntax and keeps the text', () => {
+    expect(
+      render([
+        block('HEADER', { text: '[Users](color:blue) API' }),
+        block('TEXT', { text: '[**GET**](color:green) /users/[id]' }),
+        block('BULLETED_LIST', { text: '[DELETE /users/{id}](bg:red)' }),
+        block('CODE', { text: '[GET](color:green)', language: 'md' }),
+      ]),
+    ).toBe(
+      [
+        '# Trang',
+        '',
+        '## Users API',
+        '',
+        '**GET** /users/[id]',
+        '',
+        '- DELETE /users/{id}',
+        '',
+        '```md',
+        '[GET](color:green)',
+        '```',
+        '',
+      ].join('\n'),
+    );
+  });
+
   it('renders code fences longer than backtick runs, callouts and tables', () => {
     const result = render([
       block('CODE', { text: 'a ``` b', language: 'ts' }),

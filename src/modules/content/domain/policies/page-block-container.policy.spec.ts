@@ -1,8 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
+import { BLOCK_COLORS } from 'src/shared/domain/block-colors';
 import { PageBlockType } from 'src/shared/domain/page-block-type.enum';
 import {
   assertValidLayoutStyle,
-  BLOCK_COLORS,
   canContain,
 } from './page-block-container.policy';
 
