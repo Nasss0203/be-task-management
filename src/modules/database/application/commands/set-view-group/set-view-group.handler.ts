@@ -13,6 +13,7 @@ import { type DatabaseViewRepository } from '../../../domain/repositories/databa
 import { type DatabaseRepository } from '../../../domain/repositories/database.repository';
 
 import { DatabaseViewDetailDto } from '../../dto/database-view-detail.dto';
+import { loadViewForUpdate } from '../../services/load-view-for-update';
 
 import { SetViewGroupCommand } from './set-view-group.command';
 
@@ -42,30 +43,12 @@ export class SetViewGroupHandler {
 
   async execute(command: SetViewGroupCommand): Promise<DatabaseViewDetailDto> {
     return this.uow.runInTransaction(async (context) => {
-      await this.databaseRepository.lockForUpdate(command.databaseId, context);
-
-      const view = await this.databaseViewRepository.findById(
-        command.viewId,
+      const { view, database } = await loadViewForUpdate(
+        this.databaseRepository,
+        this.databaseViewRepository,
+        command,
         context,
       );
-
-      if (!view) {
-        throw new NotFoundException('Database view not found');
-      }
-
-      if (view.getDatabaseId() !== command.databaseId) {
-        throw new BadRequestException(
-          'Database view does not belong to this database',
-        );
-      }
-
-      const database = await this.databaseRepository.findById(
-        command.databaseId,
-        context,
-      );
-      if (!database) {
-        throw new NotFoundException('Database not found');
-      }
 
       if (command.propertyId !== null) {
         const property = database
