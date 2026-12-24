@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { PersistenceContext } from 'src/shared/infrastructure/persistence/persistence-context';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, In, Repository } from 'typeorm';
 import { BillingPlan } from '../../../../domain/entities/billing-plan.entity';
 import type { BillingPlanRepository } from '../../../../domain/repositories/billing-plan.repository';
 import { BillingPlanOrmEntity } from '../entities/billing-plan.orm-entity';
@@ -41,6 +41,17 @@ export class TypeOrmBillingPlanRepository implements BillingPlanRepository {
     });
 
     return entity ? BillingPlanMapper.toDomain(entity) : null;
+  }
+
+  async findByIds(
+    ids: string[],
+    context?: PersistenceContext,
+  ): Promise<BillingPlan[]> {
+    const entities = await this.getRepository(context).find({
+      where: { id: In(ids) },
+    });
+
+    return entities.map((entity) => BillingPlanMapper.toDomain(entity));
   }
 
   async findByCode(

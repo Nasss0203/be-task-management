@@ -74,6 +74,8 @@ function planFeaturesOf(planId: string): BillingPlanFeature[] {
 
 function plusSubscription(
   overrides: Partial<{
+    workspaceId: string;
+    planId: string;
     status: SubscriptionStatus;
     currentPeriodEnd: Date;
     cancelAtPeriodEnd: boolean;
@@ -81,8 +83,8 @@ function plusSubscription(
 ): WorkspaceSubscription {
   return WorkspaceSubscription.reconstitute({
     id: 'subscription-1',
-    workspaceId: 'workspace-1',
-    planId: 'plan-plus',
+    workspaceId: overrides.workspaceId ?? 'workspace-1',
+    planId: overrides.planId ?? 'plan-plus',
     planPriceId: 'price-plus',
     provider: BillingProvider.STRIPE,
     status: overrides.status ?? SubscriptionStatus.ACTIVE,
@@ -101,11 +103,19 @@ describe('BillingEntitlementService', () => {
   let service: BillingEntitlementService;
   let usage: WorkspaceUsage;
 
-  const subscriptionRepository = { findByWorkspaceId: jest.fn() };
+  const subscriptionRepository = {
+    findByWorkspaceId: jest.fn(),
+    findByWorkspaceIds: jest.fn(),
+  };
   const planRepository = {
     findById: jest.fn((id: string) =>
       Promise.resolve(
         [freePlan, plusPlan].find((p) => p.getId() === id) ?? null,
+      ),
+    ),
+    findByIds: jest.fn((ids: string[]) =>
+      Promise.resolve(
+        [freePlan, plusPlan].filter((p) => ids.includes(p.getId())),
       ),
     ),
     findByCode: jest.fn((code: string) =>
@@ -406,5 +416,89 @@ describe('BillingEntitlementService', () => {
       'plan-free',
       undefined,
     );
+  });
+
+  describe('getPlans', () => {
+    const subscriptions = [
+      plusSubscription({ workspaceId: 'running' }),
+      plusSubscription({ workspaceId: 'cancelled', cancelAtPeriodEnd: true }),
+      plusSubscription({
+        workspaceId: 'grace',
+        status: SubscriptionStatus.PAST_DUE,
+        currentPeriodEnd: new Date('2026-11-06T10:00:01.000Z'),
+      }),
+      plusSubscription({
+        workspaceId: 'lapsed',
+        status: SubscriptionStatus.PAST_DUE,
+        currentPeriodEnd: new Date('2026-11-06T10:00:00.000Z'),
+      }),
+      plusSubscription({
+        workspaceId: 'cancelled-ended',
+        cancelAtPeriodEnd: true,
+        currentPeriodEnd: NOW,
+      }),
+      plusSubscription({
+        workspaceId: 'expired',
+        status: SubscriptionStatus.EXPIRED,
+      }),
+    ];
+    const workspaceIds = [
+      ...subscriptions.map((subscription) => subscription.getWorkspaceId()),
+      'never-subscribed',
+    ];
+
+    beforeEach(() => {
+      subscriptionRepository.findByWorkspaceIds.mockResolvedValue(
+        subscriptions,
+      );
+    });
+
+    it('returns the plan in effect for each workspace', async () => {
+      const plans = await service.getPlans(workspaceIds);
+
+      expect(workspaceIds.map((id) => [id, plans.get(id)?.code])).toEqual([
+        ['running', 'PLUS'],
+        ['cancelled', 'PLUS'],
+        ['grace', 'PLUS'],
+        ['lapsed', 'FREE'],
+        ['cancelled-ended', 'FREE'],
+        ['expired', 'FREE'],
+        ['never-subscribed', 'FREE'],
+      ]);
+      expect(plans.get('running')).toEqual({
+        id: 'plan-plus',
+        code: 'PLUS',
+        name: 'Plus',
+      });
+    });
+
+    it('agrees with getEntitlements', async () => {
+      const plans = await service.getPlans(workspaceIds);
+
+      for (const workspaceId of workspaceIds) {
+        subscriptionRepository.findByWorkspaceId.mockResolvedValue(
+          subscriptions.find((s) => s.getWorkspaceId() === workspaceId) ?? null,
+        );
+        const { plan } = await service.getEntitlements(workspaceId);
+        expect(plans.get(workspaceId)).toEqual(plan);
+      }
+    });
+
+    it('leaves out a workspace whose plan is missing instead of failing the list', async () => {
+      subscriptionRepository.findByWorkspaceIds.mockResolvedValue([
+        plusSubscription({ workspaceId: 'broken', planId: 'plan-gone' }),
+      ]);
+
+      const plans = await service.getPlans(['broken', 'free']);
+
+      expect(plans.has('broken')).toBe(false);
+      expect(plans.get('free')?.code).toBe('FREE');
+    });
+
+    it('reads nothing for an empty list', async () => {
+      await expect(service.getPlans([])).resolves.toEqual(new Map());
+      expect(subscriptionRepository.findByWorkspaceIds).not.toHaveBeenCalled();
+      expect(planRepository.findByCode).not.toHaveBeenCalled();
+    });
   });
 });

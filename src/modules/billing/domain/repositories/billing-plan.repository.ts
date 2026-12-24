@@ -10,6 +10,11 @@ export interface BillingPlanRepository {
     context?: PersistenceContext,
   ): Promise<BillingPlan | null>;
 
+  findByIds(
+    ids: string[],
+    context?: PersistenceContext,
+  ): Promise<BillingPlan[]>;
+
   findByCode(
     code: string,
     context?: PersistenceContext,

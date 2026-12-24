@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { PersistenceContext } from 'src/shared/infrastructure/persistence/persistence-context';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, In, Repository } from 'typeorm';
 import { WorkspaceSubscription } from '../../../../domain/entities/workspace-subscription.entity';
 import type { WorkspaceSubscriptionRepository } from '../../../../domain/repositories/workspace-subscription.repository';
 import { WorkspaceSubscriptionOrmEntity } from '../entities/workspace-subscription.orm-entity';
@@ -75,5 +75,18 @@ export class TypeOrmWorkspaceSubscriptionRepository implements WorkspaceSubscrip
     });
 
     return entity ? WorkspaceSubscriptionMapper.toDomain(entity) : null;
+  }
+
+  async findByWorkspaceIds(
+    workspaceIds: string[],
+    context?: PersistenceContext,
+  ): Promise<WorkspaceSubscription[]> {
+    const entities = await this.getRepository(context).find({
+      where: { workspace_id: In(workspaceIds) },
+    });
+
+    return entities.map((entity) =>
+      WorkspaceSubscriptionMapper.toDomain(entity),
+    );
   }
 }

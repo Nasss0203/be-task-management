@@ -1,3 +1,4 @@
+import type { WorkspacePlan } from 'src/modules/billing/application/ports/workspace-entitlement.port';
 import { Workspace } from 'src/modules/workspace/domain/aggregates/workspace/workspace.aggregate';
 import { WorkspaceLayoutMode } from 'src/modules/workspace/domain/enums/workspace-layout-mode.enum';
 import { WorkspaceMembershipType } from 'src/modules/workspace/domain/enums/workspace-membership-type.enum';
@@ -24,6 +25,8 @@ export class WorkspaceResponseDto {
   createdBy: string | null;
 
   membershipType?: WorkspaceMembershipType;
+
+  plan?: WorkspacePlan;
 
   static fromDomain(workspace: Workspace): WorkspaceResponseDto {
     return {

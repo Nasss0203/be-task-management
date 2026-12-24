@@ -21,4 +21,9 @@ export interface WorkspaceSubscriptionRepository {
     workspaceId: string,
     context?: PersistenceContext,
   ): Promise<WorkspaceSubscription | null>;
+
+  findByWorkspaceIds(
+    workspaceIds: string[],
+    context?: PersistenceContext,
+  ): Promise<WorkspaceSubscription[]>;
 }
