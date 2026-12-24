@@ -65,6 +65,7 @@ describe('admin limit request review handlers', () => {
   });
   const entitlements = {
     getEntitlements: jest.fn(),
+    getPlans: jest.fn(),
     assertWithinLimit: jest.fn(),
   };
 

@@ -25,7 +25,10 @@ import type {
   WorkspaceEntitlementFeatureDto,
   WorkspaceEntitlementsResponseDto,
 } from '../dto/response/workspace-entitlements.response.dto';
-import type { WorkspaceEntitlementPort } from '../ports/workspace-entitlement.port';
+import type {
+  WorkspaceEntitlementPort,
+  WorkspacePlan,
+} from '../ports/workspace-entitlement.port';
 import type {
   UsagePeriod,
   WorkspaceUsage,
@@ -91,7 +94,7 @@ export class BillingEntitlementService implements WorkspaceEntitlementPort {
 
     return {
       workspaceId,
-      plan: { id: plan.getId(), code: plan.getCode(), name: plan.getName() },
+      plan: this.toWorkspacePlan(plan),
       periodStart: paidPeriod?.start ?? null,
       periodEnd: paidPeriod?.end ?? null,
       usagePeriod,
@@ -121,6 +124,48 @@ export class BillingEntitlementService implements WorkspaceEntitlementPort {
         ];
       }),
     };
+  }
+
+  async getPlans(
+    workspaceIds: string[],
+    now = new Date(),
+  ): Promise<Map<string, WorkspacePlan>> {
+    if (workspaceIds.length === 0) return new Map();
+
+    const [subscriptions, freePlan] = await Promise.all([
+      this.subscriptionRepository.findByWorkspaceIds(workspaceIds),
+      this.planRepository.findByCode(FREE_PLAN_CODE),
+    ]);
+    const activePlanIds = new Map(
+      subscriptions
+        .filter((subscription) =>
+          this.hasUnexpiredPlan(
+            subscription,
+            this.resolvePaidPeriod(subscription, now),
+          ),
+        )
+        .map((subscription) => [
+          subscription.getWorkspaceId(),
+          subscription.getPlanId(),
+        ]),
+    );
+    const activePlans =
+      activePlanIds.size > 0
+        ? await this.planRepository.findByIds([
+            ...new Set(activePlanIds.values()),
+          ])
+        : [];
+    const plansById = new Map(activePlans.map((plan) => [plan.getId(), plan]));
+
+    return new Map(
+      workspaceIds.flatMap((workspaceId): [string, WorkspacePlan][] => {
+        const activePlanId = activePlanIds.get(workspaceId);
+        const plan =
+          activePlanId === undefined ? freePlan : plansById.get(activePlanId);
+
+        return plan ? [[workspaceId, this.toWorkspacePlan(plan)]] : [];
+      }),
+    );
   }
 
   async assertWithinLimit(
@@ -189,16 +234,28 @@ export class BillingEntitlementService implements WorkspaceEntitlementPort {
     return { start, end };
   }
 
+  private hasUnexpiredPlan(
+    subscription: WorkspaceSubscription | null,
+    paidPeriod: PaidPeriod | null,
+  ): boolean {
+    return (
+      paidPeriod !== null ||
+      (subscription?.getStatus() === SubscriptionStatus.ACTIVE &&
+        subscription.getCurrentPeriodEnd() === null &&
+        subscription.getCurrentPeriodStart() === null)
+    );
+  }
+
+  private toWorkspacePlan(plan: BillingPlan): WorkspacePlan {
+    return { id: plan.getId(), code: plan.getCode(), name: plan.getName() };
+  }
+
   private async resolvePlan(
     subscription: WorkspaceSubscription | null,
     paidPeriod: PaidPeriod | null,
     context?: PersistenceContext,
   ): Promise<BillingPlan> {
-    const isUnexpiredPlan =
-      paidPeriod !== null ||
-      (subscription?.getStatus() === SubscriptionStatus.ACTIVE &&
-        subscription.getCurrentPeriodEnd() === null &&
-        subscription.getCurrentPeriodStart() === null);
+    const isUnexpiredPlan = this.hasUnexpiredPlan(subscription, paidPeriod);
 
     const plan =
       isUnexpiredPlan && subscription
