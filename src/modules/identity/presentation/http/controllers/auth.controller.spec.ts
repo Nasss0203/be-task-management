@@ -1,5 +1,9 @@
 /* eslint-disable @typescript-eslint/unbound-method */
+import { APP_GUARD } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
+import { ThrottlerModule } from '@nestjs/throttler';
+import request from 'supertest';
 import { AuthController } from './auth.controller';
 import { AuthService } from 'src/modules/identity/application/services/auth.service';
 import { LoginAuthHandler } from 'src/modules/identity/application/commands/login-auth/login-auth.handler';
@@ -17,6 +21,7 @@ import {
 } from '@nestjs/common/constants';
 import { GoogleAuthCallbackGuard } from 'src/common/guard/google-auth-callback.guard';
 import { GoogleAuthInitiationGuard } from 'src/common/guard/google-auth-initiation.guard';
+import { RateLimitGuard } from 'src/common/guard/rate-limit.guard';
 import { RefreshTokenOriginGuard } from 'src/common/guard/refresh-token-origin.guard';
 import { GoogleOAuthStateService } from 'src/common/services/google-oauth-state.service';
 import { GoogleAuthCallbackExceptionFilter } from 'src/common/filter/google-auth-callback-exception.filter';
@@ -36,6 +41,7 @@ const expectedClient = {
 };
 
 describe('AuthController', () => {
+  let module: TestingModule;
   let controller: AuthController;
 
   const mockLoginHandler = { execute: jest.fn() };
@@ -61,8 +67,9 @@ describe('AuthController', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
 
-    const module: TestingModule = await Test.createTestingModule({
+    module = await Test.createTestingModule({
       imports: [
+        ThrottlerModule.forRoot([{ ttl: 60_000, limit: 1 }]),
         JwtModule.register({
           secret: 'test',
           signOptions: { expiresIn: '60s' },
@@ -102,6 +109,7 @@ describe('AuthController', () => {
         GoogleAuthInitiationGuard,
         GoogleAuthCallbackGuard,
         RefreshTokenOriginGuard,
+        { provide: APP_GUARD, useClass: RateLimitGuard },
         GoogleAuthCallbackExceptionFilter,
         {
           provide: ConfigService,
@@ -238,6 +246,37 @@ describe('AuthController', () => {
         expect.objectContaining({ refreshToken: 'body-token' }),
       );
     });
+  });
+
+  it('lets one address refresh 300 times a minute but log out only 20', async () => {
+    mockRefreshHandler.execute.mockResolvedValue({
+      access_token: 'new-access-token',
+      refresh_token: 'new-refresh-token',
+    });
+    mockLogoutHandler.execute.mockResolvedValue({ success: true });
+    const app = module.createNestApplication<NestExpressApplication>();
+    await app.listen(0);
+    const statusesOf = async (path: string, times: number) => {
+      const statuses: number[] = [];
+      for (let attempt = 0; attempt < times; attempt += 1) {
+        const response = await request(app.getHttpServer()).post(path);
+        statuses.push(response.status);
+      }
+      return statuses;
+    };
+
+    try {
+      expect(await statusesOf('/auth/refresh', 301)).toEqual([
+        ...Array<number>(300).fill(201),
+        429,
+      ]);
+      expect(await statusesOf('/auth/logout', 21)).toEqual([
+        ...Array<number>(20).fill(201),
+        429,
+      ]);
+    } finally {
+      await app.close();
+    }
   });
 
   it('revokes the cookie token and clears the backend cookie on logout', async () => {

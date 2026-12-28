@@ -23,6 +23,7 @@ import {
   AuthRateLimit,
   PublicReadRateLimit,
   ReadRateLimit,
+  RefreshRateLimit,
   TokenRateLimit,
 } from 'src/common/decorator/rate-limit.decorator';
 import { ResponseMessage } from 'src/common/decorator/response-message.decorator';
@@ -120,7 +121,7 @@ export class AuthController {
 
   @Public()
   @Post('refresh')
-  @TokenRateLimit()
+  @RefreshRateLimit()
   @UseGuards(RefreshTokenOriginGuard)
   @ResponseMessage('Refresh token successfully!!')
   async refresh(

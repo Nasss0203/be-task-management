@@ -47,6 +47,16 @@ export class TypeOrmRefreshTokenRepository implements RefreshTokenRepository {
     return saved as RefreshTokenRecord;
   }
 
+  async limitExpiry(id: string, expiresAt: Date): Promise<boolean> {
+    const result = await this.refreshRepo
+      .createQueryBuilder()
+      .update()
+      .set({ expires_at: () => 'LEAST(expires_at, :expiresAt)' })
+      .where('id = :id AND revoked_at IS NULL', { id, expiresAt })
+      .execute();
+    return (result.affected ?? 0) === 1;
+  }
+
   async revokeAllByUserId(
     userId: string,
     context?: PersistenceContext,

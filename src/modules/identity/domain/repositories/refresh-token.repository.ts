@@ -26,6 +26,7 @@ export interface RefreshTokenRepository {
     tokenHash: string,
   ): Promise<RefreshTokenRecord | null>;
   save(refreshToken: RefreshTokenRecord): Promise<RefreshTokenRecord>;
+  limitExpiry(id: string, expiresAt: Date): Promise<boolean>;
   revokeAllByUserId(
     userId: string,
     context?: PersistenceContext,

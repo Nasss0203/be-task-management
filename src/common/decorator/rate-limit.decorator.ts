@@ -8,6 +8,7 @@ const ONE_MINUTE = 60_000;
 export const RateLimitPreset = {
   auth: { default: { limit: 5, ttl: ONE_MINUTE, blockDuration: ONE_MINUTE } },
   token: { default: { limit: 20, ttl: ONE_MINUTE } },
+  refresh: { default: { limit: 300, ttl: ONE_MINUTE } },
   read: { default: { limit: 10000, ttl: ONE_MINUTE } },
   publicRead: { default: { limit: 120, ttl: ONE_MINUTE } },
   search: { default: { limit: 60, ttl: ONE_MINUTE } },
@@ -54,6 +55,8 @@ export const AuthRateLimit = (message = defaultMessages.auth) =>
   rateLimit(RateLimitPreset.auth, message);
 export const TokenRateLimit = (message = defaultMessages.token) =>
   rateLimit(RateLimitPreset.token, message);
+export const RefreshRateLimit = (message = defaultMessages.token) =>
+  rateLimit(RateLimitPreset.refresh, message);
 export const ReadRateLimit = (message = defaultMessages.read) =>
   rateLimit(RateLimitPreset.read, message);
 export const PublicReadRateLimit = (message = defaultMessages.publicRead) =>
