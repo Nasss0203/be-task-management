@@ -214,14 +214,14 @@ describe('RealtimeGateway', () => {
       ).resolves.toBeDefined();
     });
 
-    it('reads the client IP from the last X-Forwarded-For entry', async () => {
-      await fillGuestSlots('1.1.1.1, 10.0.0.3');
+    it('counts guests by the address in front of CloudFront, not by CloudFront or a forged entry', async () => {
+      await fillGuestSlots('1.1.1.1, 10.0.0.3, 130.176.0.1');
 
-      await expect(connect(undefined, '9.9.9.9, 10.0.0.3')).rejects.toThrow(
-        'REALTIME_TOO_MANY_CONNECTIONS',
-      );
       await expect(
-        connect(undefined, '10.0.0.3, 10.0.0.4'),
+        connect(undefined, '9.9.9.9, 10.0.0.3, 130.176.0.2'),
+      ).rejects.toThrow('REALTIME_TOO_MANY_CONNECTIONS');
+      await expect(
+        connect(undefined, '10.0.0.4, 130.176.0.1'),
       ).resolves.toBeDefined();
     });
 

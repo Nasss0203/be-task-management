@@ -10,6 +10,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { configureClientIp } from './common/config/client-ip.config';
 import { createCorsOptions } from './common/config/cors.config';
 import { createRedisConnection } from './common/config/redis.config';
 import { ErrorCode } from './common/constants/error-code.constant';
@@ -35,7 +36,7 @@ async function bootstrap() {
 
   app.enableShutdownHooks();
 
-  app.set('trust proxy', 1);
+  configureClientIp(app, configService);
 
   app.useWebSocketAdapter(
     new RedisIoAdapter(app, createRedisConnection(configService)),

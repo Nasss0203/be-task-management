@@ -73,8 +73,9 @@ const PUBLIC_PAGE_PREFIX = 'public-page:';
 const clientIp = (socket: Socket): string => {
   const forwarded = socket.handshake.headers['x-forwarded-for'];
   const header = Array.isArray(forwarded) ? forwarded.at(-1) : forwarded;
-  const last = header?.split(',').at(-1)?.trim();
-  return last || socket.handshake.address;
+  const addresses = header?.split(',') ?? [];
+  const client = (addresses.at(-2) ?? addresses.at(-1))?.trim();
+  return client || socket.handshake.address;
 };
 
 const consumeWindow = (
