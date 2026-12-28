@@ -123,6 +123,7 @@ const createRefreshTokenRepositoryMock =
     findByTokenHash: jest.fn(),
     findByTokenHashWithUser: jest.fn(),
     save: jest.fn(),
+    limitExpiry: jest.fn(),
     revokeAllByUserId: jest.fn(),
   });
 
@@ -393,6 +394,8 @@ describe('Auth services', () => {
   });
 
   describe('RefreshAuthHandler', () => {
+    afterEach(() => jest.useRealTimers());
+
     it('throws when refresh token is missing', async () => {
       const refreshTokenRepository = createRefreshTokenRepositoryMock();
       const issueTokenService = createIssueTokenServiceMock();
@@ -411,7 +414,8 @@ describe('Auth services', () => {
       });
     });
 
-    it('revokes current token and issues a new token pair', async () => {
+    it('leaves the current token ten more seconds and issues a new token pair', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-28T00:00:00.000Z') });
       const refreshTokenRepository = createRefreshTokenRepositoryMock();
       const issueTokenService = createIssueTokenServiceMock();
       const service = new RefreshAuthHandler(
@@ -421,6 +425,7 @@ describe('Auth services', () => {
       const stored = createRefreshToken();
 
       refreshTokenRepository.findByTokenHashWithUser.mockResolvedValue(stored);
+      refreshTokenRepository.limitExpiry.mockResolvedValue(true);
       issueTokenService.issueTokens.mockResolvedValue({
         access_token: 'new-access-token',
         refresh_token: 'new-refresh-token',
@@ -437,8 +442,11 @@ describe('Auth services', () => {
         access_token: 'new-access-token',
         refresh_token: 'new-refresh-token',
       });
-      expect(stored.revoked_at).toBeInstanceOf(Date);
-      expect(refreshTokenRepository.save).toHaveBeenCalledWith(stored);
+      expect(refreshTokenRepository.limitExpiry).toHaveBeenCalledWith(
+        stored.id,
+        new Date('2026-12-28T00:00:10.000Z'),
+      );
+      expect(refreshTokenRepository.save).not.toHaveBeenCalled();
       expect(issueTokenService.issueTokens).toHaveBeenCalledWith(stored.user, {
         ipAddress: '198.51.100.7',
         userAgent: 'Jest browser',

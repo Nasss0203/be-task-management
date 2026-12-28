@@ -9,6 +9,17 @@ import {
 import { IDENTITY_TYPES } from 'src/modules/identity/identity.types';
 import { RefreshAuthCommand } from './refresh-auth.command';
 
+const ROTATED_TOKEN_GRACE_MS = 10_000;
+
+const invalidRefreshToken = () =>
+  new HttpException(
+    {
+      code: ErrorCode.AUTH_INVALID_TOKEN,
+      message: 'Invalid refresh token',
+    },
+    HttpStatus.UNAUTHORIZED,
+  );
+
 @Injectable()
 export class RefreshAuthHandler {
   constructor(
@@ -38,13 +49,7 @@ export class RefreshAuthHandler {
       stored.revoked_at ||
       stored.expires_at.getTime() <= Date.now()
     ) {
-      throw new HttpException(
-        {
-          code: ErrorCode.AUTH_INVALID_TOKEN,
-          message: 'Invalid refresh token',
-        },
-        HttpStatus.UNAUTHORIZED,
-      );
+      throw invalidRefreshToken();
     }
 
     if (!stored.user || !stored.user.isActive) {
@@ -57,8 +62,13 @@ export class RefreshAuthHandler {
       );
     }
 
-    stored.revoked_at = new Date();
-    await this.refreshTokenRepository.save(stored);
+    const isStillValid = await this.refreshTokenRepository.limitExpiry(
+      stored.id,
+      new Date(Date.now() + ROTATED_TOKEN_GRACE_MS),
+    );
+    if (!isStillValid) {
+      throw invalidRefreshToken();
+    }
 
     return this.issueAuthTokenService.issueTokens(stored.user, command.client);
   }

@@ -6,6 +6,7 @@ import { DataSource } from 'typeorm';
 
 import { TypeOrmUnitOfWork } from 'src/common/helper/unit-work.typeorm';
 import { EphemeralPostgres } from 'src/database/ephemeral-postgres.fixture';
+import { TypeOrmAdminSessionWriter } from 'src/modules/admin/infrastructure/persistence/typeorm/writers/typeorm-admin-session.writer';
 import { TypeOrmAdminUserWriter } from 'src/modules/admin/infrastructure/persistence/typeorm/writers/typeorm-admin-user.writer';
 import { LoginAuthCommand } from './application/commands/login-auth/login-auth.command';
 import { LoginAuthHandler } from './application/commands/login-auth/login-auth.handler';
@@ -148,6 +149,71 @@ describe('Identity on PostgreSQL', () => {
       await expect(refresh(refreshToken)).resolves.toHaveProperty(
         'access_token',
       );
+    });
+
+    describe('a token that was already exchanged', () => {
+      const unauthorized = { status: HttpStatus.UNAUTHORIZED };
+      const realNow = Date.now;
+      const elapse = (ms: number) =>
+        jest.spyOn(Date, 'now').mockImplementation(() => realNow() + ms);
+
+      afterEach(() => jest.spyOn(Date, 'now').mockRestore());
+
+      it('works for ten seconds after the first exchange, however often it is used', async () => {
+        const token = await login('nam@x.test');
+        const { refresh_token: replacement } = await refresh(token);
+
+        elapse(8_000);
+        await expect(refresh(token)).resolves.toHaveProperty('access_token');
+
+        elapse(10_500);
+        await expect(refresh(token)).rejects.toMatchObject(unauthorized);
+        await expect(refresh(replacement)).resolves.toHaveProperty(
+          'access_token',
+        );
+      });
+
+      it('stops at once when the password changes', async () => {
+        const token = await login('nam@x.test');
+        await refresh(token);
+        await accounts.changePassword(userId, 'old-secret', 'new-secret');
+
+        await expect(refresh(token)).rejects.toMatchObject(unauthorized);
+      });
+
+      it('stops at once when an admin ends every session of the user', async () => {
+        const token = await login('nam@x.test');
+        await refresh(token);
+        await new TypeOrmAdminSessionWriter(db, {
+          notify: jest.fn(),
+        } as never).revokeUserSessions({
+          userId,
+          actor: { userId, ipAddress: null, userAgent: null },
+        } as never);
+
+        await expect(refresh(token)).rejects.toMatchObject(unauthorized);
+      });
+
+      it('is not brought back when it is revoked while being exchanged', async () => {
+        const token = await login('nam@x.test');
+        const otherRequest = new TypeOrmRefreshTokenRepository(
+          db.getRepository(RefreshToken),
+        );
+        jest
+          .spyOn(tokens, 'findByTokenHashWithUser')
+          .mockImplementationOnce(async (hash) => {
+            const stored = await otherRequest.findByTokenHashWithUser(hash);
+            await otherRequest.revokeAllByUserId(userId);
+            return stored;
+          });
+
+        await expect(refresh(token)).rejects.toMatchObject(unauthorized);
+        expect(
+          await db.query(
+            `SELECT count(*)::int AS count FROM refresh_tokens WHERE revoked_at IS NULL`,
+          ),
+        ).toEqual([{ count: 0 }]);
+      });
     });
 
     it('signs every device out when the password is reset by email', async () => {
