@@ -318,6 +318,10 @@ export class TypeOrmPageTemplateRepository implements PageTemplateRepository {
         ? PUBLIC_SORT_SCORE[filters.sort]
         : null;
 
+    if (scoreExpression) {
+      qb.andWhere(`${scoreExpression} > 0`);
+    }
+
     const cursor = filters.cursor;
     if (cursor && scoreExpression) {
       qb.andWhere(
