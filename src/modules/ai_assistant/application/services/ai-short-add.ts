@@ -11,6 +11,48 @@ const POLITE_TAIL = new RegExp(
 );
 const SHORT_ADD =
   /^(?:thêm|them|chèn|chen|bổ sung|bo sung)\s+(?<content>.+)\s+(?:vào|vao|vô|vo)\s+(?<target>.+)$/iu;
+const NEED =
+  /^(?:(?:mình|minh|tôi|toi|em)\s+)?(?:cần|can|phải|phai|muốn|muon|nhớ|nho)\s+/iu;
+const NOTE_DOWN =
+  /^(?:note|ghi)(?:\s+(?:lại|lai|nhớ|nho))?\s+(?!(?:chú|chu|thêm|them)\s)/iu;
+const TASK_VERBS = [
+  'mua',
+  'gọi',
+  'gửi',
+  'đặt',
+  'nộp',
+  'họp',
+  'hẹn',
+  'gặp',
+  'trả',
+  'đóng',
+  'lấy',
+  'in',
+  'giao',
+  'nhận',
+  'làm',
+  'học',
+  'ôn',
+  'đọc',
+  'tập',
+  'dọn',
+  'rửa',
+  'giặt',
+  'lau',
+  'nấu',
+  'sửa',
+  'chuẩn bị',
+  'kiểm tra',
+  'thanh toán',
+  'gia hạn',
+  'đăng ký',
+];
+const taskVerb = (verbs: readonly string[]): RegExp =>
+  new RegExp(`^(?:${verbs.join('|')})\\s+(?<object>.+)$`, 'iu');
+const TASK_MARKED = taskVerb(TASK_VERBS);
+const TASK_UNMARKED = taskVerb(TASK_VERBS.map(foldInstruction));
+const NOT_A_TASK =
+  /\?|\b(?:la gi|the nao|nhu nao|lam sao|tai sao|vi sao|bao nhieu|khi nao|o dau|co nen)\b|^(?:dat (?:ten|bang|anh|icon|bia|tieu de)|lam (?:gon|cho|lai|ngan)|sua) |\bthanh\b|\b(?:ghi|note|them|dua|cho|luu) (?:vao|vo) |\b(?:vao|vo) (?:(?:mot )?(?:trang|page) moi|phan|muc|dau|cuoi)\b/u;
 const CALL_OUT = /^(?:(?:ê|này|à|ừ|alo|hey|bạn ơi)[\s,]+)+/iu;
 const HELPER =
   /^(?:(?:giúp|giup|cho)\s+(?:mình|minh|tôi|toi)|(?:giùm|gium|dùm|dum|hộ|ho)\s+(?:mình|minh|tôi|toi|em))(?:\s+(?:với|voi))?\s+(?=\S)/iu;
@@ -87,6 +129,7 @@ function isNotATodo(content: string): boolean {
 }
 
 export interface ShortAdd {
+  exactTitleOnly: boolean;
   sentence: string;
   target: string | null;
   namesKind: boolean;
@@ -103,6 +146,19 @@ function withKind(content: string): string | null {
   return isNotATodo(content) ? null : `to-do ${content}`;
 }
 
+function withAddVerb(text: string): { text: string; bare: boolean } | null {
+  if (SHORT_ADD.test(text)) return { text, bare: false };
+  if (NOT_A_TASK.test(foldInstruction(text))) return null;
+  const wish = text.replace(NEED, '');
+  const noted = wish.replace(NOTE_DOWN, '');
+  if (noted !== wish) return { text: `thêm ${noted}`, bare: false };
+  const task = (
+    wish === foldInstruction(wish) ? TASK_UNMARKED : TASK_MARKED
+  ).exec(wish);
+  if (!task?.groups || startsWithInsertObject(task.groups.object)) return null;
+  return { text: `thêm ${wish}`, bare: true };
+}
+
 export function readShortAdd(instruction: string): ShortAdd | null {
   const typed = instruction.normalize('NFC').replace(/\s+/gu, ' ').trim();
   const text = typed.replace(CALL_OUT, '');
@@ -111,7 +167,10 @@ export function readShortAdd(instruction: string): ShortAdd | null {
   const tail = POLITE_TAIL.exec(folded)?.index ?? text.length;
   const end = /nhà/iu.test(text.slice(tail)) ? text.length : tail;
   const start = folded.length - stripCommandPrefix(folded).length;
-  const match = SHORT_ADD.exec(text.slice(start, end));
+  const command = text.slice(start, end);
+  const add = withAddVerb(command);
+  if (!add) return null;
+  const match = SHORT_ADD.exec(add.text);
   if (!match?.groups) return null;
   const content = match.groups.content
     .replace(HELPER, '')
@@ -119,6 +178,7 @@ export function readShortAdd(instruction: string): ShortAdd | null {
   const target = match.groups.target.replace(THE_PAGE, '');
   const reworded =
     text !== typed ||
+    add.text !== command ||
     content !== match.groups.content ||
     target !== match.groups.target;
   const named = withKind(content);
@@ -132,15 +192,18 @@ export function readShortAdd(instruction: string): ShortAdd | null {
     (explicit &&
       !reworded &&
       admittedModificationKind(text, [name]) !== null) ||
+    (add.text !== command &&
+      admittedModificationKind(command, [name]) !== null) ||
     admittedModificationKind(sentence, [name]) !== 'INSERT'
   )
     return null;
   return {
+    exactTitleOnly: add.bare && !explicit,
     sentence,
     target:
       explicit && (!reworded || THIS_PAGE.test(foldInstruction(name)))
         ? null
         : name,
-    namesKind: named === content,
+    namesKind: named === content && !reworded,
   };
 }

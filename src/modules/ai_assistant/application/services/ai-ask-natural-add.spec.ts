@@ -108,6 +108,27 @@ describe('AiAskService natural add sentences (AI-EDIT-NATURAL)', () => {
     );
   });
 
+  it.each([{}, { currentPageId: 'page-1' }])(
+    'plans a task without "thêm" when a Page has exactly that name (%j)',
+    async (extra) => {
+      const f = fixture(['Đi chợ']);
+      await f.ask('mua sữa vào đi chợ', extra);
+      expect(f.planner.generate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          instruction: 'thêm to-do mua sữa vào trang đi chợ',
+        }),
+      );
+    },
+  );
+
+  it('neither guesses nor names a Page for a task without "thêm"', async () => {
+    const f = fixture([], null, ['Đi chợ cuối tuần'], 'UNCLEAR');
+    await expect(f.ask('mua sữa vào đi chợ')).resolves.toMatchObject({
+      assistantMessage: expect.stringContaining('Mình chưa hiểu') as string,
+    });
+    expect(f.planner.generate).not.toHaveBeenCalled();
+  });
+
   it('does not look for close names while a Page is open', async () => {
     const f = fixture([], null, ['Báo cáo tuần']);
     const typed = 'thêm gửi hóa đơn vào chuẩn bị báo cáo tháng';

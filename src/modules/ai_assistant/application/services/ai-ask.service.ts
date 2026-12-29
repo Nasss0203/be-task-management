@@ -88,7 +88,8 @@ const MISSING_ADDED_CONTENT_MESSAGE =
 const MAX_ECHOED_PAGE_NAME = 120;
 
 function missingPageMessage(instruction: string): string | null {
-  const name = readShortAdd(instruction)?.target;
+  const add = readShortAdd(instruction);
+  const name = add?.exactTitleOnly ? null : add?.target;
   return name && name.length <= MAX_ECHOED_PAGE_NAME
     ? `Không tìm thấy trang "${name}" mà bạn có quyền truy cập trong workspace này. Hãy ghi đúng tên trang, ví dụ: thêm to-do Gọi khách vào trang Họp tuần.`
     : null;
@@ -420,7 +421,7 @@ export class AiAskService {
     const titles = await this.titlesIn(input, add.sentence);
     if (titles.some((title) => normalizeForTitleMatch(title) === name))
       return add.sentence;
-    if (input.currentPageId) return null;
+    if (input.currentPageId || add.exactTitleOnly) return null;
     const similar = await this.pageTitles?.resolveSimilarTitles({
       userId: input.userId,
       workspaceId: input.workspaceId,
