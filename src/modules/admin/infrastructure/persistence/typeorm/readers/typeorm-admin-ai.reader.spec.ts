@@ -104,7 +104,15 @@ describe('TypeOrmAdminAiReader.getOverview', () => {
       [{ status: 'FAILED', count: '25' }],
       [{ prompt: '100', completion: '50', total: '150' }],
       [],
-      [{ date: '2026-11-01', total: '2', failed: '1' }],
+      [
+        {
+          date: '2026-11-01',
+          total: '2',
+          failed: '1',
+          promptTokens: '100',
+          completionTokens: '50',
+        },
+      ],
       [{ capability: 'writing.improve', total: '3', failed: '0' }],
       [
         {
@@ -129,7 +137,15 @@ describe('TypeOrmAdminAiReader.getOverview', () => {
       generationsByStatus: [{ status: 'FAILED', count: 25 }],
       tokens: { prompt: 100, completion: 50, total: 150 },
       costs: [],
-      byDay: [{ date: '2026-11-01', total: 2, failed: 1 }],
+      byDay: [
+        {
+          date: '2026-11-01',
+          total: 2,
+          failed: 1,
+          promptTokens: 100,
+          completionTokens: 50,
+        },
+      ],
       byCapability: [{ capability: 'writing.improve', total: 3, failed: 0 }],
       byModel: [
         {

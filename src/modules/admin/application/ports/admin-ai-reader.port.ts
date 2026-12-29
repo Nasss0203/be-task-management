@@ -15,6 +15,8 @@ export interface AdminAiDayCount {
   date: string;
   total: number;
   failed: number;
+  promptTokens: number;
+  completionTokens: number;
 }
 
 export interface AdminAiCapabilityCount {
