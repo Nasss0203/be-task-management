@@ -1,6 +1,12 @@
+export interface AiGeneralQuestionTurn {
+  question: string;
+  answer: string;
+}
+
 export interface AiGeneralQuestionRequest {
   question: string;
   now: string;
+  history?: AiGeneralQuestionTurn[];
 }
 
 export interface AiGeneralQuestionResult {

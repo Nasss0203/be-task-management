@@ -9,9 +9,19 @@ import { AiConversationStatus } from '../../domain/enums/ai-conversation-status.
 import { AiMessageRole } from '../../domain/enums/ai-message-role.enum';
 import type { AiConversationRepository } from '../../domain/repositories/ai-conversation.repository';
 import type { AiMessageRepository } from '../../domain/repositories/ai-message.repository';
-import type { AiGeneralQuestionPort } from '../ports/ai-general-question.port';
+import type {
+  AiGeneralQuestionPort,
+  AiGeneralQuestionTurn,
+} from '../ports/ai-general-question.port';
 
 export const GENERAL_QUESTION_CAPABILITY = 'GENERAL_QUESTION';
+
+const HISTORY_TURNS = 2;
+const HISTORY_QUESTION_LENGTH = 500;
+const HISTORY_ANSWER_LENGTH = 1500;
+
+const shorten = (text: string, length: number): string =>
+  Array.from(text.trim()).slice(0, length).join('');
 
 export interface AskGeneralQuestionInput {
   userId: string;
@@ -20,6 +30,7 @@ export interface AskGeneralQuestionInput {
   instruction: string;
   currentPageId?: string | null;
   conversation: AiConversation | null;
+  history?: AiGeneralQuestionTurn[];
 }
 
 export interface GeneralQuestionOutcome {
@@ -42,12 +53,43 @@ export class AiGeneralQuestionService {
     private readonly unitOfWork: UnitOfWork,
   ) {}
 
+  async recentTurns(
+    conversation: AiConversation | null,
+  ): Promise<AiGeneralQuestionTurn[]> {
+    if (!conversation) return [];
+    const latest = await this.messages.findLatestByConversationId(
+      conversation.getId(),
+      HISTORY_TURNS * 2,
+    );
+    const turns: AiGeneralQuestionTurn[] = [];
+    for (let index = 0; index < latest.length; index += 2) {
+      const pair = latest.slice(index, index + 2);
+      const [first, second] = pair.map((message) => message.getMetadata());
+      const question = pair.find((m) => m.getRole() === AiMessageRole.USER);
+      const answer = pair.find((m) => m.getRole() === AiMessageRole.ASSISTANT);
+      if (
+        !question ||
+        !answer ||
+        first?.capability !== GENERAL_QUESTION_CAPABILITY ||
+        second?.capability !== GENERAL_QUESTION_CAPABILITY ||
+        first.requestId !== second.requestId
+      )
+        break;
+      turns.unshift({
+        question: shorten(question.getContent(), HISTORY_QUESTION_LENGTH),
+        answer: shorten(answer.getContent(), HISTORY_ANSWER_LENGTH),
+      });
+    }
+    return turns;
+  }
+
   async answer(
     input: AskGeneralQuestionInput,
   ): Promise<GeneralQuestionOutcome> {
     const result = await this.runtime.answerGeneralQuestion({
       question: input.instruction,
       now: new Date().toISOString(),
+      ...(input.history?.length ? { history: input.history } : {}),
     });
     const saved = await this.save(input, result.answer);
     return { answer: result.answer, usedModel: result.usedModel, ...saved };

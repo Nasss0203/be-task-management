@@ -21,4 +21,10 @@ export interface AiMessageRepository {
     options?: AiMessageListOptions,
     context?: PersistenceContext,
   ): Promise<AiMessage[]>;
+
+  findLatestByConversationId(
+    conversationId: string,
+    limit: number,
+    context?: PersistenceContext,
+  ): Promise<AiMessage[]>;
 }

@@ -197,6 +197,7 @@ function passage(
     if (startsWith(folded, index, PASSAGE)) return null;
   }
   if (pointsAtPassage(folded, start, end)) return null;
+  if (DESCRIBED_PASSAGE.test(folded.slice(start, end).join(' '))) return null;
   const minimum =
     MIN_WORDS[verb] ?? (styled ? MIN_PASSAGE_WORDS : SHORT_PASSAGE_WORDS);
   if (contentWords(folded, start, end) < minimum) return null;
@@ -225,7 +226,15 @@ function textBeforeCommand(
   return null;
 }
 
-export function inlineWritingText(instruction: string): string | null {
+const DESCRIBED_PASSAGE =
+  /^(?:(?:mot|1|cai|a|an)\s+)*(?:(?:doan van|doan|van|van ban|noi dung|bai viet|bai van|bai|cau|email|tin nhan|passage|paragraph|text)\s+)?(?:(?:dai|co|gom|chua|do|khoang|tam|chung|gan|hon|duoi|toi da|it nhat|of|about|around|with)\s+)*\d+(?:\s+\d+)*\s+(?:ky tu|tu|chu|cau|dong|trang|characters?|words?|sentences?|lines?|pages?)$/u;
+
+function commandWords(instruction: string): {
+  words: string[];
+  folded: string[];
+  start: number;
+  action: number;
+} {
   const words = instruction
     .split(/\s+/u)
     .map((word) => word.replace(/^["'“”‘’`]+|["'“”‘’`]+$/gu, ''))
@@ -240,7 +249,21 @@ export function inlineWritingText(instruction: string): string | null {
     start += size;
     size = startsWith(folded, start, LEAD);
   }
-  const action = startsWith(folded, start, ACTIONS);
+  return { words, folded, start, action: startsWith(folded, start, ACTIONS) };
+}
+
+export function asksWritingWithoutText(instruction: string): boolean {
+  if (/[:"“”]/u.test(instruction)) return false;
+  const { folded, action } = commandWords(instruction);
+  return (
+    action > 0 &&
+    !folded.some((word) => word === 'trang' || word === 'page') &&
+    inlineWritingText(instruction) === null
+  );
+}
+
+export function inlineWritingText(instruction: string): string | null {
+  const { words, folded, start, action } = commandWords(instruction);
   if (!action) return textBeforeCommand(words, folded, start);
   const verb = folded.slice(start, start + action).join(' ');
   const found = trim(folded, start + action, words.length);

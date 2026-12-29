@@ -89,6 +89,24 @@ export class AiConversationAccessService {
     }
   }
 
+  async canReadPage(
+    userId: string,
+    pageId: string,
+    shareToken?: string,
+  ): Promise<boolean> {
+    try {
+      await this.getReadablePage(userId, pageId, shareToken);
+      return true;
+    } catch (error) {
+      if (
+        error instanceof ForbiddenException ||
+        error instanceof NotFoundException
+      )
+        return false;
+      throw error;
+    }
+  }
+
   async canRead(
     conversation: AiConversation,
     userId: string,

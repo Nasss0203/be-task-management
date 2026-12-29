@@ -360,7 +360,11 @@ export class FastApiAiRuntimeAdapter
   ): Promise<AiGeneralQuestionResult> {
     const raw: unknown = await this.post<unknown>(
       '/internal/v1/general-question',
-      { question: request.question, now: request.now },
+      {
+        question: request.question,
+        now: request.now,
+        ...(request.history?.length ? { history: request.history } : {}),
+      },
     );
     const response =
       raw && typeof raw === 'object' && !Array.isArray(raw)

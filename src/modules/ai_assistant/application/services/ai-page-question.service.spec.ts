@@ -1,7 +1,8 @@
 import { PayloadTooLargeException } from '@nestjs/common';
 import { AiConversation } from '../../domain/aggregates/ai-conversation/ai-conversation.aggregate';
+import { AiMessageRole } from '../../domain/enums/ai-message-role.enum';
 import { AiConversationScope } from '../../domain/enums/ai-conversation-scope.enum';
-import type { AiMessage } from '../../domain/entities/ai-message.entity';
+import { AiMessage } from '../../domain/entities/ai-message.entity';
 import {
   AiPageQuestionService,
   type AskPageQuestionInput,
@@ -49,6 +50,7 @@ function fixture() {
   };
   const saved: AiMessage[] = [];
   const messages = {
+    findLatestByConversationId: jest.fn().mockResolvedValue([]),
     save: jest.fn((message: AiMessage) => {
       saved.push(message);
       return Promise.resolve(message);
@@ -149,7 +151,10 @@ describe('AiPageQuestionService (AI-Q1)', () => {
     });
   });
 
-  it('opens a PAGE conversation when a GLOBAL one was sent', async () => {
+  it.each([
+    ['stays in a GLOBAL conversation', undefined, false],
+    ['opens a PAGE conversation for a share link', 'share-token', true],
+  ])('%s', async (_label, shareToken, switched) => {
     const f = fixture();
     f.resolver.resolve.mockResolvedValue({
       status: 'RESOLVED',
@@ -166,8 +171,95 @@ describe('AiPageQuestionService (AI-Q1)', () => {
     const outcome = await f.service.answer({
       ...f.input,
       conversation: global,
+      shareToken,
     });
-    expect(outcome).toMatchObject({ conversationSwitched: true });
+    expect(outcome).toMatchObject({ conversationSwitched: switched });
+    expect(f.conversations.save).toHaveBeenCalledTimes(switched ? 1 : 0);
+    expect(
+      f.saved.every(
+        (message) => message.getConversationId() === global.getId(),
+      ),
+    ).toBe(!switched);
+  });
+
+  it('opens a PAGE conversation when the one sent belongs to another Page', async () => {
+    const f = fixture();
+    f.resolver.resolve.mockResolvedValue({
+      status: 'RESOLVED',
+      page: page('page-1', 'Hội họp tuần'),
+      resolutionMethod: 'EXACT_TITLE',
+      confidence: 1,
+    });
+    const other = AiConversation.create({
+      userId: 'actor',
+      workspaceId: 'workspace-1',
+      scope: AiConversationScope.PAGE,
+      pageId: 'page-2',
+    });
+    await expect(
+      f.service.answer({ ...f.input, conversation: other }),
+    ).resolves.toMatchObject({ conversationSwitched: true });
+  });
+
+  it('remembers the Page only when the last message answered about one', async () => {
+    const f = fixture();
+    const chat = AiConversation.create({
+      userId: 'actor',
+      workspaceId: 'workspace-1',
+    });
+    const message = (metadata: Record<string, unknown>) =>
+      AiMessage.create({
+        conversationId: chat.getId(),
+        role: AiMessageRole.ASSISTANT,
+        content: 'x',
+        metadata,
+      });
+    f.messages.findLatestByConversationId
+      .mockResolvedValueOnce([
+        message({
+          capability: 'PAGE_QUESTION',
+          pageId: 'page-1',
+          suggestedTodos: ['Khảo sát khách', 'có "ngoặc"', '', 3],
+        }),
+      ])
+      .mockResolvedValueOnce([message({ capability: 'GENERAL_QUESTION' })]);
+    await expect(f.service.lastAnswer(chat)).resolves.toEqual({
+      pageId: 'page-1',
+      suggestedTodos: ['Khảo sát khách'],
+    });
+    await expect(f.service.lastAnswer(chat)).resolves.toBeNull();
+    await expect(f.service.lastAnswer(null)).resolves.toBeNull();
+  });
+
+  it('keeps the suggested to-dos on the answer only', async () => {
+    const f = fixture();
+    f.resolver.resolve.mockResolvedValue({
+      status: 'RESOLVED',
+      page: page('page-1', 'Hội họp tuần'),
+      resolutionMethod: 'CURRENT_CONTEXT',
+      confidence: 1,
+    });
+    f.runtime.answerPageQuestion.mockResolvedValue({
+      answer:
+        'Trang "Hội họp tuần" có thể thêm các việc sau:\n- Khảo sát khách',
+      usedModel: true,
+      facts: { suggestedTodos: ['Khảo sát khách'] },
+      provider: 'ollama',
+      model: 'qwen3',
+    });
+    await f.service.answer({
+      ...f.input,
+      questionKind: 'SUGGEST_TODOS',
+      pageReference: null,
+      currentPageId: 'page-1',
+    });
+    expect(f.saved.map((message) => message.getMetadata())).toEqual([
+      expect.not.objectContaining({ suggestedTodos: ['Khảo sát khách'] }),
+      expect.objectContaining({
+        pageId: 'page-1',
+        suggestedTodos: ['Khảo sát khách'],
+      }),
+    ]);
   });
 
   it('offers duplicates for a choice and answers the chosen one', async () => {

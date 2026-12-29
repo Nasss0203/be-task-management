@@ -72,6 +72,25 @@ describe('FastApiAiRuntimeAdapter general questions (AI-GQ)', () => {
     );
   });
 
+  it('posts the earlier turns only when there are some', async () => {
+    const history = [{ question: 'React là gì?', answer: 'Một thư viện.' }];
+    const { adapter, post } = adapterReturning(answer);
+    await adapter.answerGeneralQuestion({ ...request, history });
+    await adapter.answerGeneralQuestion({ ...request, history: [] });
+    expect(post).toHaveBeenNthCalledWith(
+      1,
+      'http://ai.test/internal/v1/general-question',
+      { ...request, history },
+      expect.anything(),
+    );
+    expect(post).toHaveBeenNthCalledWith(
+      2,
+      'http://ai.test/internal/v1/general-question',
+      request,
+      expect.anything(),
+    );
+  });
+
   it.each([
     ['an empty answer', { answer: '  ' }],
     ['a too long answer', { answer: 'a'.repeat(8001) }],

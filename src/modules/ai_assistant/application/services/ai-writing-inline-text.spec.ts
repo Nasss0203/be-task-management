@@ -1,7 +1,10 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-import { inlineWritingText } from './ai-writing-inline-text';
+import {
+  asksWritingWithoutText,
+  inlineWritingText,
+} from './ai-writing-inline-text';
 
 /** Kế hoạch sửa tính năng viết (V2): the same cases as ai-taskmanly writing_source. */
 const { cases } = JSON.parse(
@@ -15,4 +18,18 @@ describe('writing text without ":" shared with the AI service', () => {
       expect(inlineWritingText(input)).toBe(text);
     },
   );
+});
+
+describe('writing requests that carry no text', () => {
+  it.each([
+    ['Viết lại một đoạn khoảng 3.500 ký tự', true],
+    ['viết lại đoạn này giúp mình', true],
+    ['dịch sang tiếng Anh', true],
+    ['dịch sang tiếng Anh cảm ơn anh rất nhiều', false],
+    ['dịch: xin chào', false],
+    ['tóm tắt trang này', false],
+    ['làm cái đó đi', false],
+  ])('%s -> %s', (instruction, expected) => {
+    expect(asksWritingWithoutText(instruction)).toBe(expected);
+  });
 });

@@ -1,0 +1,127 @@
+import { normalizeForTitleMatch } from '../resolution/page-title-sentence-matcher';
+import { foldInstruction, stripCommandPrefix } from './ai-instruction-evidence';
+import {
+  admittedModificationKind,
+  startsWithInsertObject,
+} from './ai-modification-operation.policy';
+import { vocabularyPattern } from './ai-vi-vocabulary-words';
+
+const POLITE_TAIL = new RegExp(
+  `(?:[\\s,.!]+${vocabularyPattern('tail', 'loose_tail')})*[\\s,.!]*$`,
+  'u',
+);
+const SHORT_ADD =
+  /^(?:thêm|them|chèn|chen|bổ sung|bo sung)\s+(?<content>.+)\s+(?:vào|vao)\s+(?<target>.+)$/iu;
+const PAGE_TARGET = /^(?:trang|page)\s/u;
+const TABLE_TARGET = /^(?:bang|database|table)(?:\s|$)/u;
+const TODO_WORD =
+  /^(?<count>(?:(?:một|mot|cái|cai|các|cac|những|nhung|\d+)\s+)*)(?:ô\s+checkbox|checkbox|check\s+box|ô\s+tích|o\s+tich|ô\s+đánh\s+dấu|block)(?:\s+(?<rest>.+))?$/iu;
+
+const NOT_A_TODO = [
+  'check list',
+  'ảnh',
+  'hình',
+  'icon',
+  'emoji',
+  'biểu tượng',
+  'cover',
+  'file',
+  'tệp',
+  'video',
+  'link',
+  'liên kết',
+  'đường dẫn',
+  'bình luận',
+  'comment',
+  'cột',
+  'thuộc tính',
+  'nhãn',
+  'tag',
+  'thẻ',
+  'màu',
+  'mẫu',
+  'template',
+  'thành viên',
+  'người dùng',
+  'người xem',
+  'người sửa',
+  'quyền',
+  'biểu đồ',
+  'chart',
+  'trang',
+  'page',
+  'bảng',
+  'database',
+  'cơ sở dữ liệu',
+  'gì',
+  'nó',
+  'chúng',
+  'đó',
+  'này',
+  'cái đó',
+  'cái này',
+  'mấy cái',
+  'các việc',
+  'những việc',
+  'vài việc',
+  'ý tưởng',
+];
+const notATodo = (words: readonly string[]): RegExp =>
+  new RegExp(
+    `^(?:(?:một|mot|cái|cai|các|cac|những|nhung|vài|vai|\\d+)\\s+)*(?:${words.join('|')})(?![\\p{L}\\p{N}])`,
+    'u',
+  );
+const NOT_A_TODO_MARKED = notATodo(NOT_A_TODO);
+const NOT_A_TODO_UNMARKED = notATodo(NOT_A_TODO.map(foldInstruction));
+
+function isNotATodo(content: string): boolean {
+  const text = content.toLowerCase();
+  return (
+    text === foldInstruction(content) ? NOT_A_TODO_UNMARKED : NOT_A_TODO_MARKED
+  ).test(text);
+}
+
+export interface ShortAdd {
+  sentence: string;
+  title: string | null;
+  namesKind: boolean;
+}
+
+function withKind(content: string): string | null {
+  const todo = TODO_WORD.exec(content);
+  if (todo?.groups) {
+    const { count, rest } = todo.groups;
+    if (rest && startsWithInsertObject(rest)) return null;
+    return [count.trim(), 'to-do', rest].filter(Boolean).join(' ');
+  }
+  if (startsWithInsertObject(content)) return content;
+  return isNotATodo(content) ? null : `to-do ${content}`;
+}
+
+export function readShortAdd(instruction: string): ShortAdd | null {
+  const text = instruction.normalize('NFC').replace(/\s+/gu, ' ').trim();
+  const folded = foldInstruction(text);
+  if (folded.length !== text.length) return null;
+  const end = POLITE_TAIL.exec(folded)?.index ?? text.length;
+  const start = folded.length - stripCommandPrefix(folded).length;
+  const match = SHORT_ADD.exec(text.slice(start, end));
+  if (!match?.groups) return null;
+  const { content, target } = match.groups;
+  const named = withKind(content);
+  if (!named) return null;
+  const explicit = PAGE_TARGET.test(foldInstruction(target));
+  if (TABLE_TARGET.test(foldInstruction(target))) return null;
+  if (explicit && named === content) return null;
+  const name = explicit ? target.replace(/^\S+\s+/u, '') : target;
+  const sentence = `thêm ${named} vào trang ${name}`;
+  if (
+    (admittedModificationKind(text, [name]) !== null && explicit) ||
+    admittedModificationKind(sentence, [name]) !== 'INSERT'
+  )
+    return null;
+  return {
+    sentence,
+    title: explicit ? null : normalizeForTitleMatch(target),
+    namesKind: named === content,
+  };
+}
