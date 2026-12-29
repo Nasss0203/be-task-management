@@ -3,10 +3,15 @@ import { AiAskService } from './ai-ask.service';
 import type { LastPageAnswer } from './ai-page-question.service';
 
 describe('AiAskService natural add sentences (AI-EDIT-NATURAL)', () => {
-  function fixture(titles: string[], last: LastPageAnswer | null = null) {
+  function fixture(
+    titles: string[],
+    last: LastPageAnswer | null = null,
+    similar: string[] = [],
+    intent = 'MODIFY_PAGE',
+  ) {
     const classify = jest.fn().mockResolvedValue({
       result: {
-        intent: 'MODIFY_PAGE',
+        intent,
         writingAction: null,
         language: null,
         needsClarification: false,
@@ -41,7 +46,16 @@ describe('AiAskService natural add sentences (AI-EDIT-NATURAL)', () => {
       passThroughAskLog(),
       undefined,
       questions as never,
-      { titlesInSentence: jest.fn().mockResolvedValue(titles) } as never,
+      {
+        titlesInSentence: jest.fn().mockResolvedValue(titles),
+        resolveSimilarTitles: jest
+          .fn()
+          .mockResolvedValue(
+            similar.length
+              ? { status: 'CANDIDATES', candidates: similar }
+              : { status: 'NOT_FOUND', candidates: [] },
+          ),
+      } as never,
     );
     const ask = (instruction: string, extra = {}) =>
       service.ask({
@@ -81,6 +95,56 @@ describe('AiAskService natural add sentences (AI-EDIT-NATURAL)', () => {
     expect(f.classify).toHaveBeenCalledWith(
       expect.objectContaining({ instruction: typed }),
     );
+  });
+
+  it('lets the planner offer Pages with a close name', async () => {
+    const f = fixture([], null, ['Báo cáo tuần']);
+    await f.ask('thêm gửi hóa đơn vào chuẩn bị báo cáo tháng');
+    expect(f.planner.generate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instruction:
+          'thêm to-do gửi hóa đơn vào trang "chuẩn bị báo cáo tháng"',
+      }),
+    );
+  });
+
+  it('does not look for close names while a Page is open', async () => {
+    const f = fixture([], null, ['Báo cáo tuần']);
+    const typed = 'thêm gửi hóa đơn vào chuẩn bị báo cáo tháng';
+    await f.ask(typed, { currentPageId: 'page-1' });
+    expect(f.classify).toHaveBeenCalledWith(
+      expect.objectContaining({ instruction: typed }),
+    );
+  });
+
+  it.each([
+    ['names the missing Page', 'thêm đường vào cà phê', {}, 'trang "cà phê"'],
+    [
+      'keeps the general hint while a Page is open',
+      'thêm đường vào cà phê',
+      { currentPageId: 'page-1' },
+      'Mình chưa hiểu',
+    ],
+    [
+      'keeps the general hint without a target',
+      'abc xyz',
+      {},
+      'Mình chưa hiểu',
+    ],
+    [
+      'does not echo a very long name',
+      `thêm đường vào ${'cà phê '.repeat(30)}`,
+      {},
+      'Mình chưa hiểu',
+    ],
+  ])('%s', async (_label, typed, extra, text) => {
+    const f = fixture([], null, [], 'UNCLEAR');
+    await expect(f.ask(typed, extra)).resolves.toMatchObject({
+      status: 'NEEDS_CLARIFICATION',
+      reason: 'UNCLEAR_INTENT',
+      assistantMessage: expect.stringContaining(text) as string,
+    });
+    expect(f.planner.generate).not.toHaveBeenCalled();
   });
 
   it('asks the last Page for suggestions without classifying', async () => {

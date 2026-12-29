@@ -20,6 +20,14 @@ export interface FollowUp {
 const PRONOUN =
   '(?:no|chung|chung no|(?:cai )?do|(?:cai )?nay|(?:cai )?vua (?:them|sua|tao|roi)|may cai do|may cai vua them|cac cai do|cac cai vua them|it|them|that|that one|those)';
 
+const NOT = '(?:khong|ko|k|hong|hok)';
+const NO_MORE = `(?:khoi|khoi (?:can|them|lam)|${NOT} (?:can|them|muon|lam)(?: (?:them|lam))?|dung them)`;
+const DROP = `(?:bo|huy)(?: (?:ban nhap|${PRONOUN}))?`;
+const DISCARD = new RegExp(
+  `^(?:(?:a|u|uh|o|e|nah|no) )*(?:ma )?(?:thoi(?: (?:${NO_MORE}|${DROP}))?|${NO_MORE}|${DROP}|(?:(?:minh|toi|em) )?doi y|cancel(?: it| that)?|never ?mind|forget it)(?: (?:di|dau|nua|roi|luon|nha|nhe|a))*$`,
+  'u',
+);
+
 const PATTERNS: [FollowUpVerb, RegExp][] = [
   ['UNTICK', new RegExp(`^(?:bo tich|bo danh dau|uncheck) ${PRONOUN}$`, 'u')],
   [
@@ -56,10 +64,7 @@ const PATTERNS: [FollowUpVerb, RegExp][] = [
     'MORE',
     /^(?:them|add)(?: (?:\d+|mot vai|vai|mot it|mot so|some))?(?: (?:viec|cai|to-do|todo|dong|muc|items?|tasks?))? (?:nua|more|khac)(?: di)?$/u,
   ],
-  [
-    'DISCARD',
-    /^(?:thoi|thoi khoi|khong can nua|khong can|huy|huy ban nhap|bo ban nhap|cancel|never mind)$/u,
-  ],
+  ['DISCARD', DISCARD],
 ];
 
 const COUNT_WORDS: Record<string, number> = { hai: 2, ba: 3, bon: 4, nam: 5 };
@@ -73,7 +78,9 @@ export function detectFollowUp(instruction: string): FollowUp | null {
       .replace(/[.!?]+$/u, ''),
   );
   for (const [verb, pattern] of PATTERNS) {
-    const match = pattern.exec(folded);
+    const match = pattern.exec(
+      verb === 'DISCARD' ? folded.replace(/[\s,.!]+/gu, ' ').trim() : folded,
+    );
     if (!match) continue;
     if (verb === 'ADD_ROWS') {
       const count = Number(match[1]) || COUNT_WORDS[match[1] ?? ''];
@@ -129,6 +136,10 @@ export type FollowUpResolution =
 
 const ASK_WHICH =
   'Mình chưa biết "nó" là block nào. Hãy ghi rõ tên block, ví dụ: xoá to-do Gọi khách.';
+const NO_DRAFT_WAITING =
+  'Không có bản nháp nào đang chờ. Muốn bỏ thay đổi đã áp dụng, hãy ghi: hoàn tác.';
+export const discardedMessage = (summary: string): string =>
+  `Đã bỏ bản nháp: ${summary}`;
 export const DRAFT_NOT_APPLIED =
   'Bản nháp trước chưa được áp dụng. Hãy bấm Apply trước, hoặc ghi rõ việc cần làm.';
 const APPLY_TOLERANCE_MS = 60_000;
@@ -190,6 +201,8 @@ export function resolveFollowUp(
       message: `Bạn muốn thêm việc gì? Hãy ghi rõ, ví dụ: thêm to-do Gửi báo cáo.${example}`,
     };
   }
+  if (followUp.verb === 'DISCARD' && turn?.state !== 'PENDING')
+    return { kind: 'ASK', message: NO_DRAFT_WAITING };
   if (!turn || turn.state === 'OTHER')
     return { kind: 'ASK', message: ASK_WHICH };
 
@@ -198,7 +211,7 @@ export function resolveFollowUp(
       return {
         kind: 'DISCARD',
         generationId: turn.generationId,
-        message: `Đã bỏ bản nháp: ${turn.summary}`,
+        message: discardedMessage(turn.summary),
       };
     if (followUp.verb === 'EDIT' && followUp.newText) {
       const inserted = turn.operations
@@ -224,7 +237,6 @@ export function resolveFollowUp(
     return { kind: 'ASK', message: DRAFT_NOT_APPLIED };
   }
 
-  if (followUp.verb === 'DISCARD') return { kind: 'ASK', message: ASK_WHICH };
   const deletes = turn.operations.filter(
     (operation) => operation.type === 'DELETE_BLOCK',
   );

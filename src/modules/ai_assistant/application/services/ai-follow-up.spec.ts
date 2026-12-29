@@ -59,12 +59,28 @@ describe('detecting a sentence about the previous turn', () => {
     ['thêm 2 việc nữa', 'MORE'],
     ['thêm nữa đi', 'MORE'],
     ['thôi', 'DISCARD'],
+    ['à mà thôi bỏ đi', 'DISCARD'],
+    ['à, thôi, bỏ đi', 'DISCARD'],
+    ['thôi khỏi đi', 'DISCARD'],
+    ['thôi không cần đâu', 'DISCARD'],
+    ['thôi bỏ cái đó đi', 'DISCARD'],
+    ['ko cần nữa', 'DISCARD'],
+    ['không thêm nữa', 'DISCARD'],
+    ['đừng thêm nữa', 'DISCARD'],
+    ['mình đổi ý rồi', 'DISCARD'],
+    ['nah cancel it', 'DISCARD'],
     ['Bạn xoá giúp mình cái đó nhé', 'DELETE'],
   ])('%s → %s', (sentence, verb) => {
     expect(detectFollowUp(sentence)?.verb).toBe(verb);
   });
 
   it.each([
+    'thôi được rồi',
+    'đúng lắm',
+    'không phải cái đó',
+    'không cần Gọi khách nữa',
+    'thôi thêm việc khác đi',
+    'khối lượng là gì',
     'xoá to-do Gọi khách',
     'thêm to-do Gọi nó lại sau',
     'sửa Gọi khách thành Gọi lại',
@@ -194,6 +210,14 @@ describe('a draft not applied yet (DM1)', () => {
       generationId: 'gen-1',
     });
     expect(resolve('thôi', pending)).toMatchObject({ kind: 'DISCARD' });
+  });
+
+  it('says no draft is waiting when there is none', () => {
+    for (const previous of [null, turn('APPLIED', [insert(['Gọi khách'])])])
+      expect(resolve('thôi bỏ đi', previous)).toMatchObject({
+        kind: 'ASK',
+        message: expect.stringContaining('Không có bản nháp') as string,
+      });
   });
 
   it('drafts again with the new words', () => {

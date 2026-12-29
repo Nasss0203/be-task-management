@@ -264,6 +264,26 @@ describe('other follow-ups in a GLOBAL conversation', () => {
     expect(f.getReadablePage).toHaveBeenCalledWith('actor', 'page-edited');
   });
 
+  it.each(['à mà thôi bỏ đi', 'bỏ đi'])(
+    '%s discards a new Page draft',
+    async (sentence) => {
+      const draft = generation(
+        PAGE_COMPOSITION_CAPABILITY,
+        AiGenerationStatus.COMPLETED,
+        { page: { title: 'Họp tuần' } },
+        new Date('2026-12-07T12:00:00Z'),
+      );
+      const f = fixture([pendingDraft, draft]);
+      await expect(
+        f.service.resolve(sentence, f.conversation),
+      ).resolves.toEqual({
+        kind: 'DISCARD',
+        generationId: `gen-${PAGE_COMPOSITION_CAPABILITY}`,
+        message: 'Đã bỏ bản nháp: tạo trang "Họp tuần"',
+      });
+    },
+  );
+
   it.each([
     ['no edit was drafted', [createdPage()], undefined, undefined],
     ['a share token is used', [pendingDraft], 'share', undefined],

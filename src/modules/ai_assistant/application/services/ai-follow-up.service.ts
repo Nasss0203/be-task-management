@@ -22,6 +22,7 @@ import { PAGE_COMPOSITION_CAPABILITY } from '../constants/page-composition.const
 import {
   DRAFT_NOT_APPLIED,
   detectFollowUp,
+  discardedMessage,
   listed,
   quote,
   resolveFollowUp,
@@ -63,6 +64,33 @@ export class AiFollowUpService {
     if (!followUp) return null;
     if (followUp.verb === 'ADD_ROWS')
       return this.addRowsToCreatedPage(followUp, conversation, shareToken);
+    if (
+      (followUp.verb === 'DISCARD' || followUp.verb === 'DELETE') &&
+      !shareToken
+    ) {
+      const draft = await this.latestGeneration(conversation, [
+        PAGE_COMPOSITION_CAPABILITY,
+        AI_MODIFICATION_PLAN_CAPABILITY,
+      ]);
+      if (
+        draft?.getCapability() === PAGE_COMPOSITION_CAPABILITY &&
+        draft.getStatus() === AiGenerationStatus.COMPLETED
+      ) {
+        const output = draft.getOutputData() as {
+          page?: { title?: unknown };
+        } | null;
+        const title = output?.page?.title;
+        return {
+          kind: 'DISCARD',
+          generationId: draft.getId(),
+          message: discardedMessage(
+            typeof title === 'string'
+              ? `tạo trang ${quote(title)}`
+              : 'tạo trang',
+          ),
+        };
+      }
+    }
     const global =
       conversation.getScope() === AiConversationScope.GLOBAL && !shareToken;
     if (conversation.getScope() !== AiConversationScope.PAGE && !global)

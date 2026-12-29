@@ -85,6 +85,15 @@ const MISSING_WRITING_TEXT_MESSAGE =
 const MISSING_ADDED_CONTENT_MESSAGE =
   'Bạn muốn thêm gì, vào trang nào? Ví dụ: thêm to-do Gọi khách vào trang Họp tuần.';
 
+const MAX_ECHOED_PAGE_NAME = 120;
+
+function missingPageMessage(instruction: string): string | null {
+  const name = readShortAdd(instruction)?.target;
+  return name && name.length <= MAX_ECHOED_PAGE_NAME
+    ? `Không tìm thấy trang "${name}" mà bạn có quyền truy cập trong workspace này. Hãy ghi đúng tên trang, ví dụ: thêm to-do Gọi khách vào trang Họp tuần.`
+    : null;
+}
+
 const SUGGEST_TODOS_INTENT: Pick<AiIntentResult, 'result'> = {
   result: {
     intent: 'PAGE_QUESTION',
@@ -406,11 +415,22 @@ export class AiAskService {
   private async fullAddSentence(input: AskAiInput): Promise<string | null> {
     const add = readShortAdd(input.instruction);
     if (!add || (add.namesKind && input.currentPageId)) return null;
-    if (!add.title) return add.sentence;
+    if (!add.target) return add.sentence;
+    const name = normalizeForTitleMatch(add.target);
     const titles = await this.titlesIn(input, add.sentence);
-    return titles.some((title) => normalizeForTitleMatch(title) === add.title)
+    if (titles.some((title) => normalizeForTitleMatch(title) === name))
+      return add.sentence;
+    if (input.currentPageId) return null;
+    const similar = await this.pageTitles?.resolveSimilarTitles({
+      userId: input.userId,
+      workspaceId: input.workspaceId,
+      title: add.target,
+      shareToken: input.shareToken,
+    });
+    if (similar?.status !== 'CANDIDATES') return null;
+    return /["“”]/u.test(add.target)
       ? add.sentence
-      : null;
+      : `${add.sentence.slice(0, -add.target.length)}"${add.target}"`;
   }
 
   private async answer(input: AskAiInput): Promise<AiAskResponse> {
@@ -732,7 +752,13 @@ export class AiAskService {
       result.intent === 'UNCLEAR' ||
       (result.needsClarification && result.intent !== 'MODIFY_PAGE')
     )
-      return business('NEEDS_CLARIFICATION', 'UNCLEAR_INTENT', UNCLEAR_MESSAGE);
+      return business(
+        'NEEDS_CLARIFICATION',
+        'UNCLEAR_INTENT',
+        (input.currentPageId || input.selectedText
+          ? null
+          : missingPageMessage(input.instruction)) ?? UNCLEAR_MESSAGE,
+      );
     if (result.intent === 'OTHER')
       return business(
         'UNSUPPORTED_REQUEST',
