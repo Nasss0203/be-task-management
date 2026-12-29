@@ -95,6 +95,21 @@ export class AiPageQuestionService {
     private readonly unitOfWork: UnitOfWork,
   ) {}
 
+  async lastAskedPageId(
+    conversation: AiConversation | null,
+  ): Promise<string | null> {
+    if (!conversation) return null;
+    const [latest] = await this.messages.findLatestByConversationId(
+      conversation.getId(),
+      1,
+    );
+    const metadata = latest?.getMetadata();
+    return metadata?.capability === PAGE_QUESTION_CAPABILITY &&
+      typeof metadata.pageId === 'string'
+      ? metadata.pageId
+      : null;
+  }
+
   async answer(input: AskPageQuestionInput): Promise<PageQuestionOutcome> {
     let found: Found;
     try {
@@ -248,9 +263,10 @@ export class AiPageQuestionService {
       const sent = input.conversation;
       const reusable =
         sent &&
-        sent.getScope() === AiConversationScope.PAGE &&
-        sent.getPageId() === page.pageId &&
-        sent.getStatus() === AiConversationStatus.ACTIVE
+        sent.getStatus() === AiConversationStatus.ACTIVE &&
+        ((sent.getScope() === AiConversationScope.PAGE &&
+          sent.getPageId() === page.pageId) ||
+          (sent.getScope() === AiConversationScope.GLOBAL && !input.shareToken))
           ? sent
           : null;
       const conversation =

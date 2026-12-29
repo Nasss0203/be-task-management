@@ -31,6 +31,8 @@ export interface AiIntentRequest {
   selectedText?: string | null;
   currentPageId?: string | null;
   pageTitles?: string[];
+  afterAnswer?: boolean;
+  afterPageAnswer?: boolean;
 }
 
 export interface AiIntentResult {

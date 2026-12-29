@@ -75,6 +75,20 @@ export class TypeOrmAiMessageRepository implements AiMessageRepository {
     return entities.map((entity) => AiMessageMapper.toDomain(entity));
   }
 
+  async findLatestByConversationId(
+    conversationId: string,
+    limit: number,
+    context?: PersistenceContext,
+  ): Promise<AiMessage[]> {
+    const entities = await this.getRepo(context).find({
+      where: { conversationId },
+      order: { createdAt: 'DESC', id: 'DESC' },
+      take: limit,
+    });
+
+    return entities.map((entity) => AiMessageMapper.toDomain(entity));
+  }
+
   private getRepo(
     context?: PersistenceContext,
   ): Repository<AiMessageOrmEntity> {

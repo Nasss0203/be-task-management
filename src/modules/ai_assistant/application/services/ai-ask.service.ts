@@ -38,6 +38,7 @@ import {
   PAGE_QUESTION_CAPABILITY,
   type PageQuestionOutcome,
 } from './ai-page-question.service';
+import { asksWritingWithoutText } from './ai-writing-inline-text';
 import { resolveWritingSource } from './ai-writing-source';
 import type { PageInstructionPlanningResult } from '../resolution/page-instruction-planning.types';
 import { PageReferenceResolver } from '../resolution/page-reference-resolver.service';
@@ -68,6 +69,9 @@ function misplacedVerbMessage(term: string): string {
 /** UNCLEAR intent: what AI can do, with one example each (kế hoạch sửa lỗi người dùng giả lập). */
 const UNCLEAR_MESSAGE =
   'Mình chưa hiểu bạn muốn làm gì. Bạn có thể thử: tạo trang ("Tạo trang Họp tuần gồm: chuẩn bị slide, gửi lịch"), sửa trang ("thêm to-do Gọi khách vào trang Họp tuần", "sửa A thành B ở trang Họp tuần", "tích xong Gọi khách ở trang Họp tuần"), hoặc dịch / viết lại một đoạn chữ.';
+
+const MISSING_WRITING_TEXT_MESSAGE =
+  'Bạn dán đoạn văn cần xử lý vào sau yêu cầu nhé, ví dụ: "viết lại cho lịch sự hơn: Mai anh gửi báo cáo cho em". Nếu đoạn đó nằm trong trang, hãy mở trang và bôi đen đoạn cần xử lý.';
 
 /** OTHER intent: not something AI does yet; what it does instead. */
 const OTHER_MESSAGE =
@@ -487,6 +491,14 @@ export class AiAskService {
         shareToken: input.shareToken,
       })) ?? [];
     if (titles.length) payload = { ...payload, pageTitles: titles };
+    const history =
+      (await this.generalQuestions?.recentTurns(conversation)) ?? [];
+    const lastAskedPageId =
+      input.currentPageId || input.shareToken
+        ? null
+        : ((await this.pageQuestions?.lastAskedPageId(conversation)) ?? null);
+    if (history.length) payload = { ...payload, afterAnswer: true };
+    if (lastAskedPageId) payload = { ...payload, afterPageAnswer: true };
     const { result } = await this.intentRuntime.classify(payload);
     const business = (
       status:
@@ -528,7 +540,9 @@ export class AiAskService {
           questionKind: result.questionKind,
           pageReference: result.pageReference ?? null,
           databaseReference: result.databaseReference ?? null,
-          currentPageId: input.currentPageId,
+          currentPageId:
+            input.currentPageId ??
+            (result.pageReference ? undefined : lastAskedPageId),
           selectedPageId: input.selectedPageId,
           conversation,
           shareToken: input.shareToken,
@@ -592,6 +606,7 @@ export class AiAskService {
         instruction: input.instruction,
         currentPageId: input.currentPageId,
         conversation,
+        history,
       });
       return {
         requestId: input.requestId,
@@ -606,6 +621,16 @@ export class AiAskService {
         assistantMessage: outcome.answer,
       };
     }
+    if (
+      result.intent === 'UNCLEAR' &&
+      !input.selectedText &&
+      asksWritingWithoutText(input.instruction)
+    )
+      return business(
+        'NEEDS_CLARIFICATION',
+        'MISSING_WRITING_SOURCE_OR_LANGUAGE',
+        MISSING_WRITING_TEXT_MESSAGE,
+      );
     // M1b: an edit with an unclear Page name still goes to the planner, which
     // looks for real Page names in the sentence and asks if it finds none.
     if (

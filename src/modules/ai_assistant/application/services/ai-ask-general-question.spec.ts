@@ -15,8 +15,12 @@ describe('AiAskService general questions (AI-GQ)', () => {
     });
     const planner = { generate: jest.fn() };
     const assistant = { submit: jest.fn() };
-    const pageQuestions = { answer: jest.fn() };
+    const pageQuestions = {
+      answer: jest.fn(),
+      lastAskedPageId: jest.fn().mockResolvedValue(null),
+    };
     const generalQuestions = {
+      recentTurns: jest.fn().mockResolvedValue([]),
       answer: jest.fn().mockResolvedValue({
         answer: 'React là thư viện JavaScript để xây giao diện.',
         usedModel: true,
@@ -45,6 +49,7 @@ describe('AiAskService general questions (AI-GQ)', () => {
     };
     return {
       service,
+      classify,
       generalQuestions,
       pageQuestions,
       planner,
@@ -71,11 +76,56 @@ describe('AiAskService general questions (AI-GQ)', () => {
       instruction: 'React là gì?',
       currentPageId: undefined,
       conversation: null,
+      history: [],
     });
+    expect(f.classify).toHaveBeenCalledWith({ instruction: 'React là gì?' });
     expect(f.pageQuestions.answer).not.toHaveBeenCalled();
     expect(f.planner.generate).not.toHaveBeenCalled();
     expect(f.assistant.submit).not.toHaveBeenCalled();
   });
+
+  it('tells the classifier about the earlier answer and passes the turns on', async () => {
+    const f = fixture();
+    const history = [{ question: 'React là gì?', answer: 'Một thư viện.' }];
+    f.generalQuestions.recentTurns.mockResolvedValueOnce(history);
+    await f.service.ask({ ...f.input, instruction: 'nói rõ hơn đi' });
+    expect(f.classify).toHaveBeenCalledWith({
+      instruction: 'nói rõ hơn đi',
+      afterAnswer: true,
+    });
+    expect(f.generalQuestions.answer).toHaveBeenCalledWith(
+      expect.objectContaining({ instruction: 'nói rõ hơn đi', history }),
+    );
+  });
+
+  it.each([
+    ['Viết lại một đoạn khoảng 3.500 ký tự', true],
+    ['dịch sang tiếng Anh', true],
+    ['làm cái đó đi', false],
+  ])(
+    'for the unclear request %s asks for the text: %s',
+    async (instruction, asks) => {
+      const f = fixture();
+      f.classify.mockResolvedValueOnce({
+        result: {
+          intent: 'UNCLEAR',
+          writingAction: null,
+          language: null,
+          needsClarification: true,
+        },
+        provider: 'deterministic',
+        model: 'intent-rules-v1',
+      });
+      const response = await f.service.ask({ ...f.input, instruction });
+      expect(response).toMatchObject({
+        status: 'NEEDS_CLARIFICATION',
+        reason: asks ? 'MISSING_WRITING_SOURCE_OR_LANGUAGE' : 'UNCLEAR_INTENT',
+      });
+      expect(response.assistantMessage?.startsWith('Bạn dán đoạn văn')).toBe(
+        asks,
+      );
+    },
+  );
 
   it('marks a switched conversation', async () => {
     const f = fixture();

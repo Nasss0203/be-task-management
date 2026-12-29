@@ -847,6 +847,7 @@ describe('FIX03 conversation authorization (real access service)', () => {
       save: jest.fn(),
       findFirstUserContentsByConversationIds: jest.fn(),
       findByConversationId: jest.fn(),
+      findLatestByConversationId: jest.fn(),
     } satisfies jest.Mocked<AiMessageRepository>;
     const generations = {
       save: jest.fn(),

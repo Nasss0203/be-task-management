@@ -20,6 +20,7 @@ describe('AiAskService page questions (AI-Q1)', () => {
     const planner = { generate: jest.fn() };
     const assistant = { submit: jest.fn() };
     const questions = {
+      lastAskedPageId: jest.fn().mockResolvedValue(null),
       answer:
         outcome instanceof Error
           ? jest.fn().mockRejectedValue(outcome)
@@ -42,8 +43,43 @@ describe('AiAskService page questions (AI-Q1)', () => {
       requestId: 'request-1',
       instruction: 'trang Hội họp tuần còn việc nào chưa xong?',
     };
-    return { service, questions, planner, assistant, input };
+    return { service, classify, questions, planner, assistant, input };
   }
+
+  it.each([
+    ['uses the Page just asked about when none is named', null, 'page-9'],
+    ['uses the named Page instead', 'Hội họp tuần', undefined],
+  ])('%s', async (_label, pageReference, currentPageId) => {
+    const f = fixture({ status: 'NEEDS_PAGE' });
+    f.questions.lastAskedPageId.mockResolvedValueOnce('page-9');
+    f.classify.mockResolvedValueOnce({
+      result: {
+        intent: 'PAGE_QUESTION',
+        writingAction: null,
+        language: null,
+        needsClarification: false,
+        questionKind: 'TODO_STATUS',
+        pageReference,
+        databaseReference: null,
+      },
+      provider: 'deterministic',
+      model: 'rules',
+    });
+    await f.service.ask(f.input);
+    expect(f.classify).toHaveBeenCalledWith({
+      instruction: f.input.instruction,
+      afterPageAnswer: true,
+    });
+    expect(f.questions.answer).toHaveBeenCalledWith(
+      expect.objectContaining({ pageReference, currentPageId }),
+    );
+  });
+
+  it('does not look at the last Page for a share link', async () => {
+    const f = fixture({ status: 'NEEDS_PAGE' });
+    await f.service.ask({ ...f.input, shareToken: 'share-token' });
+    expect(f.questions.lastAskedPageId).not.toHaveBeenCalled();
+  });
 
   it('returns the answer without a draft', async () => {
     const f = fixture({
