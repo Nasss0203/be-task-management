@@ -211,7 +211,13 @@ export class TypeOrmAdminAiReader implements AdminAiReader {
 
   private async countByDay(since: Date): Promise<AdminAiDayCount[]> {
     const rows = await this.dataSource.query<
-      Array<{ date: string; total: Numeric; failed: Numeric }>
+      Array<{
+        date: string;
+        total: Numeric;
+        failed: Numeric;
+        promptTokens: Numeric;
+        completionTokens: Numeric;
+      }>
     >(
       `
         SELECT
@@ -219,16 +225,26 @@ export class TypeOrmAdminAiReader implements AdminAiReader {
           COUNT(generation.id)::int AS total,
           COUNT(generation.id) FILTER (
             WHERE generation.status::text = 'FAILED'
-          )::int AS failed
+          )::int AS failed,
+          COALESCE(tokens.prompt, 0)::bigint AS "promptTokens",
+          COALESCE(tokens.completion, 0)::bigint AS "completionTokens"
         FROM generate_series(
-          ($1::timestamptz AT TIME ZONE 'UTC')::date,
-          (now() AT TIME ZONE 'UTC')::date,
+          date_trunc('day', $1::timestamptz AT TIME ZONE 'UTC'),
+          date_trunc('day', now() AT TIME ZONE 'UTC'),
           interval '1 day'
         ) AS day
         LEFT JOIN ai_generations generation
           ON generation.created_at >= (day AT TIME ZONE 'UTC')
           AND generation.created_at < ((day + interval '1 day') AT TIME ZONE 'UTC')
-        GROUP BY day
+        LEFT JOIN LATERAL (
+          SELECT
+            SUM(usage.prompt_tokens) AS prompt,
+            SUM(usage.completion_tokens) AS completion
+          FROM ai_usage usage
+          WHERE usage.created_at >= (day AT TIME ZONE 'UTC')
+            AND usage.created_at < ((day + interval '1 day') AT TIME ZONE 'UTC')
+        ) tokens ON true
+        GROUP BY day, tokens.prompt, tokens.completion
         ORDER BY day
       `,
       [since],
@@ -238,6 +254,8 @@ export class TypeOrmAdminAiReader implements AdminAiReader {
       date: row.date,
       total: toNumber(row.total),
       failed: toNumber(row.failed),
+      promptTokens: toNumber(row.promptTokens),
+      completionTokens: toNumber(row.completionTokens),
     }));
   }
 
