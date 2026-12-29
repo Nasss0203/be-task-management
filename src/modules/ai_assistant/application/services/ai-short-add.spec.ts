@@ -42,6 +42,52 @@ describe('readShortAdd', () => {
     expect(readShortAdd(instruction)?.sentence).toBe(sentence);
   });
 
+  it.each([
+    ['mua sữa vào đi chợ', 'mua sữa', true],
+    ['mua sữa vào trang đi chợ', 'mua sữa', false],
+    ['mình cần mua sữa vô đi chợ nha', 'mua sữa', true],
+    ['nhớ mua sữa, mua trứng vào đi chợ', 'mua sữa, mua trứng', true],
+    ['note mua sữa vào đi chợ', 'mua sữa', false],
+    ['ghi lại giúp mình mua sữa vào đi chợ', 'mua sữa', false],
+  ])('%s needs no "thêm"', (instruction, todo, exactTitleOnly) => {
+    expect(readShortAdd(instruction)).toMatchObject({
+      sentence: `thêm to-do ${todo} vào trang đi chợ`,
+      target: 'đi chợ',
+      exactTitleOnly,
+    });
+  });
+
+  it('reads "note lại vụ …" as one to-do', () => {
+    expect(
+      readShortAdd('note lại vụ gọi thợ vào trang nhà cửa giúp mình'),
+    ).toMatchObject({
+      sentence: 'thêm việc gọi thợ vào trang nhà cửa',
+      target: 'nhà cửa',
+    });
+  });
+
+  it.each([
+    'đầu tư vào công nghệ',
+    'ứng dụng AI vào học tập',
+    'học gì để vào đại học thế nào',
+    'mua sữa vào đi chợ?',
+    'đặt tên vào trang Sub man',
+    'đặt bảng Chi phí vào trang Sub man',
+    'sửa Gọi khách vào trang Sub man',
+    'chuyển Gọi khách vào trang Sub man',
+    'dịch đoạn này vào trang Sub man',
+    'bỏ Gọi khách vào trang Sub man',
+    'gửi biên bản cho cả nhóm, ghi vào trang Sub man',
+    'ghi chú mua sữa vào trang Sub man',
+    'ghi việc mua sữa vào phần Đi chợ',
+    'ghi mua sữa vào phần Đi chợ ở trang Sub man',
+    'ghi giúp mình đoạn khách muốn xem bản demo vào đầu tháng sau',
+    'mua trà, cắt tóc, ba việc này cho vào trang mới tên Thực đơn',
+    'hẹn nha sĩ, nhớ đưa vào trang Sub man',
+  ])('%s is not read as an added to-do', (instruction) => {
+    expect(readShortAdd(instruction)).toBeNull();
+  });
+
   it('hands over a named Page of a reworded sentence, not "trang này"', () => {
     expect(readShortAdd('ê thêm mua bánh vô trang Sub man')?.target).toBe(
       'Sub man',
