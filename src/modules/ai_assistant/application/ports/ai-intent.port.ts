@@ -24,7 +24,9 @@ export const WRITING_ACTIONS = [
 ] as const;
 export type AiIntent = (typeof AI_INTENTS)[number];
 export type AiWritingAction = (typeof WRITING_ACTIONS)[number];
-export type PageQuestionKind = (typeof PAGE_QUESTION_KINDS)[number];
+export type PageQuestionKind =
+  | (typeof PAGE_QUESTION_KINDS)[number]
+  | 'SUGGEST_TODOS';
 
 export interface AiIntentRequest {
   instruction: string;

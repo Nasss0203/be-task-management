@@ -216,12 +216,50 @@ describe('AiPageQuestionService (AI-Q1)', () => {
       });
     f.messages.findLatestByConversationId
       .mockResolvedValueOnce([
-        message({ capability: 'PAGE_QUESTION', pageId: 'page-1' }),
+        message({
+          capability: 'PAGE_QUESTION',
+          pageId: 'page-1',
+          suggestedTodos: ['Khảo sát khách', 'có "ngoặc"', '', 3],
+        }),
       ])
       .mockResolvedValueOnce([message({ capability: 'GENERAL_QUESTION' })]);
-    await expect(f.service.lastAskedPageId(chat)).resolves.toBe('page-1');
-    await expect(f.service.lastAskedPageId(chat)).resolves.toBeNull();
-    await expect(f.service.lastAskedPageId(null)).resolves.toBeNull();
+    await expect(f.service.lastAnswer(chat)).resolves.toEqual({
+      pageId: 'page-1',
+      suggestedTodos: ['Khảo sát khách'],
+    });
+    await expect(f.service.lastAnswer(chat)).resolves.toBeNull();
+    await expect(f.service.lastAnswer(null)).resolves.toBeNull();
+  });
+
+  it('keeps the suggested to-dos on the answer only', async () => {
+    const f = fixture();
+    f.resolver.resolve.mockResolvedValue({
+      status: 'RESOLVED',
+      page: page('page-1', 'Hội họp tuần'),
+      resolutionMethod: 'CURRENT_CONTEXT',
+      confidence: 1,
+    });
+    f.runtime.answerPageQuestion.mockResolvedValue({
+      answer:
+        'Trang "Hội họp tuần" có thể thêm các việc sau:\n- Khảo sát khách',
+      usedModel: true,
+      facts: { suggestedTodos: ['Khảo sát khách'] },
+      provider: 'ollama',
+      model: 'qwen3',
+    });
+    await f.service.answer({
+      ...f.input,
+      questionKind: 'SUGGEST_TODOS',
+      pageReference: null,
+      currentPageId: 'page-1',
+    });
+    expect(f.saved.map((message) => message.getMetadata())).toEqual([
+      expect.not.objectContaining({ suggestedTodos: ['Khảo sát khách'] }),
+      expect.objectContaining({
+        pageId: 'page-1',
+        suggestedTodos: ['Khảo sát khách'],
+      }),
+    ]);
   });
 
   it('offers duplicates for a choice and answers the chosen one', async () => {

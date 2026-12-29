@@ -23,6 +23,7 @@ import type {
   AiIntentPort,
   AiIntent,
   AiIntentRequest,
+  AiIntentResult,
 } from '../ports/ai-intent.port';
 import type { AiGenerationResponseDto } from '../dto/response/ai-generation.response.dto';
 import { AiAssistantService } from './ai-assistant.service';
@@ -39,9 +40,17 @@ import {
   type PageQuestionOutcome,
 } from './ai-page-question.service';
 import { asksWritingWithoutText } from './ai-writing-inline-text';
+import {
+  addSuggestedTodosSentence,
+  asksForSuggestedTodos,
+  asksToAddSuggestedTodos,
+  namesThisPage,
+} from './ai-page-suggestion';
+import { readShortAdd } from './ai-short-add';
 import { resolveWritingSource } from './ai-writing-source';
 import type { PageInstructionPlanningResult } from '../resolution/page-instruction-planning.types';
 import { PageReferenceResolver } from '../resolution/page-reference-resolver.service';
+import { normalizeForTitleMatch } from '../resolution/page-title-sentence-matcher';
 import type { PageResolutionCandidate } from '../resolution/page-resolution.types';
 import type { UnsupportedModificationDetail } from './ai-modification-operation.policy';
 import { foldInstruction } from './ai-instruction-evidence';
@@ -72,6 +81,22 @@ const UNCLEAR_MESSAGE =
 
 const MISSING_WRITING_TEXT_MESSAGE =
   'Bạn dán đoạn văn cần xử lý vào sau yêu cầu nhé, ví dụ: "viết lại cho lịch sự hơn: Mai anh gửi báo cáo cho em". Nếu đoạn đó nằm trong trang, hãy mở trang và bôi đen đoạn cần xử lý.';
+
+const MISSING_ADDED_CONTENT_MESSAGE =
+  'Bạn muốn thêm gì, vào trang nào? Ví dụ: thêm to-do Gọi khách vào trang Họp tuần.';
+
+const SUGGEST_TODOS_INTENT: Pick<AiIntentResult, 'result'> = {
+  result: {
+    intent: 'PAGE_QUESTION',
+    writingAction: null,
+    language: null,
+    needsClarification: false,
+    questionKind: 'SUGGEST_TODOS',
+  },
+};
+
+const SUGGESTED_FOR_OTHER_PAGE_MESSAGE =
+  'Các việc vừa gợi ý thuộc một trang khác. Bạn mở trang đó rồi nhắn lại, hoặc ghi rõ việc cần thêm vào trang này.';
 
 /** OTHER intent: not something AI does yet; what it does instead. */
 const OTHER_MESSAGE =
@@ -364,6 +389,30 @@ export class AiAskService {
     } as AiAskResponse;
   }
 
+  private async titlesIn(
+    input: AskAiInput,
+    instruction: string,
+  ): Promise<string[]> {
+    return (
+      (await this.pageTitles?.titlesInSentence({
+        userId: input.userId,
+        workspaceId: input.workspaceId,
+        instruction,
+        shareToken: input.shareToken,
+      })) ?? []
+    );
+  }
+
+  private async fullAddSentence(input: AskAiInput): Promise<string | null> {
+    const add = readShortAdd(input.instruction);
+    if (!add || (add.namesKind && input.currentPageId)) return null;
+    if (!add.title) return add.sentence;
+    const titles = await this.titlesIn(input, add.sentence);
+    return titles.some((title) => normalizeForTitleMatch(title) === add.title)
+      ? add.sentence
+      : null;
+  }
+
   private async answer(input: AskAiInput): Promise<AiAskResponse> {
     let payload: AiIntentRequest = {
       instruction: input.instruction,
@@ -459,7 +508,7 @@ export class AiAskService {
       followUp?.kind === 'SENTENCE'
         ? (followUp.pageId ?? conversation?.getPageId())
         : null;
-    const typedInstruction =
+    let typedInstruction =
       followUp?.kind === 'SENTENCE' && followUpPageId
         ? input.instruction
         : undefined;
@@ -483,23 +532,68 @@ export class AiAskService {
       };
     }
 
-    const titles =
-      (await this.pageTitles?.titlesInSentence({
-        userId: input.userId,
-        workspaceId: input.workspaceId,
-        instruction: payload.instruction,
-        shareToken: input.shareToken,
-      })) ?? [];
+    const lastPageAnswer = input.shareToken
+      ? null
+      : ((await this.pageQuestions?.lastAnswer(conversation)) ?? null);
+    let sentence: string | null = null;
+    if (!followUp && !input.selectedText) {
+      if (asksToAddSuggestedTodos(input.instruction)) {
+        const otherPage =
+          !!lastPageAnswer?.suggestedTodos.length &&
+          !!input.currentPageId &&
+          input.currentPageId !== lastPageAnswer.pageId;
+        if (!lastPageAnswer?.suggestedTodos.length || otherPage)
+          return {
+            requestId: input.requestId,
+            intent: 'MODIFY_PAGE',
+            status: 'NEEDS_CLARIFICATION',
+            reason: 'MISSING_CONTENT',
+            assistantMessage: otherPage
+              ? SUGGESTED_FOR_OTHER_PAGE_MESSAGE
+              : MISSING_ADDED_CONTENT_MESSAGE,
+            capability: null,
+          };
+        const page = await this.access.getReadablePage(
+          input.userId,
+          lastPageAnswer.pageId,
+        );
+        sentence = addSuggestedTodosSentence(
+          lastPageAnswer.suggestedTodos,
+          page.getTitle(),
+        );
+        input = {
+          ...input,
+          currentPageId: lastPageAnswer.pageId,
+          selectedPageId: lastPageAnswer.pageId,
+        };
+        payload = { ...payload, currentPageId: lastPageAnswer.pageId };
+      } else sentence = await this.fullAddSentence(input);
+    }
+    if (sentence) {
+      typedInstruction = input.instruction;
+      input = { ...input, instruction: sentence };
+      payload = { ...payload, instruction: sentence };
+    }
+    const suggestsFor =
+      !followUp &&
+      !input.selectedText &&
+      lastPageAnswer &&
+      asksForSuggestedTodos(input.instruction)
+        ? ((namesThisPage(input.instruction) ? input.currentPageId : null) ??
+          lastPageAnswer.pageId)
+        : null;
+
+    const titles = await this.titlesIn(input, payload.instruction);
     if (titles.length) payload = { ...payload, pageTitles: titles };
     const history =
       (await this.generalQuestions?.recentTurns(conversation)) ?? [];
     const lastAskedPageId =
-      input.currentPageId || input.shareToken
-        ? null
-        : ((await this.pageQuestions?.lastAskedPageId(conversation)) ?? null);
+      (input.currentPageId ? null : lastPageAnswer?.pageId) ?? null;
     if (history.length) payload = { ...payload, afterAnswer: true };
     if (lastAskedPageId) payload = { ...payload, afterPageAnswer: true };
-    const { result } = await this.intentRuntime.classify(payload);
+    const { result } = suggestsFor
+      ? SUGGEST_TODOS_INTENT
+      : await this.intentRuntime.classify(payload);
     const business = (
       status:
         | 'NEEDS_CLARIFICATION'
@@ -541,6 +635,7 @@ export class AiAskService {
           pageReference: result.pageReference ?? null,
           databaseReference: result.databaseReference ?? null,
           currentPageId:
+            suggestsFor ??
             input.currentPageId ??
             (result.pageReference ? undefined : lastAskedPageId),
           selectedPageId: input.selectedPageId,

@@ -20,7 +20,7 @@ describe('AiAskService page questions (AI-Q1)', () => {
     const planner = { generate: jest.fn() };
     const assistant = { submit: jest.fn() };
     const questions = {
-      lastAskedPageId: jest.fn().mockResolvedValue(null),
+      lastAnswer: jest.fn().mockResolvedValue(null),
       answer:
         outcome instanceof Error
           ? jest.fn().mockRejectedValue(outcome)
@@ -51,7 +51,10 @@ describe('AiAskService page questions (AI-Q1)', () => {
     ['uses the named Page instead', 'Hội họp tuần', undefined],
   ])('%s', async (_label, pageReference, currentPageId) => {
     const f = fixture({ status: 'NEEDS_PAGE' });
-    f.questions.lastAskedPageId.mockResolvedValueOnce('page-9');
+    f.questions.lastAnswer.mockResolvedValueOnce({
+      pageId: 'page-9',
+      suggestedTodos: [],
+    });
     f.classify.mockResolvedValueOnce({
       result: {
         intent: 'PAGE_QUESTION',
@@ -78,7 +81,7 @@ describe('AiAskService page questions (AI-Q1)', () => {
   it('does not look at the last Page for a share link', async () => {
     const f = fixture({ status: 'NEEDS_PAGE' });
     await f.service.ask({ ...f.input, shareToken: 'share-token' });
-    expect(f.questions.lastAskedPageId).not.toHaveBeenCalled();
+    expect(f.questions.lastAnswer).not.toHaveBeenCalled();
   });
 
   it('returns the answer without a draft', async () => {

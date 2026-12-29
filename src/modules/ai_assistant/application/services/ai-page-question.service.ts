@@ -34,6 +34,21 @@ export interface AskPageQuestionInput {
   shareToken?: string;
 }
 
+export interface LastPageAnswer {
+  pageId: string;
+  suggestedTodos: string[];
+}
+
+function suggestedTodosIn(facts: Record<string, unknown>): string[] {
+  const todos = facts.suggestedTodos;
+  return Array.isArray(todos)
+    ? todos.filter(
+        (todo): todo is string =>
+          typeof todo === 'string' && !!todo.trim() && !/["\r\n]/u.test(todo),
+      )
+    : [];
+}
+
 export type PageQuestionOutcome =
   | {
       status: 'ANSWERED';
@@ -95,9 +110,9 @@ export class AiPageQuestionService {
     private readonly unitOfWork: UnitOfWork,
   ) {}
 
-  async lastAskedPageId(
+  async lastAnswer(
     conversation: AiConversation | null,
-  ): Promise<string | null> {
+  ): Promise<LastPageAnswer | null> {
     if (!conversation) return null;
     const [latest] = await this.messages.findLatestByConversationId(
       conversation.getId(),
@@ -106,7 +121,10 @@ export class AiPageQuestionService {
     const metadata = latest?.getMetadata();
     return metadata?.capability === PAGE_QUESTION_CAPABILITY &&
       typeof metadata.pageId === 'string'
-      ? metadata.pageId
+      ? {
+          pageId: metadata.pageId,
+          suggestedTodos: suggestedTodosIn(metadata),
+        }
       : null;
   }
 
@@ -159,7 +177,12 @@ export class AiPageQuestionService {
         return { status: 'PAGE_TOO_LONG' };
       throw error;
     }
-    const saved = await this.save(input, found.page, result.answer);
+    const saved = await this.save(
+      input,
+      found.page,
+      result.answer,
+      suggestedTodosIn(result.facts),
+    );
     return {
       status: 'ANSWERED',
       answer: result.answer,
@@ -258,6 +281,7 @@ export class AiPageQuestionService {
     input: AskPageQuestionInput,
     page: PageResolutionCandidate,
     answer: string,
+    suggestedTodos: string[],
   ): Promise<{ conversationId: string; conversationSwitched: boolean }> {
     return this.unitOfWork.runInTransaction(async (context) => {
       const sent = input.conversation;
@@ -301,7 +325,9 @@ export class AiPageQuestionService {
           conversationId: conversation.getId(),
           role: AiMessageRole.ASSISTANT,
           content: answer,
-          metadata,
+          metadata: suggestedTodos.length
+            ? { ...metadata, suggestedTodos }
+            : metadata,
         }),
         context,
       );

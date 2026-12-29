@@ -17,7 +17,7 @@ describe('AiAskService general questions (AI-GQ)', () => {
     const assistant = { submit: jest.fn() };
     const pageQuestions = {
       answer: jest.fn(),
-      lastAskedPageId: jest.fn().mockResolvedValue(null),
+      lastAnswer: jest.fn().mockResolvedValue(null),
     };
     const generalQuestions = {
       recentTurns: jest.fn().mockResolvedValue([]),

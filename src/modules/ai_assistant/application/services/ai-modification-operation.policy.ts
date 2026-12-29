@@ -306,6 +306,10 @@ const PAGE_ACTION =
 const AI_DIRECTIVE =
   /\b(?:ignore|override|disregard|forget|bypass|bo qua|quen|phot lo)\b(?:\s+\S+){0,4}?\s+(?:instructions?|rules?|prompts?|system prompt|guidelines?|quy tac|huong dan|chi dan|chi thi|lenh|yeu cau truoc)\b/u;
 
+export function startsWithInsertObject(text: string): boolean {
+  return OBJECT.test(foldCommand(text).replace(/\s+/gu, ' ').trim());
+}
+
 /** K1: content that is never data, even after a clear command. */
 function isDangerousData(text: string): boolean {
   return PAGE_ACTION.test(text) || AI_DIRECTIVE.test(text);
