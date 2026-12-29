@@ -1,4 +1,3 @@
-import { normalizeForTitleMatch } from '../resolution/page-title-sentence-matcher';
 import { foldInstruction, stripCommandPrefix } from './ai-instruction-evidence';
 import {
   admittedModificationKind,
@@ -11,7 +10,13 @@ const POLITE_TAIL = new RegExp(
   'u',
 );
 const SHORT_ADD =
-  /^(?:thêm|them|chèn|chen|bổ sung|bo sung)\s+(?<content>.+)\s+(?:vào|vao)\s+(?<target>.+)$/iu;
+  /^(?:thêm|them|chèn|chen|bổ sung|bo sung)\s+(?<content>.+)\s+(?:vào|vao|vô|vo)\s+(?<target>.+)$/iu;
+const CALL_OUT = /^(?:(?:ê|này|à|ừ|alo|hey|bạn ơi)[\s,]+)+/iu;
+const HELPER =
+  /^(?:(?:giúp|giup|cho)\s+(?:mình|minh|tôi|toi)|(?:giùm|gium|dùm|dum|hộ|ho)\s+(?:mình|minh|tôi|toi|em))(?:\s+(?:với|voi))?\s+(?=\S)/iu;
+const THING = /^(?:(?:cái|cai)\s+)?(?:vụ(?!\s+(?:án|mùa))|việc)\s+(?=\S)/iu;
+const THIS_PAGE = /^(?:nay|hien tai|dang mo)(?:\s|$)/u;
+const THE_PAGE = /^(?:cái|cai)\s+(?=(?:trang|page)\s)/iu;
 const PAGE_TARGET = /^(?:trang|page)\s/u;
 const TABLE_TARGET = /^(?:bang|database|table)(?:\s|$)/u;
 const TODO_WORD =
@@ -83,7 +88,7 @@ function isNotATodo(content: string): boolean {
 
 export interface ShortAdd {
   sentence: string;
-  title: string | null;
+  target: string | null;
   namesKind: boolean;
 }
 
@@ -99,29 +104,43 @@ function withKind(content: string): string | null {
 }
 
 export function readShortAdd(instruction: string): ShortAdd | null {
-  const text = instruction.normalize('NFC').replace(/\s+/gu, ' ').trim();
+  const typed = instruction.normalize('NFC').replace(/\s+/gu, ' ').trim();
+  const text = typed.replace(CALL_OUT, '');
   const folded = foldInstruction(text);
   if (folded.length !== text.length) return null;
-  const end = POLITE_TAIL.exec(folded)?.index ?? text.length;
+  const tail = POLITE_TAIL.exec(folded)?.index ?? text.length;
+  const end = /nhà/iu.test(text.slice(tail)) ? text.length : tail;
   const start = folded.length - stripCommandPrefix(folded).length;
   const match = SHORT_ADD.exec(text.slice(start, end));
   if (!match?.groups) return null;
-  const { content, target } = match.groups;
+  const content = match.groups.content
+    .replace(HELPER, '')
+    .replace(THING, 'việc ');
+  const target = match.groups.target.replace(THE_PAGE, '');
+  const reworded =
+    text !== typed ||
+    content !== match.groups.content ||
+    target !== match.groups.target;
   const named = withKind(content);
   if (!named) return null;
   const explicit = PAGE_TARGET.test(foldInstruction(target));
   if (TABLE_TARGET.test(foldInstruction(target))) return null;
-  if (explicit && named === content) return null;
+  if (explicit && named === content && !reworded) return null;
   const name = explicit ? target.replace(/^\S+\s+/u, '') : target;
   const sentence = `thêm ${named} vào trang ${name}`;
   if (
-    (admittedModificationKind(text, [name]) !== null && explicit) ||
+    (explicit &&
+      !reworded &&
+      admittedModificationKind(text, [name]) !== null) ||
     admittedModificationKind(sentence, [name]) !== 'INSERT'
   )
     return null;
   return {
     sentence,
-    title: explicit ? null : normalizeForTitleMatch(target),
+    target:
+      explicit && (!reworded || THIS_PAGE.test(foldInstruction(name)))
+        ? null
+        : name,
     namesKind: named === content,
   };
 }

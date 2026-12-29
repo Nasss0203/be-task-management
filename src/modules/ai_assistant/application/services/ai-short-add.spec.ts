@@ -2,7 +2,7 @@ import { readShortAdd } from './ai-short-add';
 
 describe('readShortAdd', () => {
   const full = 'thêm to-do gửi hóa đơn vào trang chuẩn bị báo cáo tháng';
-  const title = 'chuan bi bao cao thang';
+  const title = 'chuẩn bị báo cáo tháng';
 
   it.each([
     ['thêm gửi hóa đơn vào chuẩn bị báo cáo tháng', title],
@@ -14,12 +14,43 @@ describe('readShortAdd', () => {
   ])('%s names one to-do', (instruction, name) => {
     expect(readShortAdd(instruction)).toMatchObject({
       sentence: full,
-      title: name,
+      target: name,
     });
   });
 
+  it.each([
+    ['thêm giùm mình việc gửi hóa đơn vào Sub man nha', 'việc'],
+    ['thêm giúp mình gửi hóa đơn vào Sub man', 'to-do'],
+    ['thêm hộ mình cái việc gửi hóa đơn vào Sub man', 'việc'],
+    ['thêm cho mình gửi hóa đơn vào Sub man', 'to-do'],
+    ['thêm vụ gửi hóa đơn vô Sub man', 'việc'],
+    ['ê thêm giúp mình vụ gửi hóa đơn vô cái trang Sub man nha', 'việc'],
+  ])('%s keeps helper words out of the name', (instruction, kind) => {
+    expect(readShortAdd(instruction)?.sentence).toBe(
+      `thêm ${kind} gửi hóa đơn vào trang Sub man`,
+    );
+  });
+
+  it.each([
+    ['thêm hộ chiếu vào Du lịch', 'thêm to-do hộ chiếu vào trang Du lịch'],
+    [
+      'thêm giúp mẹ nấu cơm vào Việc nhà',
+      'thêm to-do giúp mẹ nấu cơm vào trang Việc nhà',
+    ],
+    ['thêm vụ mùa vào Nông trại', 'thêm to-do vụ mùa vào trang Nông trại'],
+  ])('%s keeps every word of the name', (instruction, sentence) => {
+    expect(readShortAdd(instruction)?.sentence).toBe(sentence);
+  });
+
+  it('hands over a named Page of a reworded sentence, not "trang này"', () => {
+    expect(readShortAdd('ê thêm mua bánh vô trang Sub man')?.target).toBe(
+      'Sub man',
+    );
+    expect(readShortAdd('ê thêm mua bánh vô trang này')?.target).toBeNull();
+  });
+
   it('leaves the title for the caller to check', () => {
-    expect(readShortAdd('thêm đường vào cà phê')?.title).toBe('ca phe');
+    expect(readShortAdd('thêm đường vào cà phê')?.target).toBe('cà phê');
   });
 
   it.each([
